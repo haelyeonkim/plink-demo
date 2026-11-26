@@ -1,6 +1,6 @@
 import { AppLink as Link, useBrand } from '@shared/scope';
 import Icon from '@shared/components/Icon';
-import Guilloche, { Serial } from '@shared/components/Guilloche';
+import Guilloche, { Serial, editionStyle } from '@shared/components/Guilloche';
 import { WALK, type Tool } from './Walkthrough';
 
 /** Each tool's front door: what it promises, the way in, and what to know. */
@@ -40,10 +40,17 @@ const MAIN: Record<Tool, {
  * A real ticket, drawn with the holder's own components and styles, so the front door shows
  * the thing it is promising instead of describing it. Fixed values: it is a specimen.
  */
+/** One phrase of a headline held in a pill, so the eye lands on the promise. */
+function chipped(line: string, phrase: string) {
+  const at = line.indexOf(phrase);
+  if (at < 0) return line;
+  return <>{line.slice(0, at)}<mark className="front-chip">{phrase}</mark>{line.slice(at + phrase.length)}</>;
+}
+
 function Specimen() {
   return (
     <div className="front-specimen" role="img" aria-label="입장권 예시: 2026 가을 아트페어, 코엑스 컨퍼런스룸 300">
-      <div className="access-card ticket-card">
+      <div className="access-card ticket-card" style={editionStyle('7KQH2M9XT4WB')}>
         <div className="ticket-top">
           <Guilloche seed="7KQH2M9XT4WB" />
           <p className="eyebrow center"><span></span> 2026 가을 아트페어</p>
@@ -78,7 +85,7 @@ export default function ToolMain({ tool }: { tool: Tool }) {
     <div className={`front front-${tool}`}>
       <section className="front-hero">
         <div className="front-copy">
-          <h1>{main.title[0]}<br />{main.title[1]}</h1>
+          <h1>{main.title[0]}<br />{tool === 'ticket' ? chipped(main.title[1], '열 수') : main.title[1]}</h1>
           <p>{main.lead}</p>
           <div className="front-actions">
             <Link className="front-start" to={brand.console}>{main.start}<Icon name="arrow-right" /></Link>

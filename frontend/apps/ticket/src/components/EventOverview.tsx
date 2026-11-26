@@ -94,7 +94,7 @@ export default function EventOverview({ session, summary, occupancy, gates }: {
           <strong className="kpi-num">{counts.unclaimed.toLocaleString()}</strong>
           <span className="kpi-note">발급 {counts.all.toLocaleString()}장 중{counts.revoked > 0 ? ` · 비활성 ${counts.revoked.toLocaleString()}장` : ''}</span>
         </div>
-        <div className="kpi">
+        <div className="kpi kpi-hi">
           <span className="kpi-label">등록 완료</span>
           <strong className="kpi-num">{counts.bound.toLocaleString()}</strong>
           <span className="meter-track"><span style={{ width: `${percent(counts.bound, counts.all)}%` }} /></span>

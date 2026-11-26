@@ -1,4 +1,4 @@
-import Guilloche, { Serial } from '@shared/components/Guilloche';
+import Guilloche, { Serial, editionStyle } from '@shared/components/Guilloche';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
@@ -684,7 +684,7 @@ export default function TicketPage() {
     <>
     <section className={`page-section page-tight ticket-page${tabs ? ' with-tabs' : ''}`}>
       {alertBanner}
-      <div className={`access-card ticket-card${ticket.claimed && ticket.presence.inside ? ' is-in' : ''}`}>
+      <div className={`access-card ticket-card${ticket.claimed && ticket.presence.inside ? ' is-in' : ''}`} style={editionStyle(ticket.ticketRef)}>
         {/* Both overlays sit on the card itself: what is being decided is this ticket. */}
         {ceremony && <CeremonySeal ceremony={ceremony} />}
         {movement && !ceremony && (
