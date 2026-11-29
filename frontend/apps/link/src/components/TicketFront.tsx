@@ -15,8 +15,8 @@ import Walkthrough from './Walkthrough';
 
 const ROLE_STEPS: Array<{ role: string; lead: string; steps: Array<[string, string]> }> = [
   {
-    role: '운영하는 분이 할 일',
-    lead: '이벤트를 만들고, 명단을 올리면 대부분 끝나요. 당일엔 화면만 보세요.',
+    role: '운영하는 분은',
+    lead: '이벤트 만들고 명단 올리면 거의 끝이에요. 당일엔 화면만 보세요.',
     steps: [
       ['이벤트 만들고 발급하기', '이벤트를 만들고 좌석·등급을 정한 뒤 이메일로 입장권을 발급해요. 명단은 CSV로 한 번에 올릴 수 있어요.'],
       ['게이트 만들기', '입구마다 이름, 장소, 방향(입장 전용·퇴장 전용·입·퇴장 겸용)을 정하면 태블릿에 열 링크가 생겨요. 링크를 열고 인증번호를 넣으면 그 태블릿 한 대에만 묶여요.'],
@@ -25,8 +25,8 @@ const ROLE_STEPS: Array<{ role: string; lead: string; steps: Array<[string, stri
     ],
   },
   {
-    role: '관람객에게 이렇게 알려 주세요',
-    lead: '"메일의 링크를 열고, 한 번만 등록하세요." 이 한 줄이면 충분해요.',
+    role: '관람객에게는 한 줄이면 돼요',
+    lead: '"메일의 링크를 열고, 한 번만 등록하세요."',
     steps: [
       ['입장권 등록', '메일로 받은 링크를 열고 지문이나 얼굴 잠금으로 등록해요. 앱 설치도, 새 비밀번호도 필요 없어요.'],
       ['입장', '본인 확인을 하면 10초마다 바뀌는 QR이 열려요. 얼굴을 등록했다면 QR 없이 지나가요.'],
@@ -45,23 +45,8 @@ const FAQ: Array<[string, string]> = [
   ['얼굴 사진이 저장되나요?', '아니요. 얼굴 사진 원본은 저장하지 않아요. 서버에는 암호화한 얼굴 특징값만 남고, 얼굴 입장은 동의하고 등록한 관람객만 쓸 수 있어요.'],
 ];
 
-const MORE: Array<[string, string, string]> = [
-  ['일행 입장권, 일일이 만들어 주느라 바빴어요', '일행은 입장권 주인이 직접 초대해요',
-    '정해 둔 인원만큼 입장권 주인이 초대하면, 초대받은 분이 메일로 받아 직접 등록해요. 일행의 입장 상태를 누구에게 보일지는 이벤트가 정해요.'],
-  ['3일짜리 행사, 날마다 입장권을 따로 만들었어요', '입장일은 입장권마다 정해요',
-    'DAY 1, DAY 3처럼 입장일을 정하거나 전 일정으로 발급해요. 일정은 한 번 정해 두면 길게는 2년까지 이어 갈 수 있어요.'],
-  ['부스 담당자에게 운영 권한을 다 주긴 불안했어요', '부스 관리자는 자기 부스만 열어요',
-    '부스마다 관리자를 지정하면 메일 확인과 패스키 등록을 거쳐 자기 부스 화면만 열려요. 다른 부스나 행사 정보는 보이지 않아요.'],
-  ['부스 홍보 글, 검수 없이 올라가거나 대신 올려 줬어요', '부스가 쓰고, 운영자가 승인해요',
-    '부스가 알림판에 직접 글을 올리고, 운영자가 승인해야 관람객 화면에 보여요. 사진을 붙이고, 15:00까지처럼 게시 기간도 정해요.'],
-  ['"화장실 어디예요?" 문의가 계속 들어왔어요', '행사장 정보를 입장권 안에 담아요',
-    '지도, 화장실 같은 장소 목록, 주차·교통 안내, 타임테이블을 올리면 지도 위에 핀이 찍히고 진행 중인 일정이 표시돼요.'],
-  ['QR 꺼내다 줄이 멈췄어요', '원하는 관람객은 얼굴로 지나가요',
-    '동의한 관람객만 얼굴을 등록해요. 동의는 별도 화면에서 받고, 거절해도 불이익이 없어요. 철회하면 얼굴 정보가 바로 삭제돼요.'],
-];
-
-function Feature({ id, pain, title, body, points, visual, flip }: {
-  id?: string; pain: string; title: string; body: string; points: string[]; visual: ReactNode; flip?: boolean;
+function Feature({ id, pain, title, body, ba, points, visual, flip }: {
+  id?: string; pain: string; title: string; body: string; ba: [string, string]; points: string[]; visual: ReactNode; flip?: boolean;
 }) {
   return (
     <section className={`ft-feature${flip ? ' flip' : ''}`} id={id}>
@@ -69,6 +54,10 @@ function Feature({ id, pain, title, body, points, visual, flip }: {
         <p className="ft-pain">{pain}</p>
         <h3>{title}</h3>
         <p>{body}</p>
+        <div className="ft-ba">
+          <div className="before"><i>전</i><span>{ba[0]}</span></div>
+          <div className="after"><i>후</i><span>{ba[1]}</span></div>
+        </div>
         <ul>{points.map(point => <li key={point}>{point}</li>)}</ul>
       </div>
       <div className="ft-feature-visual" aria-hidden="true"><span className="ft-example">예시 화면</span>{visual}</div>
@@ -251,14 +240,233 @@ function ChatVisual() {
 }
 
 
+
+/** Family and friends: the ticket's owner invites them, up to the number the event allows. */
+function InviteVisual() {
+  return (
+    <div className="ft-panel">
+      <div className="ft-panel-bar"><b>일행 초대</b><span className="ft-note">3명 중 2명 초대함</span></div>
+      <div className="ft-row ft-ticket-row">
+        <span className="ft-row-main"><b>이서*</b><small>l***@example.com</small></span>
+        <span className="ft-pill ok">등록 완료</span><span className="ft-pill in">장내</span>
+      </div>
+      <div className="ft-row ft-ticket-row">
+        <span className="ft-row-main"><b>박도*</b><small>p***@example.com</small></span>
+        <span className="ft-pill wait">등록 대기</span><span className="ft-pill wait">미입장</span>
+      </div>
+      <div className="ft2-slot"><span>일행 1명을 더 초대할 수 있어요</span><span className="ft-btn-mock">초대하기</span></div>
+    </div>
+  );
+}
+
+/** Multi-day events: each ticket says which days it opens. */
+function DaysVisual() {
+  const rows: Array<[string, boolean[], string]> = [
+    ['김**', [true, false, true], '이틀 선택'],
+    ['이**', [true, true, true], '전 일정'],
+    ['박**', [false, true, false], '하루만'],
+  ];
+  return (
+    <div className="ft-panel">
+      <div className="ft-panel-bar"><b>입장일</b><span className="ft-note">3월 20일 – 22일</span></div>
+      <div className="ft-thead ft2-days-head"><span>입장권</span><span>DAY 1</span><span>DAY 2</span><span>DAY 3</span></div>
+      {rows.map(([name, days, label]) => (
+        <div className="ft-row ft2-days-row" key={name}>
+          <span className="ft-row-main"><b>{name}</b><small>{label}</small></span>
+          {days.map((on, i) => <span key={i} className={`ft2-day ${on ? 'on' : ''}`}>{on ? '입장 가능' : '—'}</span>)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A face-entry enrolment: consent first, a scan ring, and the way back out. */
+function FaceVisual() {
+  return (
+    <div className="ft-phone ft2-face">
+      <div className="ft-hold-top"><small>2027 봄 아트페어</small><b>얼굴 입장</b></div>
+      <div className="ft-hold-body">
+        <div className="ft2-scan" aria-hidden="true"><i /><i /><i /><i /><span /></div>
+        <p>동의한 분만 등록해요. 거절해도 QR로 똑같이 입장할 수 있어요.</p>
+        <div className="ft2-toggle"><span>얼굴 입장 사용</span><em><i /></em></div>
+        <small className="ft2-fine">철회하면 얼굴 정보가 바로 삭제돼요.</small>
+      </div>
+    </div>
+  );
+}
+
+/** How full each part of the venue is, drawn from gate traffic. */
+function CrowdVisual() {
+  const rows: Array<[string, number, string, string]> = [
+    ['메인홀', 82, '붐벼요', 'warn'], ['전시홀 B', 46, '여유로워요', 'ok'], ['야외 광장', 21, '한산해요', 'in'],
+  ];
+  return (
+    <div className="ft-panel">
+      <div className="ft-panel-bar"><b>장소별 혼잡도</b><span className="ft-note">게이트 출입으로 계산</span></div>
+      {rows.map(([place, pct, label, kind]) => (
+        <div className="ft2-crowd" key={place}>
+          <span className="ft2-crowd-top"><b>{place}</b><span className={`ft-pill ${kind}`}>{label}</span></span>
+          <span className="ft2-bar"><i className={kind} style={{ width: `${pct}%` }} /></span>
+          <small>정원의 {pct}%</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The venue guide: a plan with pins, and what is on right now. */
+function MapVisual() {
+  return (
+    <div className="ft2-map">
+      <svg viewBox="0 0 320 190" role="presentation">
+        <rect x="10" y="12" width="190" height="104" rx="12" className="hall" />
+        <rect x="212" y="12" width="98" height="104" rx="12" className="hall" />
+        <rect x="10" y="128" width="300" height="50" rx="12" className="hall soft" />
+        <text x="26" y="36">메인홀</text><text x="228" y="36">전시홀 B</text><text x="26" y="152">로비 · 야외 광장</text>
+        <g className="pin a"><circle cx="70" cy="70" r="9" /><circle cx="70" cy="70" r="16" className="halo" /></g>
+        <g className="pin b"><circle cx="150" cy="84" r="9" /></g>
+        <g className="pin c"><circle cx="262" cy="72" r="9" /></g>
+        <g className="pin d"><circle cx="250" cy="152" r="9" /></g>
+      </svg>
+      <ul>
+        <li><i className="a" />음료 부스</li><li><i className="b" />화장실</li><li><i className="c" />굿즈 부스</li><li><i className="d" />주차·교통 안내</li>
+      </ul>
+      <p className="ft2-now"><b>지금 진행 중</b>라이브 드로잉 · 메인홀 무대</p>
+    </div>
+  );
+}
+
+/** What a booth manager can reach: their own booth, and nothing of the others. */
+function BoothVisual() {
+  const lock = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>;
+  return (
+    <div className="ft-panel">
+      <div className="ft-panel-bar"><b>음료 부스 관리자로 로그인했어요</b></div>
+      <div className="ft-row ft2-booth mine"><span className="ft-row-main"><b>음료 부스</b><small>쿠폰 · 알림판 글쓰기</small></span><span className="ft-pill ok">내 부스</span></div>
+      <div className="ft-row ft2-booth locked"><span className="ft-row-main"><b>굿즈 부스</b><small>{lock} 접근 권한이 없어요</small></span></div>
+      <div className="ft-row ft2-booth locked"><span className="ft-row-main"><b>포토 부스</b><small>{lock} 접근 권한이 없어요</small></span></div>
+      <div className="ft-row ft2-booth locked"><span className="ft-row-main"><b>입장권 명단 · 게이트</b><small>{lock} 운영자만 볼 수 있어요</small></span></div>
+    </div>
+  );
+}
+
+/** The board: a booth writes, the organiser approves, then visitors see it. */
+function AdsVisual() {
+  return (
+    <div className="ft-panel">
+      <div className="ft-panel-bar"><b>알림판</b><span className="ft-note">승인한 글만 관람객에게 보여요</span></div>
+      <div className="ft-row ft2-ad"><span className="ft-row-main"><b>오후 3시 시음 이벤트</b><small>음료 부스 · 사진 1장 · 15:00까지</small></span><span className="ft-pill warn">승인 대기</span></div>
+      <div className="ft2-ad-actions"><span className="ft-btn-mock">승인</span><span className="ft-btn-mock ghost">반려</span></div>
+      <div className="ft-row ft2-ad"><span className="ft-row-main"><b>한정 굿즈 입고 안내</b><small>굿즈 부스 · 사진 2장</small></span><span className="ft-pill ok">게시 중</span></div>
+      <div className="ft-row ft2-ad"><span className="ft-row-main"><b>포토존 대기 안내</b><small>포토 부스</small></span><span className="ft-pill off">반려</span></div>
+    </div>
+  );
+}
+
+/** Before and after at the door: the same crowd, drawn two ways. An illustration, not a measurement. */
+function Dots({ n, kind }: { n: number; kind: string }) {
+  return <span className="ft2-dots" aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} className={kind} style={{ animationDelay: `${(i % 7) * 0.12}s` }} />)}</span>;
+}
+function DoorScene() {
+  return (
+    <div className="ft2-scene">
+      <article className="before">
+        <header><span className="ft-pill off">이전</span><b>명단 넘기고, 무전 치고</b></header>
+        <div className="ft2-door"><Dots n={30} kind="slow" /><span className="ft2-gate">입구</span></div>
+        <ul>
+          <li>명단 넘기며 이름 찾느라 줄이 길어져요</li>
+          <li>복사한 QR이 들어와도 알아챌 수 없어요</li>
+          <li>몇 명 들어왔는지 무전으로 물어봐야 해요</li>
+        </ul>
+      </article>
+      <svg className="ft2-arrow" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" /><path d="M16 24h16M26 17l7 7-7 7" /></svg>
+      <article className="after">
+        <header><span className="ft-pill ok">이후</span><b>스캔 한 번, 통과</b></header>
+        <div className="ft2-door"><Dots n={9} kind="flow" /><span className="ft2-gate ok">통과</span></div>
+        <ul>
+          <li>스캔하면 색 하나, 단어 하나로 끝나요</li>
+          <li>캡처한 QR은 10초 뒤 쓸모없어요</li>
+          <li>장내 인원이 화면에 실시간으로 떠요</li>
+        </ul>
+      </article>
+    </div>
+  );
+}
+
+/** One event day, in the order things come up. */
+function DayTimeline() {
+  const stops: Array<[string, string, string, string, string]> = [
+    ['입장 전', '게이트부터 확인', '개요에서 모든 게이트가 연결됐는지 먼저 봐요.', '게이트 3/3', 'ok'],
+    ['입장 시작', '줄이 흘러요', '태블릿이 한 색으로 판정하고, 기록은 장부에 남아요.', '통과', 'ok'],
+    ['행사 중', '쿠폰이 쓰여요', '부스에서 쿠폰 QR을 읽으면 한 장이 사용 처리돼요.', '쿠폰 사용', 'in'],
+    ['공지', '공지는 맨 위에', '입장 전인 사람에게도 공지가 보여요.', '공지 고정', 'in'],
+    ['퇴장', '나가는 것도 기록', '재입장 규칙대로 퇴장과 재입장이 판정돼요.', '퇴장', 'out'],
+  ];
+  return (
+    <ol className="ft2-timeline">
+      {stops.map(([when, title, text, chip, kind]) => (
+        <li key={when}>
+          <span className="ft2-dot" />
+          <small>{when}</small>
+          <b>{title}</b>
+          <p>{text}</p>
+          <span className={`ft-pill ${kind}`}>{chip}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Who can see and do what: three roles, one row per thing. */
+function RoleMatrix() {
+  const yes = <span className="ft2-yes" aria-label="가능">✓</span>;
+  const no = <span className="ft2-no" aria-label="불가">—</span>;
+  const rows: Array<[string, ReactNode, ReactNode, ReactNode]> = [
+    ['전체 입장권과 명단 보기', yes, no, no],
+    ['게이트 만들기·연결', yes, no, no],
+    ['자기 부스 화면 열기', yes, yes, no],
+    ['알림판에 글 올리기', yes, yes, no],
+    ['알림판 글 승인하기', yes, no, no],
+    ['채팅에서 입장권 번호 보기', yes, no, no],
+    ['내 입장권과 QR 열기', no, no, yes],
+  ];
+  return (
+    <div className="ft2-matrix" role="table" aria-label="역할별 권한">
+      <div className="ft2-matrix-head" role="row"><span /><b>운영자</b><b>부스 관리자</b><b>관람객</b></div>
+      {rows.map(([label, a, b, c]) => (
+        <div className="ft2-matrix-row" role="row" key={label}><span>{label}</span><span>{a}</span><span>{b}</span><span>{c}</span></div>
+      ))}
+    </div>
+  );
+}
+
+/** What stays on the phone and what the server holds, as two boxes and one thin line. */
+function TrustDiagram() {
+  return (
+    <div className="ft2-trustmap">
+      <div className="box phone">
+        <h3>관람객의 휴대폰</h3>
+        <ul><li>패스키 개인키</li><li>지문·얼굴 인증</li></ul>
+        <small>기기를 떠나지 않아요</small>
+      </div>
+      <div className="wire" aria-hidden="true"><i /><span>서명만 전달</span></div>
+      <div className="box server">
+        <h3>서버</h3>
+        <ul><li>패스키 공개키</li><li>등록·입장 기록</li><li>암호화한 얼굴 특징값 <em>얼굴 입장을 쓸 때만</em></li></ul>
+        <small>비밀번호·생체정보·얼굴 사진은 없어요</small>
+      </div>
+    </div>
+  );
+}
+
 /** The whole event as one line: a list in, tickets out, a gate that decides, a screen that knows. */
 function FlowStrip() {
   const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
   const nodes: Array<[string, string, ReactNode]> = [
-    ['명단 올리기', '엑셀 그대로 붙여 넣어요', <svg viewBox="0 0 24 24" key="a" {...stroke}><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>],
-    ['입장권 받기', '관람객 휴대폰에 열려요', <svg viewBox="0 0 24 24" key="b" {...stroke}><rect x="7" y="2.5" width="10" height="19" rx="3" /><path d="M11 18.5h2" /></svg>],
-    ['게이트에서 확인', '태블릿이 바로 판정해요', <svg viewBox="0 0 24 24" key="c" {...stroke}><rect x="3" y="4" width="18" height="13" rx="2.5" /><path d="M9 21h6M12 17v4M8.5 10.5l2.5 2.5 4.5-5" /></svg>],
-    ['한 화면에서 보기', '장내 인원이 실시간으로 떠요', <svg viewBox="0 0 24 24" key="d" {...stroke}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>],
+    ['명단 올리기', '복사, 붙여넣기. 끝이에요', <svg viewBox="0 0 24 24" key="a" {...stroke}><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>],
+    ['입장권 받기', '관람객 휴대폰으로 쏙', <svg viewBox="0 0 24 24" key="b" {...stroke}><rect x="7" y="2.5" width="10" height="19" rx="3" /><path d="M11 18.5h2" /></svg>],
+    ['게이트에서 확인', '태블릿 한 대로 척척', <svg viewBox="0 0 24 24" key="c" {...stroke}><rect x="3" y="4" width="18" height="13" rx="2.5" /><path d="M9 21h6M12 17v4M8.5 10.5l2.5 2.5 4.5-5" /></svg>],
+    ['한 화면에서 보기', '지금 몇 명인지 한눈에', <svg viewBox="0 0 24 24" key="d" {...stroke}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>],
   ];
   return (
     <ol className="ft-flow">
@@ -276,24 +484,173 @@ function FlowStrip() {
 
 const WORRIES: Array<{ worry: string; answer: string; chips: Array<[string, string]> }> = [
   {
-    worry: '입장권을 캡처해서 친구한테 보내면요?',
-    answer: '처음 등록한 휴대폰에서만 열리고, QR은 10초마다 바뀌어요. 넘겨도 대신 들어갈 수 없어요.',
+    worry: '캡처해서 친구한테 보내면 어쩌죠?',
+    answer: '그래도 들어갈 수 없어요. 처음 등록한 휴대폰에서만 열리고, QR은 10초마다 바뀌어요.',
     chips: [['캡처한 QR', 'off'], ['내 휴대폰', 'ok']],
   },
   {
-    worry: '입구 줄이 끝없이 길어지면 어떡하죠?',
-    answer: '앱도 가입도 필요 없어서 등록이 금방이에요. 게이트는 태블릿 한 대면 되고, 결과는 한 색으로 바로 보여요.',
+    worry: '입구 줄이 끝없이 길어지면요?',
+    answer: '앱도 가입도 없으니 등록은 금방, 게이트는 태블릿 한 대, 결과는 색 하나로 바로 보여요.',
     chips: [['통과', 'ok'], ['중복', 'warn'], ['거부', 'off']],
   },
   {
     worry: '지금 몇 명 들어왔는지 모르겠어요',
-    answer: '장내 인원, 게이트 상태, 입·퇴장 기록이 한 화면에 실시간으로 떠요. 무전으로 묻지 않아도 돼요.',
+    answer: '무전은 이제 그만. 장내 인원과 게이트 상태, 입·퇴장 기록이 한 화면에 실시간으로 떠요.',
     chips: [['지금 장내 131', 'in'], ['게이트 2/3', 'ok']],
   },
   {
     worry: '관람객 개인정보, 책임지기 부담돼요',
-    answer: '비밀번호도 생체정보도 서버에 두지 않아요. 가진 것과 가지지 않은 것을 아래에 그대로 적어 뒀어요.',
+    answer: '비밀번호도, 생체정보도 서버엔 없어요. 가진 것과 안 가진 것을 아래에 다 적어 뒀어요.',
     chips: [['개인키', 'wait'], ['생체정보', 'wait'], ['얼굴 사진', 'wait']],
+  },
+];
+
+type FeatureSpec = { id?: string; pain: string; title: string; body: string; ba: [string, string]; points: string[]; visual: ReactNode };
+const PHASES: Array<{ name: string; lead: string; items: FeatureSpec[] }> = [
+  {
+    name: '준비, 가볍게 시작해요',
+    lead: '명단만 있으면 입장권은 금방 나가요.',
+    items: [
+      {
+        pain: '명단은 엑셀에 있는데, 입장권은 한 명씩 만들어 보냈어요',
+        title: '명단 붙여넣기 한 번이면, 입장권 발송 끝',
+        body: '엑셀에서 복사한 명단이나 CSV를 올리면 열 이름도 알아서 맞춰요. 보내기 전에 한 번 더 확인하니까 잘못 나갈 걱정도 없어요.',
+        ba: ['한 명씩 메일 주소를 적어 가며 발급', '붙여넣고, 확인하고, 발송하면 끝'],
+        points: ['등급, 좌석, 추가 항목을 행사에 맞게 정해요', '메일 대신 링크나 QR로 직접 전달해도 돼요'],
+        visual: <IssuedVisual />,
+      },
+      {
+        pain: '일행 입장권, 일일이 만들어 주느라 바빴어요',
+        title: '일행은 주인이 직접 초대해요. 운영자는 쉬세요',
+        body: '정해 둔 인원까지 입장권 주인이 초대하면, 일행은 메일을 받아 직접 등록해요. 일행의 입장 상태를 누구에게 보일지는 이벤트가 정해요.',
+        ba: ['일행 한 명 한 명의 입장권을 대신 만들어 주기', '주인이 초대하면, 일행이 알아서 등록'],
+        points: ['초대할 수 있는 인원은 이벤트에서 정해요', '초대받은 사람은 자기 휴대폰에 직접 등록해요'],
+        visual: <InviteVisual />,
+      },
+      {
+        pain: '3일짜리 행사, 날마다 입장권을 따로 만들었어요',
+        title: 'DAY 1만, DAY 3만, 전 일정까지. 한 장에 담아요',
+        body: '입장권마다 들어올 수 있는 날을 정하거나 전 일정으로 발급해요. 일정은 한 번 정해 두면 길게는 2년까지 이어 갈 수 있어요.',
+        ba: ['날짜마다 입장권을 다시 발급', '한 장에 입장일까지 쏙'],
+        points: ['날짜를 골라 DAY 1, DAY 3처럼 발급해요', '전 일정 입장권도 한 번에 만들어요'],
+        visual: <DaysVisual />,
+      },
+      {
+        pain: '앱 설치부터 회원가입까지, 관람객 안내가 일이었어요',
+        title: '앱 설치도, 가입도, 비밀번호도 없어요',
+        body: '링크를 열고 한 번 등록하면 끝이에요. 평소 쓰는 지문이나 얼굴 잠금이 열쇠라서, "비밀번호 까먹었어요" 문의가 아예 생기지 않아요.',
+        ba: ['앱 깔고 가입하는 법부터 안내', '링크 열고, 등록하고, 끝'],
+        points: ['휴대폰 브라우저에서 바로 열려요', '먼저 등록한 기기에 묶여서 링크를 넘겨도 열리지 않아요'],
+        visual: <PasskeyVisual />,
+      },
+    ],
+  },
+  {
+    name: '입장, 막힘없이',
+    lead: '줄은 짧게, 대리 입장은 어렵게.',
+    items: [
+      {
+        id: 'qr',
+        pain: '입장권 화면을 캡처해 보내면 그대로 들어올 수 있었어요',
+        title: '캡처해도 소용없어요. QR은 10초마다 새로 바뀌어요',
+        body: '본인 확인을 마친 사람에게만 QR이 열리고, 10초마다 바뀌어요. 이전 QR은 바로 무효라서 입구에서 신분 확인에 매달리지 않아도 돼요.',
+        ba: ['복사한 QR로도 통과', '캡처본은 10초 뒤 쓸모없어요'],
+        points: ['스크린샷을 보내도 대신 들어갈 수 없어요', '본인 확인을 마친 사람에게만 QR이 열려요'],
+        visual: <QrVisual />,
+      },
+      {
+        pain: 'QR 꺼내고 화면 밝기 올리다 줄이 멈췄어요',
+        title: 'QR 꺼낼 필요 없이, 얼굴로 쓱',
+        body: '원하는 관람객만 동의하고 얼굴을 등록해요. 거절해도 불이익은 없고, 철회하면 얼굴 정보는 바로 삭제돼요.',
+        ba: ['다 같이 QR 꺼내고 밝기 올리느라 정체', '등록한 분은 멈추지 않고 통과'],
+        points: ['얼굴 사진 원본은 저장하지 않아요', '얼굴 등록은 선택이고, 언제든 철회할 수 있어요'],
+        visual: <FaceVisual />,
+      },
+      {
+        pain: '게이트용 단말을 빌리고 설치하느라 입장 준비에 하루가 들었어요',
+        title: '태블릿 한 대면, 게이트 완성',
+        body: '연결 링크를 열고 인증번호만 넣으면 준비 끝이에요. 스캔하면 화면 전체가 한 색, 한 단어로 결과를 알려 줘서 안내 인력이 따로 익힐 게 없어요.',
+        ba: ['전용 단말 빌리고, 설치하고, 교육까지', '링크 열고 인증번호 입력, 끝'],
+        points: ['입구마다 이름, 장소, 방향을 정해요', '연결 상태와 유효기간이 카드마다 보여요', '유효기간은 현장에서 스스로 갱신해요'],
+        visual: <GateVisual />,
+      },
+      {
+        pain: '화장실 다녀온다고 나가면 못 들어오거나, 한 장으로 여럿이 들어왔어요',
+        title: '나갔다 와도, 규칙대로 척척',
+        body: '재입장 횟수와 퇴장 스캔 여부를 이벤트마다 정하면 모든 게이트가 같은 기준으로 판정해요. 남은 재입장 횟수는 관람객 입장권에 보여서 입구 설명도 줄어요.',
+        ba: ['입구마다 다른 안내', '한 번 정한 규칙을 모든 게이트가 똑같이'],
+        points: ['입장, 퇴장, 거부, 중복이 실시간 기록에 남아요', '이미 쓴 입장권은 중복으로 걸러내요'],
+        visual: <MovementsVisual />,
+      },
+    ],
+  },
+  {
+    name: '당일 운영, 한눈에',
+    lead: '현장은 한 화면으로 보고, 소식은 한 번에 전해요.',
+    items: [
+      {
+        pain: '몇 명 들어왔는지, 어느 입구가 막혔는지 무전으로 물어봤어요',
+        title: '무전 대신, 화면 하나',
+        body: '행사까지 남은 날과 해야 할 일은 개요가 먼저 알려 주고, 당일엔 지금 장내 인원과 게이트 연결이 실시간으로 떠요. 아직 등록 안 한 관람객도 바로 찾아 다시 안내할 수 있어요.',
+        ba: ['현장에 무전 치며 상황 파악', '개요 한 화면에서 실시간 확인'],
+        points: ['등록 대기와 등록 완료를 한눈에 봐요', '게이트가 끊기면 해야 할 일에 바로 떠요'],
+        visual: <LiveVisual />,
+      },
+      {
+        pain: '어디가 붐비는지는 직접 돌아봐야 알 수 있었어요',
+        title: '붐비는 곳은 색이 먼저 알려 줘요',
+        body: '게이트 출입으로 장소별 인원을 계산해요. 정원을 정해 두면 얼마나 찼는지까지 보여서, 안내 인력을 어디로 보낼지 바로 알 수 있어요.',
+        ba: ['발로 뛰며 붐비는 곳 찾기', '혼잡한 곳이 색으로 먼저 표시'],
+        points: ['장소마다 정원을 정할 수 있어요', '붐비는 곳은 앰버색으로 먼저 보여요'],
+        visual: <CrowdVisual />,
+      },
+      {
+        pain: '공지는 단톡방에 흩어지고, 악성 글은 막을 방법이 없었어요',
+        title: '입장한 사람끼리의 대화, 공지는 맨 위에',
+        body: '장내 채팅은 입장한 관람객만 읽고, 장내에 있는 동안만 쓸 수 있어요. 공지는 맨 위에 고정돼서 입장 전인 사람에게도 보여요.',
+        ba: ['단톡방에 묻히는 공지, 막기 어려운 악성 글', '공지는 맨 위에 고정, 도배는 간격으로 차단'],
+        points: ['입력 간격을 정해 도배를 막아요', '채팅 제한은 쓰기만 막고, 차단은 메시지까지 가려요. 풀면 다시 보여요', '관람객에게는 자동 별명만 보이고, 입장권 번호는 운영자만 봐요'],
+        visual: <ChatVisual />,
+      },
+      {
+        pain: '"화장실 어디예요?" 문의가 계속 들어왔어요',
+        title: '"화장실 어디예요?"는 입장권이 대답해요',
+        body: '지도, 장소 목록, 주차·교통 안내, 타임테이블을 올리면 지도 위에 핀이 찍히고 지금 진행 중인 일정까지 표시돼요.',
+        ba: ['같은 질문에 계속 답하기', '관람객이 입장권에서 바로 찾기'],
+        points: ['장소 목록과 지도 위 핀이 함께 보여요', '진행 중인 일정이 따로 표시돼요'],
+        visual: <MapVisual />,
+      },
+    ],
+  },
+  {
+    name: '부스·협력사, 함께',
+    lead: '권한은 나누고, 성과는 숫자로 보여 줘요.',
+    items: [
+      {
+        pain: '부스 담당자에게 운영 권한을 다 주긴 불안했어요',
+        title: '부스에는 자기 부스만 열어 주세요',
+        body: '부스마다 관리자를 지정하면 메일 확인과 패스키 등록을 거쳐 자기 부스 화면만 열려요. 다른 부스와 행사 정보는 보이지 않으니 운영 권한을 통째로 넘길 일이 없어요.',
+        ba: ['운영 권한을 통째로 주거나, 대신 처리', '부스는 자기 화면만, 나머지는 잠금'],
+        points: ['메일 확인과 패스키 등록을 거쳐요', '다른 부스와 입장권 명단은 보이지 않아요'],
+        visual: <BoothVisual />,
+      },
+      {
+        pain: '부스 홍보 글, 검수 없이 올라가거나 대신 올려 줬어요',
+        title: '부스가 쓰고, 운영자는 승인만',
+        body: '부스가 알림판에 직접 글을 올리고, 운영자가 승인한 글만 관람객 화면에 나가요. 사진도 붙이고, 15:00까지처럼 게시 기간도 정할 수 있어요.',
+        ba: ['홍보 글을 전달받아 대신 올리기', '직접 쓰고, 승인한 글만 게시'],
+        points: ['승인하기 전에는 관람객에게 보이지 않아요', '게시 기간이 지나면 자동으로 내려가요'],
+        visual: <AdsVisual />,
+      },
+      {
+        pain: '종이 쿠폰은 복사돼서 쓰이고, 부스마다 몇 장 나갔는지 몰랐어요',
+        title: '쿠폰은 한 장에 딱 한 번, 성과는 숫자로',
+        body: '부스 단말이 쿠폰 QR을 읽는 순간 한 장이 사용 처리되고, 관람객 휴대폰에도 바로 반영돼요. 쿠폰 종류별 발급·사용 수가 콘솔에 바로 쌓여서 협력사에 보여 줄 근거가 돼요.',
+        ba: ['복사돼도 모르는 종이 쿠폰', '한 장은 한 번만, 사용량은 자동 집계'],
+        points: ['입장할 때 자동으로 1장씩 줄 수 있어요', '쿠폰 종류는 부스별로 정해요', '발급을 중지해도 이미 받은 쿠폰은 그대로 쓸 수 있어요'],
+        visual: <CouponVisual />,
+      },
+    ],
   },
 ];
 
@@ -307,20 +664,29 @@ export default function TicketFront() {
     return () => window.clearTimeout(timer);
   }, [hash]);
 
+  let index = 0;
   return (
     <>
       <section className="ft-section ft-flowband" aria-labelledby="flow-title">
         <header className="ft-head">
-          <h2 id="flow-title">명단 한 장이면, 나머지는 알아서 흘러가요</h2>
-          <p>행사 준비부터 당일 운영까지, 해야 할 일이 이 네 단계로 줄어요.</p>
+          <h2 id="flow-title">명단 하나로, 입구까지</h2>
+          <p>올리고, 보내고, 확인하고, 지켜보세요. 행사 준비의 전부예요.</p>
         </header>
         <FlowStrip />
       </section>
 
+      <section className="ft-section" aria-labelledby="scene-title">
+        <header className="ft-head">
+          <h2 id="scene-title">줄 서는 풍경이 달라져요</h2>
+          <p>같은 인원, 다른 입구. 이해를 돕기 위한 그림이에요.</p>
+        </header>
+        <DoorScene />
+      </section>
+
       <section className="ft-section ft-worries" aria-labelledby="worries-title">
         <header className="ft-head ft-head-left">
-          <h2 id="worries-title">행사마다 하던 걱정, 이렇게 덜어요</h2>
-          <p>주최하는 분들이 가장 자주 하는 네 가지 고민부터 풀었어요.</p>
+          <h2 id="worries-title">행사마다 따라오던 걱정, 이제 내려놓으세요</h2>
+          <p>주최하는 분들께 가장 자주 듣는 네 가지 고민이에요.</p>
         </header>
         <div className="ft-cards ft-cards-4">
           {WORRIES.map(({ worry, answer, chips }) => (
@@ -335,92 +701,46 @@ export default function TicketFront() {
 
       <section className="ft-section" id="how">
         <header className="ft-head">
-          <h2>관람객은 링크 열고, 한 번 등록하면 끝이에요</h2>
-          <p>설명할 게 거의 없어요. 관람객 화면을 직접 눌러서 따라가 보세요.</p>
+          <h2>관람객은 링크 열고, 한 번 등록. 그게 전부예요</h2>
+          <p>안내할 게 거의 없어요. 직접 눌러서 따라가 보세요.</p>
         </header>
         <Walkthrough tool="ticket" />
       </section>
 
       <div className="ft-features" id="features">
         <header className="ft-head ft-head-left">
-          <h2>준비부터 당일까지, 하던 일이 눈에 띄게 줄어요</h2>
-          <p>아래 화면은 운영 콘솔과 관람객 화면을 줄여 그린 예시예요.</p>
+          <h2>하던 일은 줄이고, 놓치던 건 챙기고</h2>
+          <p>행사 한 번에 필요한 것들을 하나씩 짚어 볼게요. 화면은 모두 예시예요.</p>
         </header>
-
-        <h3 className="ft-phase">준비는 가볍게</h3>
-        <Feature
-          pain="명단은 엑셀에 있는데, 입장권은 한 명씩 만들어 보냈어요"
-          title="명단을 붙여 넣으면 한 사람에 한 장씩 발급돼요"
-          body="엑셀에서 복사한 명단이나 CSV 파일을 올리면 열 이름을 알아서 맞춰 입장권을 만들어요. 명단이 맞는지 확인한 뒤에 메일을 보내니까, 잘못 나가는 일도 없어요."
-          points={['등급, 좌석, 추가 항목을 행사에 맞게 정해요', '메일 대신 링크나 QR로 직접 전달해도 돼요', '여러 날 행사는 입장일을 나눠서 발급해요']}
-          visual={<IssuedVisual />} />
-        <Feature flip
-          pain="앱 설치부터 회원가입까지, 관람객 안내가 일이었어요"
-          title="앱도 비밀번호도 없이, 휴대폰 하나로 등록해요"
-          body="받은 링크를 열고 입장권을 받은 이메일이나 휴대폰 번호로 등록하면 끝이에요. 평소 쓰는 지문이나 얼굴 잠금이 열쇠라서, 비밀번호를 잊어버려 문의하는 일이 없어요."
-          points={['휴대폰 브라우저에서 바로 열려요', '개인키와 생체정보는 기기를 떠나지 않아요', '먼저 등록한 기기에 묶여서 링크를 넘겨도 열리지 않아요']}
-          visual={<PasskeyVisual />} />
-
-        <h3 className="ft-phase">입장은 매끄럽게</h3>
-        <Feature
-          pain="입장권 화면을 캡처해 보내면 그대로 들어올 수 있었어요"
-          title="캡처해서 넘겨도 소용없는 QR이에요"
-          body="본인 확인을 마친 사람에게만 10초마다 바뀌는 QR이 열려요. 화면이 바뀐 이전 QR은 바로 무효라서, 입구에서 신분을 일일이 확인하지 않아도 돼요."
-          points={['스크린샷을 보내도 대신 들어갈 수 없어요', '얼굴을 등록한 관람객은 QR 없이 지나가요']}
-          visual={<QrVisual />} />
-        <Feature flip
-          pain="게이트용 단말을 빌리고 설치하느라 입장 준비에 하루가 들었어요"
-          title="태블릿 한 대가 게이트가 돼요"
-          body="게이트를 만들면 연결 링크가 생겨요. 태블릿에서 열고 인증번호만 넣으면 준비 끝이에요. 스캔하면 화면 전체가 한 색과 한 단어로 결과를 알려 줘서, 안내 인력이 따로 익힐 것도 없어요."
-          points={['입구마다 이름, 장소, 방향을 정해요', '연결 상태와 유효기간이 카드마다 보여요', '유효기간은 현장에서 스스로 갱신해요']}
-          visual={<GateVisual />} />
-        <Feature
-          pain="화장실 다녀온다고 나가면 못 들어오거나, 한 장으로 여럿이 들어왔어요"
-          title="나가고 들어오는 규칙을 행사에 맞게 정해요"
-          body="재입장 횟수와 퇴장 스캔 여부를 정하면 게이트가 그 규칙대로 판정해요. 관람객 입장권에 남은 재입장 횟수가 보여서, 입구에서 설명할 일도 줄어요."
-          points={['입장, 퇴장, 거부, 중복이 실시간 기록에 남아요', '이미 쓴 입장권은 중복으로 걸러내요']}
-          visual={<MovementsVisual />} />
-
-        <h3 className="ft-phase">당일 운영은 든든하게</h3>
-        <Feature flip
-          pain="몇 명 들어왔는지, 어느 입구가 막혔는지 무전으로 물어봤어요"
-          title="행사 중인 상황이 한 화면에 보여요"
-          body="개요가 행사까지 남은 날과 해야 할 일을 먼저 알려 주고, 당일에는 지금 장내 인원과 게이트 연결을 실시간으로 보여 줘요. 아직 등록하지 않은 관람객도 바로 확인해서 다시 안내할 수 있어요."
-          points={['등록 대기와 등록 완료를 한눈에 봐요', '장소별 혼잡도는 게이트 출입으로 계산돼요. 정원을 정하면 얼마나 찼는지도 보여요']}
-          visual={<LiveVisual />} />
-        <Feature
-          pain="공지는 단톡방에 흩어지고, 악성 글은 막을 방법이 없었어요"
-          title="입장한 사람만 쓰는 채팅, 맨 위에 고정되는 공지예요"
-          body="장내 채팅은 입장한 관람객만 읽고, 장내에 있을 때만 쓸 수 있어요. 공지는 채팅 맨 위에 고정돼서 입장 전인 사람에게도 보여요."
-          points={['입력 간격을 정해 도배를 막아요', '채팅 제한은 쓰기만 막고, 차단은 메시지까지 가려요. 풀면 다시 보여요', '관람객에게는 자동 별명만 보이고, 입장권 번호는 운영자만 봐요']}
-          visual={<ChatVisual />} />
-        <Feature flip
-          pain="종이 쿠폰은 복사돼서 쓰이고, 부스마다 몇 장 나갔는지 몰랐어요"
-          title="쿠폰 QR은 한 장에 딱 한 번, 사용량은 바로 집계돼요"
-          body="부스 단말이 쿠폰 QR을 읽으면 그 한 장이 사용 처리되고, 관람객 휴대폰에도 바로 반영돼요. 쿠폰 종류별로 몇 장 나가고 몇 장 쓰였는지 콘솔에서 바로 확인해요."
-          points={['입장할 때 자동으로 1장씩 줄 수 있어요', '쿠폰 종류는 부스별로 정해요', '발급을 중지해도 이미 받은 쿠폰은 그대로 쓸 수 있어요']}
-          visual={<CouponVisual />} />
+        {PHASES.map(({ name, lead, items }) => (
+          <div className="ft-phase-block" key={name}>
+            <h3 className="ft-phase"><span>{name}</span><small>{lead}</small></h3>
+            {items.map(item => (
+              <Feature key={item.title} flip={index++ % 2 === 1} {...item} />
+            ))}
+          </div>
+        ))}
       </div>
 
-      <section className="ft-section ft-more" aria-labelledby="more-title">
-        <header className="ft-head ft-head-left">
-          <h2 id="more-title">이런 것까지 챙겼어요</h2>
-          <p>운영하다 보면 꼭 부딪히는 일들이에요.</p>
+      <section className="ft-section" aria-labelledby="day-title">
+        <header className="ft-head">
+          <h2 id="day-title">행사 당일, 이렇게 흘러가요</h2>
+          <p>운영 화면 하나로 하루가 이어져요.</p>
         </header>
-        <div className="ft-cards">
-          {MORE.map(([pain, title, body]) => (
-            <article key={title}>
-              <p className="ft-pain">{pain}</p>
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </article>
-          ))}
-        </div>
+        <DayTimeline />
+      </section>
+
+      <section className="ft-section" aria-labelledby="role-title">
+        <header className="ft-head">
+          <h2 id="role-title">필요한 사람에게, 필요한 만큼만</h2>
+          <p>운영팀, 부스, 관람객이 각자 필요한 것만 봐요.</p>
+        </header>
+        <RoleMatrix />
       </section>
 
       <section className="ft-section ft-guide" id="guide" aria-labelledby="guide-title">
         <header className="ft-head">
-          <h2 id="guide-title">시작은 이렇게 해요</h2>
+          <h2 id="guide-title">시작은 이렇게 가볍게</h2>
           <p>운영하는 분이 할 일과, 관람객에게 알려 줄 내용을 나눠 적었어요.</p>
         </header>
         <div className="ft-roles">
@@ -442,30 +762,13 @@ export default function TicketFront() {
       </section>
 
       <section className="ft-trust" aria-labelledby="trust-title">
-        <h2 id="trust-title">관람객 정보는 꼭 필요한 만큼만 가져요</h2>
-        <div className="ft-trust-grid">
-          <div>
-            <h3>서버가 가진 것</h3>
-            <ul>
-              <li>패스키의 공개키</li>
-              <li>암호화한 얼굴 특징값 (얼굴 입장을 쓸 때만)</li>
-              <li>등록과 입장 기록</li>
-            </ul>
-          </div>
-          <div>
-            <h3>서버가 갖지 않는 것</h3>
-            <ul>
-              <li>패스키의 개인키 — 기기를 떠나지 않아요</li>
-              <li>지문·얼굴 같은 생체정보</li>
-              <li>얼굴 사진 원본</li>
-            </ul>
-          </div>
-        </div>
+        <h2 id="trust-title">관람객 정보는, 꼭 필요한 만큼만</h2>
+        <TrustDiagram />
       </section>
 
       <section className="ft-section ft-faq" aria-labelledby="faq-title">
         <header className="ft-head ft-head-left">
-          <h2 id="faq-title">궁금한 점이 있으세요?</h2>
+          <h2 id="faq-title">궁금한 점, 미리 답해 드려요</h2>
         </header>
         <div className="ft-faq-list">
           {FAQ.map(([question, answer]) => (
@@ -478,8 +781,8 @@ export default function TicketFront() {
       </section>
 
       <section className="ft-final">
-        <h2>다음 행사는 입구부터 편하게 시작해 볼까요?</h2>
-        <Link className="front-start" to="/tickets">이벤트 만들어 보기<Icon name="arrow-right" /></Link>
+        <h2>다음 행사는, 입구부터 달라져요</h2>
+        <Link className="front-start" to="/tickets">첫 이벤트 만들어 보기<Icon name="arrow-right" /></Link>
       </section>
     </>
   );

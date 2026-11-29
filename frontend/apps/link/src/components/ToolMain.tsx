@@ -26,7 +26,7 @@ const MAIN: Record<Tool, {
   },
   ticket: {
     title: ['입구 걱정은 덜고,', '행사에만 집중하세요.'],
-    lead: '명단만 올리면 한 사람에 한 장씩 입장권이 나가요. 태블릿 한 대면 게이트도 준비 끝, 당일 현장은 한 화면에서 보여요.',
+    lead: '명단만 올리면 입장권이 알아서 나가요. 대리 입장은 막고, 입구 줄은 줄이고, 당일 현장은 한 화면에서 챙기세요.',
     start: '이벤트 만들어 보기',
     guide: '/ticketguide',
     facts: [
@@ -111,7 +111,7 @@ export default function ToolMain({ tool }: { tool: Tool }) {
           <p>{main.lead}</p>
           <div className="front-actions">
             <Link className="front-start" to={brand.console}>{main.start}<Icon name="arrow-right" /></Link>
-            {tool === 'ticket' && <a className="front-ghost" href="#features">운영 기능 살펴보기</a>}
+            {tool === 'ticket' && <a className="front-ghost" href="#features">기능 둘러보기</a>}
           </div>
         </div>
         {tool === 'ticket' && (
