@@ -70,9 +70,9 @@ export default function App() {
           <Route path="/admin/data/exports/new" element={<RequireAdmin scope="canAccounts"><DataExportNew /></RequireAdmin>} />
           <Route path="/admin/artworks" element={<RequireAdmin scope="canAccounts"><AdminArtworkList /></RequireAdmin>} />
           <Route path="/linkguide" element={<Guide tool="link" />} />
-          <Route path="/ticketguide" element={<Guide tool="ticket" />} />
+          <Route path="/ticketguide" element={<Navigate to="/ticketmain#guide" replace />} />
           {/* The one guide both tools used to share. */}
-          <Route path="/guide" element={<Moved to={() => '/ticketguide'} />} />
+          <Route path="/guide" element={<Moved to={() => '/ticketmain#guide'} />} />
           <Route path="/login" element={<Login />} />
           {/* The link tool opens on its console, like the ticket tool under /tickets. */}
           <Route path="/links" element={<RequireAdmin scope="canLinks"><LinkAdmin /></RequireAdmin>} />

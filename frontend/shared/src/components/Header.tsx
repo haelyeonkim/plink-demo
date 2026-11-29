@@ -12,13 +12,13 @@ const ADMIN = '관리자';
  * tool is reached from the account menu.
  */
 const MENUS: Record<BrandName, Array<[string, string]>> = {
-  site: [['/links', '보호 링크'], ['/tickets', '입장권'], ['/ticketguide', '가이드']],
+  site: [['/links', '보호 링크'], ['/tickets', '입장권'], ['/ticketmain#guide', '가이드']],
   link: [['/links', '링크 관리'], ['/links/contents', '콘텐츠 관리'], ['/links/requests', '작품 요청 관리'], ['/linkguide', '가이드']],
-  ticket: [['/tickets', '이벤트 관리'], ['/ticketguide', '가이드']],
+  ticket: [['/tickets', '이벤트 관리'], ['/ticketmain#guide', '가이드']],
 };
 
 /** What a visitor who is not signed in can open; every other entry would only ask them to sign in. */
-const PUBLIC_ENTRIES = new Set(['/linkguide', '/ticketguide']);
+const PUBLIC_ENTRIES = new Set(['/linkguide', '/ticketmain#guide']);
 
 /** The menu entry the page belongs to: the longest one its path starts with. */
 function currentEntry(menu: Array<[string, string]>, pathname: string): string | undefined {
