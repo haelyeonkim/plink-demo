@@ -92,6 +92,9 @@ public class DataQueryService {
 
         Movement movement = movements(range);
         kpis.put("admittedPeople", movement.people);
+        // Staff let these in without a ticket: they are inside, so they count toward the peak,
+        // but nobody can say whether two of them were the same person.
+        kpis.put("admittedUnticketed", movement.unticketed);
         kpis.put("reentries", movement.reentries);
         kpis.put("peakInside", movement.peak);
         kpis.put("peakAt", iso(movement.peakAt));
@@ -126,7 +129,7 @@ public class DataQueryService {
 
     /** What a pass over the admission ledger finds, in time order. */
     private static final class Movement {
-        long people, reentries, peak, stays, stayMinutes;
+        long people, reentries, unticketed, peak, stays, stayMinutes;
         Timestamp peakAt;
         final TreeMap<Instant, long[]> hours = new TreeMap<>();
         final Map<String, long[]> byGate = new HashMap<>();
@@ -168,6 +171,8 @@ public class DataQueryService {
                     if (known) {
                         if (!seen.add(ticket)) m.reentries++;
                         insideSince.put(ticket, at.toInstant());
+                    } else {
+                        m.unticketed++;
                     }
                     inside[0]++;
                     if (inside[0] > m.peak) { m.peak = inside[0]; m.peakAt = at; }
