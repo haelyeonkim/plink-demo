@@ -6,6 +6,7 @@ import { read, type SessionRow } from '../console/model';
 interface Stats {
   kpis: {
     issued: number; invited: number; bound: number; opened: number; admittedPeople: number; reentries: number;
+    admittedUnticketed?: number;
     peakInside: number; peakAt: string | null; avgStayMinutes: number | null;
     couponsIssued: number; couponsRedeemed: number; chatMessages: number; chatReports: number; adViews: number;
     invitesCancelled: number; mailSent: number; mailFailed: number;
@@ -18,9 +19,17 @@ type Bar = { at: string; entries: number; exits: number };
 
 const num = (value: number) => value.toLocaleString('ko-KR');
 const pad = (value: number) => String(value).padStart(2, '0');
-const day = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}. ${d.getDate()}.`; };
-const clock = (iso: string) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const HOUR = 3600_000, DAY = 24 * HOUR;
+/** The server counts in Korea's hours (no daylight saving: +9 all year); so do we, whatever the browser's zone. */
+const KST = 9 * HOUR;
+const seoul = (iso: string) => new Date(Date.parse(iso) + KST);
+const day = (iso: string) => { const d = seoul(iso); return `${d.getUTCMonth() + 1}. ${d.getUTCDate()}.`; };
+const clock = (iso: string) => { const d = seoul(iso); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
+const hourOf = (iso: string) => seoul(iso).getUTCHours();
+/** The instant a Seoul day starts, for any instant in it. */
+const dayStart = (ms: number) => Math.floor((ms + KST) / DAY) * DAY - KST;
 const share = (part: number, whole: number) => whole > 0 ? `${Math.round((part / whole) * 100)}%` : '–';
+const width = (part: number, whole: number) => `${whole > 0 ? Math.min(100, (part / whole) * 100) : 0}%`;
 
 function duration(minutes: number | null): string {
   if (minutes == null) return '–';
@@ -29,17 +38,27 @@ function duration(minutes: number | null): string {
   return rest === 0 ? `${hours}시간` : `${hours}시간 ${rest}분`;
 }
 
-/** More than two days of hours is too many bars to read: they are added up by day. */
+/**
+ * The server sends only hours somebody moved in; a quiet hour is still an hour on the axis,
+ * so every hour from the first to the last is drawn. More than two days of hours is too many
+ * bars to read: they are added up by Seoul day instead, empty days included.
+ */
 function bars(hourly: Bar[]): { rows: Bar[]; daily: boolean } {
-  if (hourly.length <= 48) return { rows: hourly, daily: false };
-  const byDay = new Map<string, Bar>();
-  for (const row of hourly) {
-    const key = new Date(row.at).toDateString();
-    const current = byDay.get(key);
-    if (current) { current.entries += row.entries; current.exits += row.exits; }
-    else byDay.set(key, { ...row });
+  if (hourly.length === 0) return { rows: [], daily: false };
+  const times = hourly.map(row => Date.parse(row.at));
+  const first = Math.min(...times), last = Math.max(...times);
+  const daily = last - first >= 48 * HOUR;
+  const bucket = (ms: number) => daily ? dayStart(ms) : ms;
+  const step = daily ? DAY : HOUR;
+  const byTime = new Map<number, Bar>();
+  for (let at = bucket(first); at <= bucket(last); at += step) {
+    byTime.set(at, { at: new Date(at).toISOString(), entries: 0, exits: 0 });
   }
-  return { rows: [...byDay.values()], daily: true };
+  hourly.forEach((row, index) => {
+    const slot = byTime.get(bucket(times[index]));
+    if (slot) { slot.entries += row.entries; slot.exits += row.exits; }
+  });
+  return { rows: [...byTime.values()], daily };
 }
 
 function HourlyChart({ hourly }: { hourly: Bar[] }) {
@@ -48,12 +67,20 @@ function HourlyChart({ hourly }: { hourly: Bar[] }) {
     return <div className="console-empty"><p>게이트를 지난 사람이 생기면 시간대별로 여기에 쌓여요.</p></div>;
   }
   const max = Math.max(1, ...rows.map(row => Math.max(row.entries, row.exits)));
-  const spoken = (row: Bar) => daily ? day(row.at) : `${new Date(row.at).getHours()}시`;
+  // Hours of more than one day name the day where it changes, so 10시 and 10시 are told apart.
+  const spansDays = !daily && day(rows[0].at) !== day(rows[rows.length - 1].at);
+  const spoken = (row: Bar) => daily ? day(row.at) : `${spansDays ? `${day(row.at)} ` : ''}${hourOf(row.at)}시`;
   const peak = rows.reduce((best, row) => row.entries > best.entries ? row : best, rows[0]);
   const summary = `${spoken(rows[0])}부터 ${spoken(rows[rows.length - 1])}까지 ${daily ? '날짜별' : '시간대별'} 입장과 퇴장 막대그래프. `
     + `입장은 ${spoken(peak)}에 가장 많아요(${num(peak.entries)}명).`;
   // A label under every bar would overlap; every few, and always the first.
   const step = Math.max(1, Math.ceil(rows.length / 12));
+  const label = (row: Bar, index: number) => {
+    if (index % step !== 0) return '';
+    if (daily) return day(row.at);
+    const newDay = index === 0 || day(rows[index - step].at) !== day(row.at);
+    return spansDays && newDay ? `${day(row.at)} ${hourOf(row.at)}시` : `${hourOf(row.at)}시`;
+  };
   // A bar no wider than a hand's breadth: one hour of data is a pair of bars, not a wall.
   const columns = { gridTemplateColumns: `repeat(${rows.length}, minmax(0, 56px))` };
   return (
@@ -68,7 +95,7 @@ function HourlyChart({ hourly }: { hourly: Bar[] }) {
         ))}
       </div>
       <div className="stats-axis" aria-hidden="true" style={columns}>
-        {rows.map((row, index) => <span key={row.at}>{index % step === 0 ? (daily ? day(row.at) : spoken(row)) : ''}</span>)}
+        {rows.map((row, index) => <span key={row.at}>{label(row, index)}</span>)}
       </div>
     </>
   );
@@ -79,11 +106,16 @@ function HourlyChart({ hourly }: { hourly: Bar[] }) {
  * tickets were registered and used, when people came and went, and what the gates, booths
  * and the room saw. Counts only - nobody's contact.
  */
-export default function EventStats({ session }: { session: SessionRow }) {
+export default function EventStats({ session, refresh }: { session: SessionRow; refresh?: unknown }) {
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
+  // Another event's numbers never stand under this event's title, not even while these load.
+  useEffect(() => { setStats(null); }, [session.id]);
+
+  // Read again whenever the console's own figures are (people moved, or the half-minute
+  // reread): the numbers keep up during the event without a flicker in between.
   useEffect(() => {
     let live = true;
     setLoading(true); setError('');
@@ -93,9 +125,9 @@ export default function EventStats({ session }: { session: SessionRow }) {
       .catch(err => { if (live) setError(err instanceof Error ? err.message : '통계를 불러오지 못했어요.'); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [session.id]);
+  }, [session.id, refresh]);
 
-  if (error) return <p className="error-text" role="alert">{error}</p>;
+  if (error && !stats) return <p className="error-text" role="alert">{error}</p>;
   if (!stats) return <p className="console-none">{loading ? '숫자를 모으고 있어요.' : ''}</p>;
 
   const k = stats.kpis;
@@ -105,6 +137,7 @@ export default function EventStats({ session }: { session: SessionRow }) {
   const booths = [...stats.booths].sort((a, b) => b.redeemed - a.redeemed);
   const boothMax = Math.max(1, ...booths.map(b => b.redeemed));
   const unbound = Math.max(0, k.issued - k.bound);
+  const unticketed = k.admittedUnticketed ?? 0;
 
   return (
     <div className="console-stack">
@@ -117,12 +150,14 @@ export default function EventStats({ session }: { session: SessionRow }) {
         <div className="kpi">
           <span className="kpi-label">입장한 사람</span>
           <strong className="kpi-num">{num(k.admittedPeople)}</strong>
-          <span className="kpi-note">{k.bound > 0 ? `등록의 ${share(k.admittedPeople, k.bound)} · ` : ''}재입장 {num(k.reentries)}회</span>
+          <span className="kpi-note">{k.bound > 0 ? `등록의 ${share(k.admittedPeople, k.bound)} · ` : ''}재입장 {num(k.reentries)}회
+            {unticketed > 0 ? ` · 입장권 없이 확인 ${num(unticketed)}회 별도` : ''}</span>
         </div>
         <div className="kpi">
           <span className="kpi-label">최대 동시 체류</span>
           <strong className="kpi-num">{num(k.peakInside)}</strong>
-          <span className="kpi-note">{k.peakAt ? `${day(k.peakAt)} ${clock(k.peakAt)} 무렵` : '아직 기록이 없어요'}</span>
+          <span className="kpi-note">{k.peakAt ? `${day(k.peakAt)} ${clock(k.peakAt)} 무렵` : '아직 기록이 없어요'}
+            {unticketed > 0 ? ' · 입장권 없이 들어온 사람 포함' : ''}</span>
         </div>
         <div className="kpi">
           <span className="kpi-label">평균 체류</span>
@@ -164,8 +199,8 @@ export default function EventStats({ session }: { session: SessionRow }) {
             <>
               {funnel.map(([label, value]) => (
                 <div className="zone-meter" key={label}>
-                  <div className="zone-meter-head"><b>{label}</b><span>{num(value)}명 <em className="level">{share(value, k.issued)}</em></span></div>
-                  <span className="meter-track meter-lg"><span style={{ width: `${(value / k.issued) * 100}%` }} /></span>
+                  <div className="zone-meter-head"><b>{label}</b><span>{num(value)}명 <em className="level">{share(Math.min(value, k.issued), k.issued)}</em></span></div>
+                  <span className="meter-track meter-lg"><span style={{ width: width(value, k.issued) }} /></span>
                 </div>
               ))}
               {unbound > 0 && (
@@ -182,7 +217,7 @@ export default function EventStats({ session }: { session: SessionRow }) {
           ) : booths.map(booth => (
             <div className="zone-meter" key={booth.boothId}>
               <div className="zone-meter-head"><b>{booth.name}</b><span>{num(booth.redeemed)}장</span></div>
-              <span className="meter-track meter-lg"><span style={{ width: `${(booth.redeemed / boothMax) * 100}%` }} /></span>
+              <span className="meter-track meter-lg"><span style={{ width: width(booth.redeemed, boothMax) }} /></span>
             </div>
           ))}
         </section>

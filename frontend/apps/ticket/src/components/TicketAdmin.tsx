@@ -1238,7 +1238,7 @@ export default function TicketAdmin() {
           {tab === 'overview' && (
             <EventOverview session={session} summary={summary} occupancy={occupancy} gates={gates} />
           )}
-          {tab === 'stats' && <EventStats session={session} />}
+          {tab === 'stats' && <EventStats session={session} refresh={summary} />}
           {tab === 'chat' && (
             <ConsoleChat sessionId={session.id} tick={roomTick} onNotice={setNotice} onError={setError} />
           )}
