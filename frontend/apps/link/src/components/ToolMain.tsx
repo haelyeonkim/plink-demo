@@ -25,9 +25,9 @@ const MAIN: Record<Tool, {
     ],
   },
   ticket: {
-    title: ['입구 걱정은 덜고,', '행사에만 집중하세요.'],
-    lead: '명단만 올리면 입장권이 알아서 나가요. 대리 입장은 막고, 입구 줄은 줄이고, 당일 현장은 한 화면에서 챙기세요.',
-    start: '이벤트 만들어 보기',
+    title: ['입구는 가볍게.', '행사는 든든하게.'],
+    lead: '명단만 올리세요. 입장권은 알아서 나가고, 대리 입장은 막고, 당일 현장은 한 화면에서 보여요.',
+    start: '시작하기',
     guide: '/ticketguide',
     facts: [
       ['앱 설치 없이', '관람객은 휴대폰 브라우저에서 입장권을 열어요.'],
@@ -37,17 +37,6 @@ const MAIN: Record<Tool, {
   },
 };
 
-
-/**
- * A real ticket, drawn with the holder's own components and styles, so the front door shows
- * the thing it is promising instead of describing it. Fixed values: it is a specimen.
- */
-/** One phrase of a headline held in a pill, so the eye lands on the promise. */
-function chipped(line: string, phrase: string) {
-  const at = line.indexOf(phrase);
-  if (at < 0) return line;
-  return <>{line.slice(0, at)}<mark className="front-chip">{phrase}</mark>{line.slice(at + phrase.length)}</>;
-}
 
 /** A gate terminal's verdict, one colour and one word, cycling through what a gate can say. */
 const VERDICTS: Array<[string, string, string]> = [['통과', 'ok', '정문 게이트'], ['이미 입장', 'warn', '정문 게이트'], ['입장 불가', 'off', '후문 게이트'], ['퇴장', 'in', '정문 게이트']];
@@ -67,6 +56,10 @@ function GateTile() {
   );
 }
 
+/**
+ * A real ticket, drawn with the holder's own components and styles, so the front door shows
+ * the thing it is promising instead of describing it. Fixed values: it is a specimen.
+ */
 function Specimen() {
   return (
     <div className="front-specimen" role="img" aria-label="관람객이 받는 입장권 예시: 2027 봄 아트페어, 코엑스 컨퍼런스룸 300">
@@ -107,7 +100,7 @@ export default function ToolMain({ tool }: { tool: Tool }) {
     <div className={`front front-${tool}`}>
       <section className="front-hero">
         <div className="front-copy">
-          <h1>{main.title[0]}<br />{tool === 'ticket' ? chipped(main.title[1], '행사에만') : main.title[1]}</h1>
+          <h1>{main.title[0]}<br />{main.title[1]}</h1>
           <p>{main.lead}</p>
           <div className="front-actions">
             <Link className="front-start" to={brand.console}>{main.start}<Icon name="arrow-right" /></Link>

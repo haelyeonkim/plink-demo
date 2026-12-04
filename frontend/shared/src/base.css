@@ -1446,3 +1446,12 @@ body:has(.save-bar) .toast-stack { bottom: calc(96px + env(safe-area-inset-botto
 .request-history { padding-left: 24px; }
 .request-history li { padding: 16px 0; border-bottom: 1px solid var(--border, #ddd); }
 .request-history p { margin: 6px 0; overflow-wrap: anywhere; }
+
+/* Narrow phones (360px): logo, sign-in and menu button no longer fit with a 48px gap. */
+@media (max-width: 400px) {
+  .header { gap: 8px; padding: 0 16px; }
+  .header .header-account-guest { margin-right: 8px; }
+  .header-account-guest .login { padding: 0 15px; }
+  .header .logo { flex: 0 1 190px; min-width: 0; }
+  .header .logo img { max-width: 100%; height: auto; }
+}

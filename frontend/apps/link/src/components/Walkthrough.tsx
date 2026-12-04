@@ -177,7 +177,7 @@ export default function Walkthrough({ tool }: { tool: Tool }) {
 
         <aside className={`walk-console${logOpen ? ' open' : ''}`} aria-label="관리자 화면에 보이는 것">
           <button type="button" className="walk-console-head" aria-expanded={logOpen} onClick={() => setLogOpen(!logOpen)}>
-            <span><small>관리자 화면에서는</small><b>{walk.target[0]} · <em>{walk.target[1][step]}</em></b></span>
+            <span><small>운영 화면에서는</small><b>{walk.target[0]} · <em>{walk.target[1][step]}</em></b></span>
             <span className="walk-console-toggle">{logOpen ? '접기' : '기록 보기'}</span>
           </button>
           <ol className="walk-log">
