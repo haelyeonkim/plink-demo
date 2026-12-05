@@ -5,14 +5,22 @@
    reads, so buttons, links and focus rings take it without restating them. */
 :root {
   --ink: #0d1b3f;
-  --muted: #5b6479;
-  --blue: #2740f0;
-  --accent-soft: #eef1ff;
+  --muted: #5f697d;
+  --blue: #2740f0;               /* the action colour: what you press is always this blue */
+  --accent-soft: #eaedff;
   --mint: #0e8f5f;               /* verified: the one green, for what is valid or inside */
-  --line: #dadfe8;
-  --bg: #f2f4f7;
+  /* The rest of the spectrum names states and events, never actions. Each has a soft ground
+     for chips and a text colour dark enough to read on it. */
+  --violet: #7c5cff; --violet-soft: #f0ecff; --violet-ink: #5b3fd6;
+  --cyan: #0fa7d6;   --cyan-soft: #e2f5fb;   --cyan-ink: #0a7a9e;
+  --mint-soft: #e1f5ec;
+  --amber-soft: #fdf1da; --amber-ink: #9a6208;
+  --coral: #e8503a;  --coral-soft: #fde9e5;  --coral-ink: #b83a27;
+  --line: #e3e6ee;
+  --bg: #f4f5f8;
   --bg-section: #ebeef3;
-  --radius: 8px;
+  --radius: 10px;
+  --r-lg: 20px; --r-md: 14px;
   --shadow: 0 1px 2px rgba(13, 27, 63, 0.06);
   --void: #c4372b;
   --caution: #b7791f;
@@ -2568,6 +2576,42 @@ body:has(.group-scrim) .ticket-tabs { display: none; }
   .info-tip { min-width: 32px; min-height: 32px; }
 }
 
+/* ==== System v2 ====
+   Larger radii, soft tinted chips, bigger numbers, ink for where you are and blue for what you
+   do. Three radii only: 10 for controls, 14 for rows and bars, 20 for cards. Colour, not
+   shadow, separates a card from the page. */
+body { background: var(--bg); }
+.btn-primary, .btn-secondary, .field input, .field select, .field textarea { border-radius: var(--radius); }
+.btn-primary:hover { background: #1f33d4; }
+.console-card, .kpi, .access-card { border-radius: var(--r-lg); border-color: transparent; }
+.console-card { padding: 20px 22px; }
+.event-bar { border-radius: var(--r-md); border-color: transparent; }
+.console-head h2, .console-layout h2 { letter-spacing: -0.04em; font-size: 30px; }
+.event-nav-group a { border-radius: var(--radius); font-weight: 500; }
+.event-nav-group a:hover { background: #e9ecf3; }
+.event-nav-group a.on { background: var(--ink); color: #fff; }
+.event-nav-group a.on .event-nav-badge { background: rgba(255, 255, 255, 0.2); }
+.kpi { padding: 20px 22px; gap: 4px; }
+.kpi-label { font-weight: 500; }
+.kpi-num { font-size: 34px; font-weight: 700; letter-spacing: -0.04em; }
+.kpi.kpi-hi { background: var(--blue); color: #fff; }
+.kpi.kpi-hi .kpi-label, .kpi.kpi-hi .kpi-note { color: rgba(255, 255, 255, 0.78); }
+.kpi.kpi-hi .kpi-num small { color: rgba(255, 255, 255, 0.78); }
+.kpi.kpi-hi .meter-track { background: rgba(255, 255, 255, 0.25); }
+.kpi.kpi-hi .meter-track span { background: #fff; }
+.kpi-warn { background: var(--amber-soft); }
+.pill { font-weight: 600; border-radius: 999px; }
+.pill-ok { background: var(--mint-soft); color: var(--mint); }
+.pill-in { background: var(--accent-soft); color: var(--blue); }
+.pill-warn, .pill-pending { background: var(--amber-soft); color: var(--amber-ink); }
+.pill-off { background: var(--coral-soft); color: var(--coral-ink); }
+.todo { border-radius: var(--r-md); }
+.todo-warn { background: var(--amber-soft); }
+.todo-info { background: var(--accent-soft); }
+.todo-done { background: var(--mint-soft); }
+/* Each event's tickets wear its edition's colour in the pattern's second ink - on the ticket and
+   on its code alike. Buttons stay the action blue: a coral edition must not read as an error. */
+.ticket-card .guilloche-b path, .code-panel .guilloche-b path { stroke: var(--ed-line, rgba(126, 146, 255, 0.7)); }
 /* ---- An event's numbers (통계) ---- */
 .stats-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .stats-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

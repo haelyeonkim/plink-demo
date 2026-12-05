@@ -1,4 +1,4 @@
-import Guilloche, { Serial } from '@shared/components/Guilloche';
+import Guilloche, { Serial, editionStyle } from '@shared/components/Guilloche';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
@@ -690,7 +690,7 @@ export default function TicketPage() {
     <>
     <section className={`page-section page-tight ticket-page${tabs ? ' with-tabs' : ''}`}>
       {alertBanner}
-      <div className={`access-card ticket-card${ticket.claimed && ticket.presence.inside ? ' is-in' : ''}`}>
+      <div className={`access-card ticket-card${ticket.claimed && ticket.presence.inside ? ' is-in' : ''}`} style={editionStyle(`event-${sessionId}`)}>
         {/* Both overlays sit on the card itself: what is being decided is this ticket. */}
         {ceremony && <CeremonySeal ceremony={ceremony} />}
         {movement && !ceremony && (
@@ -868,6 +868,7 @@ function RotatingCode({ grant, ticket, movement, used, coupon, onAnother, onDone
   onDone: () => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
+  const { sessionId = '' } = useParams<{ sessionId: string }>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [left, setLeft] = useState(0);
   const [rotation, setRotation] = useState(0);
@@ -1034,7 +1035,7 @@ function RotatingCode({ grant, ticket, movement, used, coupon, onAnother, onDone
   }
 
   return (
-    <div className="access-card code-panel">
+    <div className="access-card code-panel" style={editionStyle(`event-${sessionId}`)}>
       {/* Laid over the whole card: the code burns underneath, and what is left is the
           row the gate wrote about this ticket. */}
       {movement && <ScanFlash movement={movement} spent inside={ticket.presence.inside} />}

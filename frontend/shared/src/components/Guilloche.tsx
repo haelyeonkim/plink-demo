@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 
 /**
  * The fine-line rosette printed on banknotes, passports and ID cards. Here it is the
@@ -36,6 +36,22 @@ function curve(big: number, small: number, pen: number, phase: number): string {
     path += `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
   }
   return `${path}Z`;
+}
+
+/**
+ * The face is always ink; what changes between events is the ink the pattern is printed in.
+ * The seed is the event, so every ticket of one event wears the same colour and staff at a
+ * gate can tell at a glance whose ticket it is. What you press stays the action blue.
+ */
+const EDITIONS = [
+  { accent: '#2740f0', line: 'rgba(126, 146, 255, 0.7)' },   // blue
+  { accent: '#6b49f0', line: 'rgba(190, 160, 255, 0.8)' },   // violet
+  { accent: '#0a7fa6', line: 'rgba(80, 215, 255, 0.75)' },   // cyan
+  { accent: '#d23f2a', line: 'rgba(255, 140, 120, 0.75)' },  // coral
+];
+export function editionStyle(seed: string): CSSProperties {
+  const e = EDITIONS[(hash(seed) >>> 9) % EDITIONS.length];
+  return { '--ed': e.accent, '--ed-line': e.line } as CSSProperties;
 }
 
 export default function Guilloche({ seed }: { seed: string }) {

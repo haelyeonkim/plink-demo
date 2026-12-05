@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react';
 import { AppLink as Link, useBrand } from '@shared/scope';
 import Icon from '@shared/components/Icon';
-import Guilloche, { Serial } from '@shared/components/Guilloche';
+import { scrollToElement } from '@shared/scrollTo';
+import Guilloche, { Serial, editionStyle } from '@shared/components/Guilloche';
 import { WALK, type Tool } from './Walkthrough';
+import TicketFront from './TicketFront';
 
 /** Each tool's front door: what it promises, the way in, and what to know. */
 const MAIN: Record<Tool, {
@@ -23,10 +26,10 @@ const MAIN: Record<Tool, {
     ],
   },
   ticket: {
-    title: ['입장권은', '받은 사람만 열 수 있어요.'],
-    lead: '명단을 올리면 한 사람씩 입장권이 나가요. 넘겨받은 사람은 열 수 없어서 대신 들어갈 수 없어요.',
-    start: '입장권 관리 시작하기',
-    guide: '/ticketguide',
+    title: ['입구는 가볍게.', '행사는 든든하게.'],
+    lead: '명단만 올리세요. 입장권은 알아서 나가고, 대리 입장은 막고, 당일 현장은 한 화면에서 보여요.',
+    start: '시작하기',
+    guide: '/ticketmain#guide',
     facts: [
       ['앱 설치 없이', '관람객은 휴대폰 브라우저에서 입장권을 열어요.'],
       ['비밀번호 없이', '평소 쓰는 지문·얼굴 잠금이 열쇠가 돼요.'],
@@ -36,25 +39,45 @@ const MAIN: Record<Tool, {
 };
 
 
+/** A gate terminal's verdict, one colour and one word, cycling through what a gate can say. */
+const VERDICTS: Array<[string, string, string]> = [['통과', 'ok', '정문 게이트'], ['이미 입장', 'warn', '정문 게이트'], ['입장 불가', 'off', '후문 게이트'], ['퇴장', 'in', '정문 게이트']];
+function GateTile() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => setI(value => (value + 1) % VERDICTS.length), 2400);
+    return () => window.clearInterval(timer);
+  }, []);
+  const [word, kind, gate] = VERDICTS[i];
+  return (
+    <div className="front-float front-gate" aria-hidden="true">
+      <small>{gate}</small>
+      <b className={`front-verdict ${kind}`} key={word}>{word}</b>
+    </div>
+  );
+}
+
 /**
  * A real ticket, drawn with the holder's own components and styles, so the front door shows
  * the thing it is promising instead of describing it. Fixed values: it is a specimen.
  */
 function Specimen() {
   return (
-    <div className="front-specimen" role="img" aria-label="입장권 예시: 2026 가을 아트페어, 코엑스 컨퍼런스룸 300">
-      <div className="access-card ticket-card">
+    <div className="front-specimen" role="img" aria-label="관람객이 받는 입장권 예시: 2027 봄 아트페어, 코엑스 컨퍼런스룸 300">
+      <div className="access-card ticket-card" style={editionStyle('7KQH2M9XT4WB')}>
         <div className="ticket-top">
           <Guilloche seed="7KQH2M9XT4WB" />
-          <p className="eyebrow center"><span></span> 2026 가을 아트페어</p>
+          <p className="eyebrow center"><span></span> 2027 봄 아트페어</p>
           <h2>입장권<span className="pill pill-out">장외</span></h2>
           <dl className="ticket-meta">
-            <dt>일시</dt><dd>2026. 11. 7. 오전 10:00</dd>
+            <dt>일시</dt><dd>2027. 3. 20. 오전 10:00</dd>
             <dt>장소</dt><dd>코엑스 컨퍼런스룸 300</dd>
             <dt>등록 이메일</dt><dd>h***@example.com</dd>
+            <dt>남은 재입장</dt><dd>3회</dd>
           </dl>
         </div>
         <div className="ticket-stub">
+          <p className="front-specimen-note">입장권을 등록했어요.</p>
           <span className="front-specimen-cta">입장하기</span>
           <Serial value="7KQH2M9XT4WB" />
         </div>
@@ -82,11 +105,20 @@ export default function ToolMain({ tool }: { tool: Tool }) {
           <p>{main.lead}</p>
           <div className="front-actions">
             <Link className="front-start" to={brand.console}>{main.start}<Icon name="arrow-right" /></Link>
+            {tool === 'ticket' && <a className="front-ghost" href="#features"
+              onClick={event => { event.preventDefault(); scrollToElement(document.getElementById('features')); }}>기능 둘러보기</a>}
           </div>
         </div>
-        {tool === 'ticket' && <Specimen />}
+        {tool === 'ticket' && (
+          <div className="front-stage">
+            <Specimen />
+            <GateTile />
+            <div className="front-float front-live" aria-hidden="true"><i />지금 장내 <b>131</b>명</div>
+          </div>
+        )}
       </section>
 
+      {tool === 'ticket' ? <TicketFront /> : (<>
       <section className="front-steps" aria-labelledby="steps-title">
         <div className="front-steps-head">
           <h2 id="steps-title">어떻게 지켜지는지</h2>
@@ -106,6 +138,7 @@ export default function ToolMain({ tool }: { tool: Tool }) {
       <section className="front-facts" aria-label="알아 둘 것">
         {main.facts.map(([title, text]) => <div key={title}><b>{title}</b><span>{text}</span></div>)}
       </section>
+      </>)}
     </div>
   );
 }

@@ -49,8 +49,8 @@ export const WALK: Record<Tool, {
     target: ['관람객 A', ['발급', '등록 완료', '장내 · 10:42', '장내 · 10:42']],
     log: ['10:00  입장권을 발급했어요', '10:20  관람객 A 님이 입장권을 등록했어요', '10:42  정문 게이트 · 입장 확인'],
     owner: '입장권 주인은 그대로 관람객 A 한 명이에요',
-    message: '2026 가을 아트페어 입장권이 도착했어요.',
-    card: '2026 가을 아트페어 입장권',
+    message: '2027 봄 아트페어 입장권이 도착했어요.',
+    card: '2027 봄 아트페어 입장권',
     app: '메일',
     locked: ['다른 사람의 입장권이에요', '등록한 사람의 휴대폰에서만 열려요. 링크를 넘겨도 입장할 수 없어요.'],
   },
@@ -151,7 +151,7 @@ export default function Walkthrough({ tool }: { tool: Tool }) {
               )}
               {step === 2 && tool === 'ticket' && (
                 <div className="walk-center">
-                  <b>2026 가을 아트페어</b>
+                  <b>2027 봄 아트페어</b>
                   <svg className="walk-qr" viewBox="0 0 21 21" role="img" aria-label="입장 QR 예시">
                     <g fill="currentColor">
                       <path fillRule="evenodd" d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2z" />
@@ -175,9 +175,9 @@ export default function Walkthrough({ tool }: { tool: Tool }) {
           </div>
         </div>
 
-        <aside className={`walk-console${logOpen ? ' open' : ''}`} aria-label="관리자 화면에 보이는 것">
+        <aside className={`walk-console${logOpen ? ' open' : ''}`} aria-label="운영 화면에 보이는 것">
           <button type="button" className="walk-console-head" aria-expanded={logOpen} onClick={() => setLogOpen(!logOpen)}>
-            <span><small>관리자 화면에서는</small><b>{walk.target[0]} · <em>{walk.target[1][step]}</em></b></span>
+            <span><small>운영 화면에서는</small><b>{walk.target[0]} · <em>{walk.target[1][step]}</em></b></span>
             <span className="walk-console-toggle">{logOpen ? '접기' : '기록 보기'}</span>
           </button>
           <ol className="walk-log">
