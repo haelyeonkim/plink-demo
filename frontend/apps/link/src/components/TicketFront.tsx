@@ -64,6 +64,28 @@ function useSeen<T extends HTMLElement>(threshold = 0.4): [RefObject<T | null>, 
   return [ref, seen];
 }
 
+/**
+ * True from the first time any part of the element is well inside the view, and from then on.
+ * A fraction of the element's own height would never be reached when it is taller than the
+ * view (a zoomed-in window, a phone held sideways), and a block that went blank again on the
+ * way out would be blank in print.
+ */
+function useRevealed<T extends HTMLElement>(): [RefObject<T | null>, boolean] {
+  const ref = useRef<T>(null);
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined' || reducedMotion()) { setRevealed(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setRevealed(true); observer.disconnect(); }
+    }, { threshold: 0, rootMargin: '0px 0px -10% 0px' });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, revealed];
+}
+
 /** Tells the pictures inside a tile that their tile is in view. */
 const SeenContext = createContext(true);
 
@@ -130,10 +152,11 @@ function FeatureTabs({ label, tiles, flip }: { label: string; tiles: TileSpec[];
             </div>
           );
         })}
-        <button type="button" className="ft2-play" onClick={() => setPlaying(value => !value)}>
+        {/* The hand-over runs on the bar's animation, which reduced motion turns off: no toggle that would do nothing. */}
+        {!reducedMotion() && <button type="button" className="ft2-play" onClick={() => setPlaying(value => !value)}>
           <svg viewBox="0 0 24 24" aria-hidden="true">{playing ? <path d="M9 6v12M15 6v12" /> : <path d="M8 5l11 7-11 7z" />}</svg>
           {playing ? '자동 넘김 멈추기' : '자동 넘김 켜기'}
-        </button>
+        </button>}
       </div>
       <div className="ft2-stage">
         <SeenContext.Provider value={inView}>
@@ -479,7 +502,7 @@ function DoorScene() {
 
 /** One event day, in the order things come up. */
 function DayTimeline() {
-  const [ref, seen] = useSeen<HTMLOListElement>(0.2);
+  const [ref, seen] = useRevealed<HTMLOListElement>();
   const stops: Array<[string, string, string, string, string]> = [
     ['입장 전', '게이트부터 확인', '개요에서 모든 게이트가 연결됐는지 먼저 봐요.', '게이트 3/3', 'ok'],
     ['입장 시작', '줄이 흘러요', '태블릿이 한 색으로 판정하고, 기록은 장부에 남아요.', '통과', 'ok'],
@@ -504,8 +527,8 @@ function DayTimeline() {
 
 /** Who can see and do what: three roles, one row per thing. */
 function RoleMatrix() {
-  const yes = <span className="ft2-yes" aria-label="가능">✓</span>;
-  const no = <span className="ft2-no" aria-label="불가">—</span>;
+  const yes = <span className="ft2-yes" role="img" aria-label="가능">✓</span>;
+  const no = <span className="ft2-no" role="img" aria-label="불가">—</span>;
   const rows: Array<[string, ReactNode, ReactNode, ReactNode]> = [
     ['전체 입장권과 명단 보기', yes, no, no],
     ['게이트 만들기·연결', yes, no, no],
@@ -517,9 +540,14 @@ function RoleMatrix() {
   ];
   return (
     <div className="ft2-matrix" role="table" aria-label="역할별 권한">
-      <div className="ft2-matrix-head" role="row"><span /><b>운영자</b><b>부스 관리자</b><b>관람객</b></div>
+      <div className="ft2-matrix-head" role="row">
+        <span role="columnheader"><span className="visually-hidden">할 수 있는 일</span></span>
+        <b role="columnheader">운영자</b><b role="columnheader">부스 관리자</b><b role="columnheader">관람객</b>
+      </div>
       {rows.map(([label, a, b, c]) => (
-        <div className="ft2-matrix-row" role="row" key={label}><span>{label}</span><span>{a}</span><span>{b}</span><span>{c}</span></div>
+        <div className="ft2-matrix-row" role="row" key={label}>
+          <span role="rowheader">{label}</span><span role="cell">{a}</span><span role="cell">{b}</span><span role="cell">{c}</span>
+        </div>
       ))}
     </div>
   );
@@ -546,7 +574,7 @@ function TrustDiagram() {
 
 /** The whole event as one line: a list in, tickets out, a gate that decides, a screen that knows. */
 function FlowStrip() {
-  const [ref, seen] = useSeen<HTMLOListElement>(0.25);
+  const [ref, seen] = useRevealed<HTMLOListElement>();
   const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
   const nodes: Array<[string, string, ReactNode]> = [
     ['명단 올리기', '복사, 붙여넣기. 끝이에요', <svg viewBox="0 0 24 24" key="a" {...stroke}><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>],
@@ -605,7 +633,12 @@ type TileSpec = { name: string; text: ReactNode; ba: [string, string]; visual: R
 type ChapterSpec = { id?: string; title: [string, string]; lead: string; dark?: boolean; tiles: TileSpec[] };
 
 /** Footnote marker: the number links to the note at the foot of the page. */
-const Note = ({ n }: { n: number }) => <sup className="ft2-fn"><a href={`#fn${n}`} aria-label={`각주 ${n}`}>{n}</a></sup>;
+const Note = ({ n }: { n: number }) => (
+  <sup className="ft2-fn">
+    <a href={`#fn${n}`} aria-label={`각주 ${n}`}
+      onClick={event => { event.preventDefault(); scrollToElement(document.getElementById(`fn${n}`), 'center'); }}>{n}</a>
+  </sup>
+);
 
 const CHAPTERS: ChapterSpec[] = [
   {
@@ -730,8 +763,9 @@ const FOOTNOTES: string[] = [
   '재입장 횟수와 퇴장 스캔 여부는 이벤트마다 정해요. 게이트와 관람객 입장권에 같은 기준이 적용돼요.',
   '일정은 한 번 정해 두면 길게는 2년까지 이어 갈 수 있어요.',
   '얼굴 입장은 관람객이 별도 화면에서 동의한 경우에만 쓸 수 있어요. 얼굴 사진 원본은 저장하지 않고, 서버에는 암호화한 특징값만 남아요.',
-  '이 페이지의 화면과 숫자는 이해를 돕기 위한 예시예요. 실제 콘솔과 관람객 화면은 이벤트 설정에 따라 달라질 수 있어요.',
 ];
+/** Not a note to any one sentence but to the whole page: it stands under the numbered ones. */
+const PAGE_NOTE = '이 페이지의 화면과 숫자는 이해를 돕기 위한 예시예요. 실제 콘솔과 관람객 화면은 이벤트 설정에 따라 달라질 수 있어요.';
 
 /** A link to a section of this page: it scrolls the way the rest of the site does, not by fragment. */
 function JumpLink({ to, children }: { to: string; children: ReactNode }) {
@@ -749,15 +783,16 @@ function Title({ id, lines, sub }: { id?: string; lines: [string, string]; sub?:
 }
 
 export default function TicketFront() {
-  const { hash } = useLocation();
-  const [worriesRef, worriesSeen] = useSeen<HTMLDivElement>(0.25);
-  // A link to the guide (/ticketmain#guide) lands on its section once the page is drawn.
+  const { hash, key } = useLocation();
+  const [worriesRef, worriesSeen] = useRevealed<HTMLDivElement>();
+  // A link to the guide (/ticketmain#guide) lands on its section once the page is drawn - and
+  // again each time it is followed, even when the address already says #guide (a new key).
   useEffect(() => {
     if (!hash) return;
     // After the fonts and pictures have taken their space, or the section lands too high.
     const timer = window.setTimeout(() => scrollToElement(document.getElementById(hash.slice(1))), 250);
     return () => window.clearTimeout(timer);
-  }, [hash]);
+  }, [hash, key]);
 
   return (
     <>
@@ -867,6 +902,7 @@ export default function TicketFront() {
         <ol>
           {FOOTNOTES.map((note, i) => <li id={`fn${i + 1}`} key={note}>{note}</li>)}
         </ol>
+        <p>{PAGE_NOTE}</p>
       </footer>
     </>
   );

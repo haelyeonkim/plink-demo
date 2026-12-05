@@ -1682,6 +1682,8 @@ select.artwork-status {
 @media (max-width: 700px) { .ft2-more { grid-template-columns: 1fr; margin-top: 88px; } .ft2-more article { padding: 28px; } }
 .ft2-notes { max-width: var(--page-width); margin: 72px auto 0; padding: 28px 0 8px; border-top: 1px solid var(--line); }
 .ft2-notes ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13px; line-height: 1.6; color: var(--muted); word-break: keep-all; }
+.ft2-notes > p { margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); word-break: keep-all; }
+.ft2-notes li { scroll-margin-top: 96px; }
 
 /* Accessibility pass: contrast, hit areas and a focus ring that can be seen */
 .ft2-fn a { display: inline-block; min-width: 24px; min-height: 24px; line-height: 24px; text-align: center; margin: -6px -2px; }
@@ -1737,4 +1739,10 @@ select.artwork-status {
 
 @media (prefers-reduced-motion: reduce) {
   .ft2-progress, .ft2-stage .ft-feature-visual, .ft-feature-visual *, .ft-cards-4 *, .ft-flow *, .ft2-timeline, .ft2-timeline *, .ft2-timeline::before { animation: none !important; }
+}
+
+/* On paper nothing comes into view: every block is simply there. */
+@media print {
+  .ft-cards-4 article, .ft-flow li, .ft2-timeline li { opacity: 1 !important; animation: none !important; }
+  .ft2-timeline::before { transform: none !important; animation: none !important; }
 }

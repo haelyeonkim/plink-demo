@@ -39,9 +39,9 @@ function curve(big: number, small: number, pen: number, phase: number): string {
 }
 
 /**
- * The face is always ink; what changes between tickets is the ink the pattern is printed in
- * and the colour of the action. Until an organiser picks one per event it follows the
- * reference, so the same ticket always wears the same colour.
+ * The face is always ink; what changes between events is the ink the pattern is printed in.
+ * The seed is the event, so every ticket of one event wears the same colour and staff at a
+ * gate can tell at a glance whose ticket it is. What you press stays the action blue.
  */
 const EDITIONS = [
   { accent: '#2740f0', line: 'rgba(126, 146, 255, 0.7)' },   // blue

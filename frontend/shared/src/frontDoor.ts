@@ -33,7 +33,7 @@ export function frontDoorOf(url: string): FrontDoor | undefined {
  * The pages a search engine may list: each tool's front door and guide. Everything else is
  * a sign-in page, an operator's console, or a holder's or recipient's own address.
  */
-const SEARCHABLE = new Set([...Object.keys(FRONT_DOORS), '/linkguide', '/ticketguide']);
+const SEARCHABLE = new Set([...Object.keys(FRONT_DOORS), '/linkguide']);
 
 export function isSearchable(url: string): boolean {
   return SEARCHABLE.has(pathOf(url));

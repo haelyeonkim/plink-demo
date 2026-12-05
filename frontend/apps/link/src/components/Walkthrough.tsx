@@ -151,7 +151,7 @@ export default function Walkthrough({ tool }: { tool: Tool }) {
               )}
               {step === 2 && tool === 'ticket' && (
                 <div className="walk-center">
-                  <b>2026 가을 아트페어</b>
+                  <b>2027 봄 아트페어</b>
                   <svg className="walk-qr" viewBox="0 0 21 21" role="img" aria-label="입장 QR 예시">
                     <g fill="currentColor">
                       <path fillRule="evenodd" d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2z" />
@@ -175,7 +175,7 @@ export default function Walkthrough({ tool }: { tool: Tool }) {
           </div>
         </div>
 
-        <aside className={`walk-console${logOpen ? ' open' : ''}`} aria-label="관리자 화면에 보이는 것">
+        <aside className={`walk-console${logOpen ? ' open' : ''}`} aria-label="운영 화면에 보이는 것">
           <button type="button" className="walk-console-head" aria-expanded={logOpen} onClick={() => setLogOpen(!logOpen)}>
             <span><small>운영 화면에서는</small><b>{walk.target[0]} · <em>{walk.target[1][step]}</em></b></span>
             <span className="walk-console-toggle">{logOpen ? '접기' : '기록 보기'}</span>

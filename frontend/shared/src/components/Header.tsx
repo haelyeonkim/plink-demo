@@ -20,10 +20,17 @@ const MENUS: Record<BrandName, Array<[string, string]>> = {
 /** What a visitor who is not signed in can open; every other entry would only ask them to sign in. */
 const PUBLIC_ENTRIES = new Set(['/linkguide', '/ticketmain#guide']);
 
-/** The menu entry the page belongs to: the longest one its path starts with. */
-function currentEntry(menu: Array<[string, string]>, pathname: string): string | undefined {
+/**
+ * The menu entry the page belongs to: the longest one its path starts with. An entry that is a
+ * section of a page (/ticketmain#guide) is current only while the address names that section.
+ */
+function currentEntry(menu: Array<[string, string]>, pathname: string, hash: string): string | undefined {
   return menu.map(([to]) => to)
-    .filter(to => pathname === to || pathname.startsWith(to + '/'))
+    .filter(to => {
+      const [path, section] = to.split('#');
+      if (section !== undefined) return pathname === path && hash === `#${section}`;
+      return pathname === to || pathname.startsWith(to + '/');
+    })
     .sort((a, b) => b.length - a.length)[0];
 }
 
@@ -49,7 +56,7 @@ export default function Header() {
   const brand = useBrand();
   const { session, loading, logout } = useAuth();
   const menu = MENUS[brand.key].filter(([to]) => session?.user || PUBLIC_ENTRIES.has(to));
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const standalone = isStandalone(pathname);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -92,7 +99,7 @@ export default function Header() {
   }
 
   const who = session?.user?.name || session?.user?.email || '';
-  const current = currentEntry(menu, pathname);
+  const current = currentEntry(menu, pathname, hash);
   const user = session?.user;
   // Where else this account can go: the other tool it may use, and administration for
   // an owner. Neither belongs in a tool's own menu.
