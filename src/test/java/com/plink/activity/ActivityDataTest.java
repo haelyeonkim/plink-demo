@@ -125,6 +125,38 @@ class ActivityDataTest {
         }
     }
 
+    /**
+     * An event's console reads its own numbers: any account with the ticket console, not
+     * only owners, and without the service's logs, which stay with the data console.
+     */
+    @Test void anEventsConsoleReadsItsOwnNumbers() throws Exception {
+        long sessionId = newSession();
+        long other = newSession();
+        long first = ((Number) tickets.issue(sessionId, "s1@example.com", null, null, null, false)
+            .get("ticketId")).longValue();
+        tickets.issue(sessionId, "s2@example.com", null, null, null, false);
+        tickets.issue(other, "s3@example.com", null, null, null, false);
+        // One ticket in, and two people staff let in without one: three inside, one person known.
+        jdbc.update("INSERT INTO admission_event (ticket_id, session_id, direction, method, result) "
+            + "VALUES (?, ?, 'IN', 'QR', 'ADMITTED')", first, sessionId);
+        for (int i = 0; i < 2; i++) {
+            jdbc.update("INSERT INTO admission_event (session_id, direction, method, result) "
+                + "VALUES (?, 'IN', 'MANUAL', 'ADMITTED')", sessionId);
+        }
+        String path = "/api/admin/sessions/" + sessionId + "/stats";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).with(admin(false)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.kpis.issued").value(2))
+            .andExpect(jsonPath("$.kpis.admittedPeople").value(1))
+            .andExpect(jsonPath("$.kpis.admittedUnticketed").value(2))
+            .andExpect(jsonPath("$.kpis.peakInside").value(3))
+            .andExpect(jsonPath("$.hourly").isArray())
+            .andExpect(jsonPath("$.gates").isArray())
+            .andExpect(jsonPath("$.logs").doesNotExist());
+        mvc.perform(get("/api/admin/sessions/999999/stats").with(admin(false))).andExpect(status().isNotFound());
+    }
+
     @Test void theOverviewAndTheLogReadOneEvent() throws Exception {
         long sessionId = newSession();
         tickets.issue(sessionId, "a@example.com", null, null, null, false);
