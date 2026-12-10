@@ -96,6 +96,51 @@ class AdminSessionTest {
         mvc.perform(get("/api/links").session(elsewhere)).andExpect(status().isUnauthorized());
     }
 
+    /**
+     * A session taken over cannot guess the current password without end: after as many
+     * wrong tries as sign-in allows, even the right one waits - from any address. A
+     * missing current password is a bad request, not a server error.
+     */
+    @Test void guessingTheCurrentPasswordIsCutOff() throws Exception {
+        String email = fresh(true, true);
+        MockHttpSession session = signIn(email);
+        mvc.perform(post("/api/auth/password").session(session).with(csrf()).contentType("application/json")
+                .content("{\"newPassword\":\"another-long-password\"}"))
+            .andExpect(status().isBadRequest());
+        for (int i = 0; i < AdminAccountService.MAX_FAILURES; i++) {
+            mvc.perform(post("/api/auth/password").session(session).with(csrf()).with(from("203.0.113." + (50 + i)))
+                    .contentType("application/json")
+                    .content("{\"currentPassword\":\"guess-" + i + "\",\"newPassword\":\"another-long-password\"}"))
+                .andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/auth/password").session(session).with(csrf()).with(from("198.51.100.99"))
+                .contentType("application/json")
+                .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"another-long-password\"}"))
+            .andExpect(status().isTooManyRequests());
+        // Nothing was changed: the old password still signs in.
+        mvc.perform(get("/api/links").session(signIn(email))).andExpect(status().isOk());
+    }
+
+    /** A wrong try or two before the right one does not hold the next change back. */
+    @Test void theRightCurrentPasswordClearsEarlierMistakes() throws Exception {
+        String email = fresh(true, true);
+        MockHttpSession session = signIn(email);
+        for (int i = 0; i < AdminAccountService.MAX_FAILURES - 1; i++) {
+            mvc.perform(post("/api/auth/password").session(session).with(csrf()).contentType("application/json")
+                    .content("{\"currentPassword\":\"typo-" + i + "\",\"newPassword\":\"another-long-password\"}"))
+                .andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/auth/password").session(session).with(csrf()).contentType("application/json")
+                .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"another-long-password\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/auth/password").session(session).with(csrf()).contentType("application/json")
+                .content("{\"currentPassword\":\"wrong-again\",\"newPassword\":\"yet-another-password\"}"))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/api/auth/password").session(session).with(csrf()).contentType("application/json")
+                .content("{\"currentPassword\":\"another-long-password\",\"newPassword\":\"yet-another-password\"}"))
+            .andExpect(status().isOk());
+    }
+
     @Test void failuresFromElsewhereDoNotLockTheOwnerOut() throws Exception {
         String email = fresh(true, true);
         for (int i = 0; i < AdminAccountService.MAX_FAILURES; i++) {
