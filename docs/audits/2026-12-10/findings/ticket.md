@@ -1,13 +1,13 @@
 # ticket 영역 리뷰
 
-진행: 6건 기록, claim·rebind·pass days·나머지 경로 검토 중
+진행: 완료 (7건: important 1, minor 6)
 
 ### ticket-1. 재발급(복구·콘솔 재발급)이 바인딩을 끊어도 이전 등록자의 얼굴 템플릿이 남아 그 얼굴로 계속 입장 가능
 - 심각도: important
 - 위치: src/main/java/com/plink/ticket/service/TicketService.java:348 (`rotate`), src/main/java/com/plink/ticket/repository/FaceRepository.java:120 (`forget`, 호출처 없음)
 - 시나리오: 얼굴 입장이 켜진 이벤트. 전달·유출된 링크를 제3자 A가 먼저 등록(첫 패스키가 소유)하고 얼굴을 등록 → 원래 수신자 B가 `/recover`(받은 이메일 입력) 또는 데스크의 콘솔 재발급으로 링크를 회전 → B가 새 링크로 다시 등록해 티켓이 BOUND가 되는 순간, A의 얼굴 템플릿이 그대로 남아 있어 A가 게이트 카메라(`/api/gates/{id}/face` → `admitFace`)로 입장할 수 있음. B에게 보내는 메일은 "이전 기기의 패스키는 지금부터 사용할 수 없습니다"라고 하지만 얼굴 경로는 살아 있음.
 - 근거: `rotate()`는 `tickets.unbind`, `presentations.revokeFor`, `rotateToken`, `live.dropTicket`만 하고 얼굴 동의·템플릿은 건드리지 않음. `FaceRepository.forget()`의 주석("a ticket that is no longer that person's: a face left behind would still walk the previous holder in")이 바로 이 경우를 위한 것이지만, 호출처는 양도 기능 삭제 커밋(3397339)과 함께 사라져 현재 0곳. `AdmissionService.move()`는 `ticket.bound()`/`revoked()`/세션만 보고 얼굴이 누가 등록했는지는 보지 않으며, `FaceService.identify`는 세션의 모든 템플릿과 1:N 매칭. 같은 사람이 기기만 바꾸는 경우라면 템플릿을 남기는 편이 편하겠지만, 회전은 "다른 사람이 등록해 버린 링크"를 되찾는 유일한 수단이기도 해서 지금은 그 경우를 막지 못함(최소한 콘솔 재발급, 또는 등록자가 바뀌는 재등록 시점에 `forget` 필요).
-- 상태: 신규
+- 상태: 확인됨 (FaceRepository.forget 호출처 없음)
 
 ### ticket-2. 오프라인 재생이 캡처 시각이 아니라 동기화 시각으로 재입장 유예·입장 마감·일정을 판정해 정상 입장을 충돌로 버림
 - 심각도: minor

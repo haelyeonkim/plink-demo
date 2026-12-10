@@ -48,7 +48,7 @@ PR #33–#38에서 의도적으로 정한 동작이다.
 ## 단계
 
 - [x] P0 준비: 이 문서, 작업 폴더, 메모리 포인터
-- [ ] P1 정적 리뷰: 영역별 에이전트 5개 (아래 표)
+- [x] P1 정적 리뷰: 영역별 에이전트 5개 (아래 표)
 - [ ] P2 기능 점검: 로컬 H2 백엔드와 프런트를 Playwright로 실제 흐름대로 돌려 본다 → `findings/functional.md`
 - [ ] P3 검증·분류: 각 항목을 직접 확인한다. `상태: 확인됨 / 오탐 / 보류`로 표시한다.
 - [ ] P4 수정: 영역별 브랜치 → PR → 머지. `상태: 수정됨 (#PR)`로 표시한다.
@@ -59,12 +59,25 @@ PR #33–#38에서 의도적으로 정한 동작이다.
 
 | 파일 | 범위 | 상태 |
 |---|---|---|
-| findings/auth.md | 계정, 관리자 로그인, Google, 패스키(WebAuthn), 보안 설정, 레이트리밋, 세션·CSRF | 대기 |
-| findings/ticket.md | 행사 세션, 입장권 발급·클레임·재바인딩, 프레젠테이션 코드, 게이트 입장, 오프라인 동기화, 얼굴 입장 | 대기 |
-| findings/onsite.md | 부스, 부스 매니저, 쿠폰(발급·사용·무효·복원·선택), 라이브 소켓, 현장 단말 | 대기 |
-| findings/links.md | 보호 링크, 작품 요청, 데이터 콘솔, 활동 로그, 통계, 마이그레이션 V1–V67 | 대기 |
-| findings/frontend.md | frontend/apps/link, frontend/apps/ticket, frontend/shared | 대기 |
+| findings/auth.md | 계정, 관리자 로그인, Google, 패스키(WebAuthn), 보안 설정, 레이트리밋, 세션·CSRF | 완료 |
+| findings/ticket.md | 행사 세션, 입장권 발급·클레임·재바인딩, 프레젠테이션 코드, 게이트 입장, 오프라인 동기화, 얼굴 입장 | 완료 |
+| findings/onsite.md | 부스, 부스 매니저, 쿠폰(발급·사용·무효·복원·선택), 라이브 소켓, 현장 단말 | 완료 |
+| findings/links.md | 보호 링크, 작품 요청, 데이터 콘솔, 활동 로그, 통계, 마이그레이션 V1–V67 | 완료 |
+| findings/frontend.md | frontend/apps/link, frontend/apps/ticket, frontend/shared | 완료 |
 | findings/functional.md | P2 기능 점검 결과 | 대기 |
+
+### P4 수정 배정 (에이전트별 worktree 브랜치 → PR, 머지는 조정자가 순서대로)
+
+| 브랜치 | 항목 | PR | 상태 |
+|---|---|---|---|
+| fix/audit-auth | auth-4(=links-2), auth-5, auth-6, auth-7, auth-8 | | 진행 중 |
+| fix/audit-ticket | ticket-1 ~ ticket-7 | | 진행 중 |
+| fix/audit-onsite | onsite-1(=auth-1), onsite-2, onsite-3(=auth-2), auth-3 | | 진행 중 |
+| fix/audit-links | links-1, links-3, links-4, links-5, links-6, links-7 | | 진행 중 |
+| fix/audit-frontend | frontend-1 ~ frontend-5 | | 진행 중 |
+| (P2 결과에 따라 추가) | functional-* | | 대기 |
+
+에이전트가 끊기면: 원격 브랜치에 push된 커밋과 findings 상태를 보고 남은 항목만 새 에이전트에 맡긴다.
 
 ## 항목 형식
 
@@ -80,3 +93,4 @@ PR #33–#38에서 의도적으로 정한 동작이다.
 ## 기록
 
 - 2026-12-10: P0 완료. P1(에이전트 5개)과 P2(기능 점검 에이전트)를 동시에 시작했다. 에이전트가 중간에 끊기면 findings 파일의 `진행:` 줄을 보고, 남은 범위만 새 에이전트에 맡긴다.
+- 2026-12-10: P1 완료 (auth 8, ticket 7, onsite 3, links 7, frontend 5; 중복 3). P4 수정 에이전트 5개 시작. P2 진행 중.
