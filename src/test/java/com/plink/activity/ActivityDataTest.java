@@ -157,6 +157,72 @@ class ActivityDataTest {
         mvc.perform(get("/api/admin/sessions/999999/stats").with(admin(false))).andExpect(status().isNotFound());
     }
 
+    /**
+     * A range that opens mid-event starts with whoever is already inside: they count
+     * toward the peak, and the stay of one who leaves in the range runs from their entry.
+     */
+    @Test void aRangeOpeningMidEventCountsThoseAlreadyInside() throws Exception {
+        long sessionId = newSession();
+        long[] t = new long[3];
+        for (int i = 0; i < 3; i++) {
+            t[i] = ((Number) tickets.issue(sessionId, "inside" + i + "@example.com", null, null, null, false)
+                .get("ticketId")).longValue();
+        }
+        Instant noon = Instant.parse("2030-03-01T03:00:00Z");
+        String move = "INSERT INTO admission_event (ticket_id, session_id, direction, method, result, occurred_at) "
+            + "VALUES (?, ?, ?, 'QR', ?, ?)";
+        jdbc.update(move, t[0], sessionId, "IN", "ADMITTED", Timestamp.from(noon.minus(150, ChronoUnit.MINUTES)));
+        jdbc.update(move, t[1], sessionId, "IN", "ADMITTED", Timestamp.from(noon.minus(120, ChronoUnit.MINUTES)));
+        // The range opens at noon: two are inside. One leaves, one more comes.
+        jdbc.update(move, t[0], sessionId, "OUT", "EXITED", Timestamp.from(noon.plus(30, ChronoUnit.MINUTES)));
+        jdbc.update(move, t[2], sessionId, "IN", "ADMITTED", Timestamp.from(noon.plus(40, ChronoUnit.MINUTES)));
+
+        mvc.perform(get("/api/admin/data/overview").param("sessionId", String.valueOf(sessionId))
+                .param("from", noon.toString()).param("to", noon.plus(3, ChronoUnit.HOURS).toString()).with(admin(true)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.kpis.peakInside").value(2))
+            .andExpect(jsonPath("$.kpis.avgStayMinutes").value(180))
+            .andExpect(jsonPath("$.kpis.admittedPeople").value(1));
+        // Without a start the whole ledger is the range, and the numbers agree.
+        mvc.perform(get("/api/admin/data/overview").param("sessionId", String.valueOf(sessionId)).with(admin(true)))
+            .andExpect(jsonPath("$.kpis.peakInside").value(2))
+            .andExpect(jsonPath("$.kpis.avgStayMinutes").value(180));
+    }
+
+    /** Mail is counted as mail: texts share the category but are counted on their own. */
+    @Test void mailAndTextsAreCountedApart() throws Exception {
+        long sessionId = newSession();
+        ActivityLog.emit(Activity.of(Activity.DELIVERY, "mail.send").ok(true).session(sessionId));
+        ActivityLog.emit(Activity.of(Activity.DELIVERY, "mail.send").ok(false).session(sessionId));
+        ActivityLog.emit(Activity.of(Activity.DELIVERY, "sms.send").ok(true).session(sessionId));
+        ActivityLog.emit(Activity.of(Activity.DELIVERY, "sms.send").ok(true).session(sessionId));
+        ActivityLog.emit(Activity.of(Activity.DELIVERY, "sms.send").ok(false).session(sessionId));
+        activity.flush();
+        mvc.perform(get("/api/admin/data/overview").param("sessionId", String.valueOf(sessionId)).with(admin(true)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.kpis.mailSent").value(1))
+            .andExpect(jsonPath("$.kpis.mailFailed").value(1))
+            .andExpect(jsonPath("$.kpis.smsSent").value(2))
+            .andExpect(jsonPath("$.kpis.smsFailed").value(1));
+    }
+
+    /**
+     * A link re-issued from the console is reached by the ticket's id alone; what it sends
+     * is still recorded against the ticket's event.
+     */
+    @Test void aLinkReissuedByTicketIdIsRecordedWithItsEvent() throws Exception {
+        long sessionId = newSession();
+        long ticketId = ((Number) tickets.issue(sessionId, "relink@example.com", null, null, null, false)
+            .get("ticketId")).longValue();
+        mvc.perform(post("/api/admin/tickets/" + ticketId + "/link").with(admin(false)).with(csrf())
+                .contentType("application/json").content("{\"notify\":true}"))
+            .andExpect(status().isOk());
+        List<Map<String, Object>> request = rows("action = 'TicketAdminController.reissueLink' AND path LIKE ?",
+            "%/tickets/" + ticketId + "/link");
+        assertThat(request).hasSize(1);
+        assertThat(((Number) request.get(0).get("SESSION_ID")).longValue()).isEqualTo(sessionId);
+    }
+
     @Test void theOverviewAndTheLogReadOneEvent() throws Exception {
         long sessionId = newSession();
         tickets.issue(sessionId, "a@example.com", null, null, null, false);
@@ -184,6 +250,23 @@ class ActivityDataTest {
         mvc.perform(get("/api/admin/data/views").with(admin(true)))
             .andExpect(jsonPath("$[?(@.id == " + id + ")].filters.result").value("FAIL"));
         mvc.perform(delete("/api/admin/data/views/" + id).with(admin(true)).with(csrf())).andExpect(status().isNoContent());
+    }
+
+    /** An export with no download limit is open, with its link, in the list - not used up. */
+    @Test void anExportWithoutALimitIsListedAsOpen() throws Exception {
+        long sessionId = newSession();
+        String body = mvc.perform(post("/api/admin/data/exports").with(admin(true)).with(csrf())
+                .contentType("application/json")
+                .content("{\"sessionId\":" + sessionId + ",\"pii\":\"AGGREGATE\",\"recipientName\":\"운영사무국\","
+                    + "\"recipientEmail\":\"ops@example.com\",\"days\":7,\"datasets\":[{\"key\":\"SUMMARY\"}]}"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        long id = json.readTree(body).get("id").asLong();
+        String url = json.readTree(body).get("url").asString();
+        mvc.perform(get("/api/admin/data/exports").with(admin(true)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == " + id + ")].maxDownloads").value(org.hamcrest.Matchers.contains((Object) null)))
+            .andExpect(jsonPath("$[?(@.id == " + id + ")].status").value("OPEN"))
+            .andExpect(jsonPath("$[?(@.id == " + id + ")].url").value(url));
     }
 
     @Test void anExportOpensWithItsCodeCountsDownloadsAndCloses() throws Exception {

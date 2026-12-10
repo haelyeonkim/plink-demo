@@ -316,22 +316,14 @@ public class TicketAdminController {
         return ticketService.resendLinks(id, ticketIds(body), body != null && Boolean.TRUE.equals(body.get("first")));
     }
 
-    /** Switches the chosen tickets off, or back on; ones already that way are left alone. */
+    /**
+     * Switches the chosen tickets off, or back on; ones already that way are left alone.
+     * Turning them on is refused whole if it would give an address a second live ticket.
+     */
     @PostMapping("/sessions/{id}/tickets/status")
     public Map<String, Object> setTicketsStatus(@PathVariable long id, @RequestBody Map<String, Object> body) {
         ticketService.requireSession(id);
-        boolean revoked = Boolean.TRUE.equals(body.get("revoked"));
-        int changed = 0, skipped = 0;
-        for (long ticketId : ticketIds(body)) {
-            Ticket ticket = tickets.findById(ticketId).filter(t -> t.sessionId == id).orElse(null);
-            if (ticket == null || ticket.revoked() == revoked) { skipped++; continue; }
-            ticketService.setRevoked(ticketId, revoked);
-            changed++;
-        }
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("changed", changed);
-        result.put("skipped", skipped);
-        return result;
+        return ticketService.setRevoked(id, ticketIds(body), Boolean.TRUE.equals(body.get("revoked")));
     }
 
     /**
@@ -513,12 +505,16 @@ public class TicketAdminController {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "항목을 찾을 수 없어요."));
         if (body.containsKey("label")) {
             String label = required(text(body.get("label"), null), "항목 이름을 입력해 주세요.");
+            if (label.length() > 40) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "항목 이름은 40자까지예요.");
+            }
             for (TicketField other : fields.findBySession(field.sessionId)) {
                 if (other.id != field.id && other.label.equalsIgnoreCase(label)) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "같은 이름의 항목이 이미 있어요.");
                 }
             }
-            fields.rename(field.id, label);
+            // The tickets' values move with the name.
+            ticketService.renameField(field, label);
         }
         if (body.containsKey("values")) {
             fields.updateValues(field.id, catalogue(body.get("values"), null));

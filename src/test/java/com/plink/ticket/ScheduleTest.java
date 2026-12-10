@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Import(RecordingEmail.class)
 class ScheduleTest {
     @Autowired ScheduleService schedule;
+    @Autowired com.plink.ticket.schedule.ScheduleRepository scheduleRows;
     @Autowired TicketService tickets;
     @Autowired TicketRepository ticketRows;
     @Autowired EventSessionRepository sessions;
@@ -239,6 +240,16 @@ class ScheduleTest {
         schedule.saveDays(id, days);
         assertEquals(at("2031-02-25T00:00"), schedule.endsAt(event(id)).orElseThrow());
         assertEquals(Optional.empty(), schedule.refusal(event(id), ticket(id, null), at("2030-08-15T12:00")));
+
+        // A pass may name many of those days: forty, and every one of them.
+        java.util.List<String> forty = days.subList(0, 40).stream().map(d -> String.valueOf(d.get("date"))).toList();
+        long fortyDays = pass(id, "40일권", forty);
+        assertEquals(forty.stream().map(java.time.LocalDate::parse).toList(),
+            scheduleRows.passes(id).stream().filter(p -> p.id() == fortyDays).findFirst().orElseThrow().days());
+        java.util.List<String> all = days.stream().map(d -> String.valueOf(d.get("date"))).toList();
+        long everyDay = pass(id, "전 일정권", all);
+        assertEquals(420, scheduleRows.passes(id).stream().filter(p -> p.id() == everyDay).findFirst().orElseThrow()
+            .days().size());
 
         java.util.List<Map<String, Object>> tooMany = new java.util.ArrayList<>();
         for (int i = 0; i < 801; i++) tooMany.add(Map.of("date", java.time.LocalDate.parse("2030-01-01").plusDays(i).toString()));

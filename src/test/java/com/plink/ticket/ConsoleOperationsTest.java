@@ -582,6 +582,104 @@ class ConsoleOperationsTest {
     }
 
     /** Revoking a ticket is how the address is freed for a replacement. */
+    /**
+     * Revoke one, issue another to the same address, switch the first back on: that would
+     * be two live tickets for one address, so the switch is refused and the first stays off.
+     */
+    @Test void reEnablingIsRefusedWhileAnotherTicketHoldsTheAddress() {
+        long sessionId = newSession();
+        long first = ((Number) tickets.issue(sessionId, "twice@example.com", null, null, null)
+            .get("ticketId")).longValue();
+        tickets.setRevoked(first, true);
+        long second = ((Number) tickets.issue(sessionId, "Twice@Example.com", null, null, null)
+            .get("ticketId")).longValue();
+
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class,
+            () -> tickets.setRevoked(first, false));
+        assertEquals(HttpStatus.CONFLICT, refused.getStatusCode());
+        assertTrue(refused.getReason().contains("twice@example.com"), refused.getReason());
+        assertTrue(ticketRepository.findById(first).orElseThrow().revoked());
+
+        // The bulk switch refuses the same, and changes nothing.
+        refused = assertThrows(ResponseStatusException.class, () -> adminController.setTicketsStatus(sessionId,
+            Map.of("ticketIds", java.util.List.of(first), "revoked", false)));
+        assertEquals(HttpStatus.CONFLICT, refused.getStatusCode());
+        assertTrue(ticketRepository.findById(first).orElseThrow().revoked());
+
+        // Once the other is off, the first may come back.
+        tickets.setRevoked(second, true);
+        assertEquals("ISSUED", tickets.setRevoked(first, false).get("status"));
+    }
+
+    /** Two revoked tickets of one address chosen together cannot both come back; neither does. */
+    @Test void reEnablingTogetherRefusesTwoForOneAddressAndChangesNothing() {
+        long sessionId = newSession();
+        long first = ((Number) tickets.issue(sessionId, "pair@example.com", null, null, null)
+            .get("ticketId")).longValue();
+        tickets.setRevoked(first, true);
+        long second = ((Number) tickets.issue(sessionId, "pair@example.com", null, null, null)
+            .get("ticketId")).longValue();
+        tickets.setRevoked(second, true);
+        long fine = ((Number) tickets.issue(sessionId, "fine@example.com", null, null, null)
+            .get("ticketId")).longValue();
+        tickets.setRevoked(fine, true);
+
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class,
+            () -> adminController.setTicketsStatus(sessionId,
+                Map.of("ticketIds", java.util.List.of(first, second, fine), "revoked", false)));
+        assertEquals(HttpStatus.CONFLICT, refused.getStatusCode());
+        assertTrue(refused.getReason().contains("pair@example.com"), refused.getReason());
+        assertFalse(refused.getReason().contains("fine@example.com"), refused.getReason());
+        for (long id : new long[] { first, second, fine }) {
+            assertTrue(ticketRepository.findById(id).orElseThrow().revoked(), "all or nothing");
+        }
+
+        Map<String, Object> restored = adminController.setTicketsStatus(sessionId,
+            Map.of("ticketIds", java.util.List.of(first, fine), "revoked", false));
+        assertEquals(2, restored.get("changed"));
+        assertFalse(ticketRepository.findById(first).orElseThrow().revoked());
+    }
+
+    /**
+     * Renaming a field carries every ticket's value with it, so the list still shows it
+     * and a coupon matched by the field still finds those tickets. A name over 40
+     * characters is refused as when adding one.
+     */
+    @Test void renamingAFieldCarriesTheTicketsValues() {
+        long sessionId = newSession();
+        fields.insert(sessionId, "트랙", "CUSTOM", "디자인\n엔지니어링");
+        fields.insert(sessionId, "식사", "CUSTOM", null);
+        long ticketId = ((Number) adminController.issueTicket(sessionId, Map.of(
+            "email", "renamed@example.com", "values", Map.of("트랙", "디자인", "식사", "채식")))
+            .get("ticketId")).longValue();
+        long untouched = ((Number) adminController.issueTicket(sessionId, Map.of(
+            "email", "plain@example.com")).get("ticketId")).longValue();
+        long trackId = fields.findBySession(sessionId).stream()
+            .filter(f -> "트랙".equals(f.label)).findFirst().orElseThrow().id;
+
+        ResponseStatusException tooLong = assertThrows(ResponseStatusException.class,
+            () -> adminController.updateField(trackId, Map.of("label", "가".repeat(41))));
+        assertEquals(HttpStatus.BAD_REQUEST, tooLong.getStatusCode());
+        assertEquals("트랙", fields.findById(trackId).orElseThrow().label);
+
+        adminController.updateField(trackId, Map.of("label", "세션"));
+        Map<String, Object> row = rows(adminController.listTickets(sessionId, 0, 50, null, "ALL")).stream()
+            .filter(r -> ((Number) r.get("ticketId")).longValue() == ticketId).findFirst().orElseThrow();
+        assertEquals(Map.of("세션", "디자인", "식사", "채식"), row.get("attributes"));
+        assertNull(ticketRepository.findById(untouched).orElseThrow().attributes);
+
+        // A coupon for "everybody whose 세션 is 디자인" finds the ticket under the new name:
+        // it gets as far as the offer (which does not exist here) instead of finding nobody.
+        ResponseStatusException none = assertThrows(ResponseStatusException.class,
+            () -> adminController.issueCoupons(sessionId, Map.of("offerId", -1L,
+                "match", Map.of("field", "세션", "value", "엔지니어링"))));
+        assertTrue(none.getReason().contains("인 입장권이 없어요"), none.getReason());
+        ResponseStatusException found = assertThrows(ResponseStatusException.class,
+            () -> adminController.issueCoupons(sessionId, Map.of("offerId", -1L,
+                "match", Map.of("field", "세션", "value", "디자인"))));
+        assertFalse(found.getReason().contains("인 입장권이 없어요"), found.getReason());
+    }
+
     @Test void arevokedTicketNoLongerHoldsTheAddress() {
         long sessionId = newSession();
         long first = ((Number) tickets.issue(sessionId, "again@example.com", "A-1", null, null)
