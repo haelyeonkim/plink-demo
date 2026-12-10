@@ -66,19 +66,31 @@ function connectLive(path: string, onMessage: (message: LiveMessage) => void,
 
   function connect() {
     if (closed) return;
+    let opened: WebSocket;
     try {
-      socket = new WebSocket(socketUrl(path));
+      opened = new WebSocket(socketUrl(path));
     } catch {
       retry();
       return;
     }
-    socket.onopen = () => { attempt = 0; onState('open'); };
-    socket.onmessage = event => {
+    socket = opened;
+    // Each handler answers only for its own socket. Coming back to the screen can open a
+    // new one while the old is still closing; the old one's close, landing afterwards,
+    // must not clear the new one or schedule a retry beside it - that would be two
+    // connections, of which close() could only reach one.
+    opened.onopen = () => { if (socket !== opened) return; attempt = 0; onState('open'); };
+    opened.onmessage = event => {
+      if (socket !== opened) return;
       try { onMessage(JSON.parse(String(event.data)) as LiveMessage); }
       catch { /* a message we cannot read is not worth tearing the socket down for */ }
     };
-    socket.onclose = () => { socket = null; if (!closed) onState('retrying'); retry(); };
-    socket.onerror = () => { socket?.close(); };
+    opened.onclose = () => {
+      if (socket !== opened) return;
+      socket = null;
+      if (!closed) onState('retrying');
+      retry();
+    };
+    opened.onerror = () => { opened.close(); };
   }
 
   function retry() {
@@ -92,7 +104,13 @@ function connectLive(path: string, onMessage: (message: LiveMessage) => void,
   // Coming back to the screen reconnects at once rather than waiting out the backoff.
   const onVisible = () => {
     if (document.visibilityState !== 'visible' || closed) return;
-    if (!socket || socket.readyState > WebSocket.OPEN) { attempt = 0; window.clearTimeout(timer); connect(); }
+    if (!socket || socket.readyState > WebSocket.OPEN) {
+      attempt = 0;
+      window.clearTimeout(timer);
+      // A socket still closing is let go of here, so its close lands on nothing.
+      socket?.close();
+      connect();
+    }
   };
   document.addEventListener('visibilitychange', onVisible);
 

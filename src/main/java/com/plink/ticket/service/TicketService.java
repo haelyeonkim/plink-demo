@@ -25,6 +25,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -46,6 +47,7 @@ public class TicketService {
     private final TextCipher cipher;
     private final CouponService coupons;
     private final com.plink.ticket.live.LiveEvents live;
+    private final com.plink.ticket.community.CommunityRepository community;
     /**
      * Issuing and console re-issue commit the ticket before any message goes out, then
      * report what was actually delivered. A link mailed from inside the transaction
@@ -64,8 +66,10 @@ public class TicketService {
             com.plink.ticket.live.LiveEvents live,
             org.springframework.transaction.PlatformTransactionManager transactionManager,
             com.plink.ticket.schedule.ScheduleService schedule,
+            com.plink.ticket.community.CommunityRepository community,
             @Value("${plink.auth.base-url}") String baseUrl) {
         this.schedule = schedule;
+        this.community = community;
         this.live = live;
         this.transactions = new TransactionTemplate(transactionManager);
         this.coupons = coupons;
@@ -312,6 +316,9 @@ public class TicketService {
             return new Reissued(ticket, session, recipient, urlFor(ticket.sessionId, token), claimExpiresAt);
         });
         Ticket ticket = reissued.ticket;
+        // The console reaches this by the ticket's id alone, so the request does not know
+        // its event: said here, the mail and text below are counted with the event.
+        ActivityContext.session(ticket.sessionId);
         String delivered = notify ? deliver(reissued.session, reissued.recipient, ticket.phone, reissued.url,
             "[" + reissued.session.name + "] 입장권 링크",
             "아래 링크를 휴대폰에서 열고 등록해 주세요. 이전 링크는 더 이상 사용할 수 없습니다.\n\n" + reissued.url)
@@ -530,6 +537,8 @@ public class TicketService {
                 + "기록까지 함께 지우려면 다시 한 번 확인해 주세요.");
         }
         presentations.revokeFor(ticket.id);
+        // The delete takes the chat ban with it; a banned writer's lines stay out of sight.
+        community.hideLinesOfBanned(ticket.sessionId, ticket.id);
         tickets.delete(ticket.id);
         ActivityLog.emit(Activity.of(Activity.TICKET, "ticket.deleted").session(ticket.sessionId).ticket(ticket.id)
             .summary(ticket.issuedToEmail).put("ticketRef", ticket.ticketRef).put("email", ticket.issuedToEmail)
@@ -553,6 +562,13 @@ public class TicketService {
      */
     @Transactional
     public Map<String, Object> setRevoked(long ticketId, boolean revoked) {
+        if (!revoked) {
+            // Turning one back on is issuing it again as far as the one-per-address rule
+            // goes, so it takes the event's lock first, as issuing does.
+            Ticket found = tickets.findById(ticketId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "입장권을 찾을 수 없어요."));
+            sessions.lockById(found.sessionId);
+        }
         Ticket ticket = tickets.lockById(ticketId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "입장권을 찾을 수 없어요."));
         if (revoked) {
@@ -561,6 +577,11 @@ public class TicketService {
         } else {
             if (!ticket.revoked()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "비활성화된 입장권이 아니에요.");
+            }
+            // One live ticket per address per event: if another went to this address while
+            // this one was off, this one stays off.
+            if (!tickets.findLiveBySessionAndEmail(ticket.sessionId, ticket.issuedToEmail).isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, restoreConflict(List.of(ticket.issuedToEmail)));
             }
             tickets.updateStatus(ticket.id, ticket.claimed() ? "BOUND" : "ISSUED");
         }
@@ -573,6 +594,83 @@ public class TicketService {
         result.put("ticketRef", updated.ticketRef);
         result.put("status", updated.status);
         return result;
+    }
+
+    /**
+     * Switches the chosen tickets of one event off, or back on; ones already that way, or
+     * of another event, are skipped. Turning them back on is all or nothing: if any would
+     * give an address a second live ticket - another issued to it meanwhile, or two of the
+     * chosen going to the same address - none is turned on, and the addresses are named.
+     */
+    @Transactional
+    public Map<String, Object> setRevoked(long sessionId, List<Long> ticketIds, boolean revoked) {
+        if (!revoked) {
+            sessions.lockById(sessionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "이벤트를 찾을 수 없어요."));
+        } else {
+            requireSession(sessionId);
+        }
+        List<Ticket> chosen = new java.util.ArrayList<>();
+        int skipped = 0;
+        for (long ticketId : ticketIds) {
+            Ticket ticket = tickets.findById(ticketId).filter(t -> t.sessionId == sessionId).orElse(null);
+            if (ticket == null || ticket.revoked() == revoked) { skipped++; continue; }
+            chosen.add(ticket);
+        }
+        if (!revoked) {
+            java.util.Set<String> conflicts = new java.util.TreeSet<>();
+            java.util.Set<String> wanted = new java.util.HashSet<>();
+            java.util.Set<String> live = tickets.liveEmailsAmong(sessionId,
+                chosen.stream().map(t -> t.issuedToEmail).toList());
+            for (Ticket ticket : chosen) {
+                String email = ticket.issuedToEmail.toLowerCase(java.util.Locale.ROOT);
+                if (live.contains(email) || !wanted.add(email)) conflicts.add(ticket.issuedToEmail);
+            }
+            if (!conflicts.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, restoreConflict(conflicts));
+            }
+        }
+        for (Ticket ticket : chosen) setRevoked(ticket.id, revoked);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("changed", chosen.size());
+        result.put("skipped", skipped);
+        return result;
+    }
+
+    /**
+     * Renames a field and the value every ticket holds under it: a ticket keeps its own
+     * fields keyed by the label, so renaming only the field would leave each value under a
+     * name nothing reads any more. Under the event's lock, so a ticket issued meanwhile is
+     * written under one name or the other, and is rewritten if it is the old one.
+     */
+    @Transactional
+    public void renameField(TicketField field, String label) {
+        sessions.lockById(field.sessionId);
+        fields.rename(field.id, label);
+        if (label.equals(field.label)) return;
+        ObjectMapper json = new ObjectMapper();
+        tickets.attributesBySession(field.sessionId).forEach((ticketId, stored) -> {
+            Map<String, Object> values;
+            try {
+                values = json.readValue(stored, new tools.jackson.core.type.TypeReference<LinkedHashMap<String, Object>>() { });
+            } catch (RuntimeException unreadable) {
+                return;
+            }
+            if (values == null || !values.containsKey(field.label)) return;
+            // Rebuilt in order, so the field keeps its place among the ticket's others.
+            Map<String, Object> renamed = new LinkedHashMap<>();
+            values.forEach((key, value) -> {
+                if (key.equals(field.label)) renamed.put(label, value);
+                else if (!key.equals(label)) renamed.put(key, value);
+            });
+            tickets.updateAttributes(ticketId, json.writeValueAsString(renamed));
+        });
+    }
+
+    private static String restoreConflict(java.util.Collection<String> emails) {
+        return String.join(", ", emails) + " 주소로 사용 중인 입장권이 이미 있어요. "
+            + "한 주소에는 이벤트마다 입장권 하나만 쓸 수 있어서 다시 사용할 수 없어요. "
+            + "다른 입장권을 비활성화하거나 삭제한 뒤 다시 시도해 주세요.";
     }
 
     public EventSession requireSession(long id) {

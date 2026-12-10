@@ -212,4 +212,68 @@ class ContentImportServiceTest {
     private static List<Map<String, String>> castWorks(Object value) {
         return (List<Map<String, String>>) value;
     }
+    @Test
+    void stopsABodyThatNeverFinishesAtTheDeadline() {
+        var trickle = new java.io.InputStream() {
+            final java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
+            @Override public int read() throws java.io.IOException {
+                try { closed.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                throw new java.io.IOException("closed");
+            }
+            @Override public void close() { closed.countDown(); }
+        };
+        long started = System.nanoTime();
+        assertThatThrownBy(() -> ContentImportService.readCapped(trickle, 1024, java.time.Instant.now().plusMillis(200)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT));
+        assertThat(java.time.Duration.ofNanos(System.nanoTime() - started)).isLessThan(java.time.Duration.ofSeconds(5));
+        assertThatThrownBy(() -> ContentImportService.readCapped(new java.io.ByteArrayInputStream(new byte[1]), 1024,
+                java.time.Instant.now().minusMillis(1)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT));
+    }
+
+    @Test
+    void cutsImportedFieldsToTheirColumnsInsteadOfFailingTheImport() {
+        String html = "<html><head><meta property=\"og:title\" content=\"" + "T".repeat(260) + "\">"
+            + "<script type=\"application/ld+json\">{\"@type\":\"VisualArtwork\",\"name\":\"" + "N".repeat(700)
+            + "\",\"creator\":{\"name\":\"" + "A".repeat(400) + "\"},"
+            + "\"offers\":{\"price\":\"" + "9".repeat(400) + "\"}}</script></head></html>";
+        Map<String, Object> result = importer.fromHtml(html, "https://example.com/long");
+        assertThat((String) result.get("title")).hasSize(200);
+        Map<String, String> work = castWorks(castMap(result.get("body")).get("artworks")).get(0);
+        assertThat(work.get("title")).hasSize(500);
+        assertThat(work.get("artist")).hasSize(300);
+        assertThat(work.get("price")).hasSize(300);
+        // Neither is a surrogate pair split in two.
+        assertThat(ArtworkFields.truncate("a".repeat(199) + "\uD83C\uDFA8", 200)).isEqualTo("a".repeat(199));
+    }
+
+    @Test
+    void keepsAnOverlongSourceAddressWithinItsColumn() {
+        var shortUri = java.net.URI.create("https://example.com/a?b=c");
+        assertThat(ContentImportService.sourceRef(shortUri)).isEqualTo("https://example.com/a?b=c");
+        var longQuery = java.net.URI.create("https://example.com/viewing-room?token=" + "x".repeat(600));
+        assertThat(ContentImportService.sourceRef(longQuery)).isEqualTo("https://example.com/viewing-room");
+        var longPath = java.net.URI.create("https://example.com/" + "p".repeat(600));
+        assertThat(ContentImportService.sourceRef(longPath)).matches("[0-9a-f]{64}");
+        assertThat(ContentSource.webReference(ContentImportService.sourceRef(longPath))).hasSize(64);
+    }
+
+    @Test
+    void readsThousandsSeparatorsInWebCardSizesAsGrouping() {
+        String html = """
+            <html><body>
+              <article><h3>Wide Field</h3><img src="/a.jpg"><p>2024, Oil on canvas, 1,200 x 800 mm</p></article>
+              <article><h3>Small Field</h3><img src="/b.jpg"><p>2023, Ink, 12,5 x 10 cm</p></article>
+            </body></html>
+            """;
+        List<Map<String, String>> works = castWorks(castMap(importer.fromHtml(html, "https://example.com/").get("body")).get("artworks"));
+        assertThat(works.get(0)).containsEntry("width", "120").containsEntry("height", "80").containsEntry("unit", "cm");
+        assertThat(works.get(1)).containsEntry("width", "12.5").containsEntry("height", "10").containsEntry("unit", "cm");
+        assertThat(ArtworkFields.plainNumber("1,200")).isEqualTo("1200");
+        assertThat(ArtworkFields.plainNumber("12,500.5")).isEqualTo("12500.5");
+        assertThat(ArtworkFields.plainNumber("12,5")).isEqualTo("12.5");
+        assertThat(ArtworkFields.plainNumber("1,25")).isEqualTo("1.25");
+    }
 }

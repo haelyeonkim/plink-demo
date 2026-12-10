@@ -114,9 +114,14 @@ public class DataQueryService {
         kpis.put("invitesCancelled", count("SELECT COALESCE(SUM(invites_cancelled), 0) FROM ticket"
             + range.where("session_id", null, args), args));
         args = new ArrayList<>();
-        String mail = range.where("session_id", "occurred_at", args) + " AND category = 'DELIVERY'";
+        // Mail and texts share the DELIVERY category; each is counted as itself.
+        String delivery = range.where("session_id", "occurred_at", args) + " AND category = 'DELIVERY'";
+        String mail = delivery + " AND action = 'mail.send'";
+        String sms = delivery + " AND action = 'sms.send'";
         kpis.put("mailSent", count("SELECT COUNT(*) FROM activity_log" + mail + " AND ok = TRUE", args));
         kpis.put("mailFailed", count("SELECT COUNT(*) FROM activity_log" + mail + " AND ok = FALSE", args));
+        kpis.put("smsSent", count("SELECT COUNT(*) FROM activity_log" + sms + " AND ok = TRUE", args));
+        kpis.put("smsFailed", count("SELECT COUNT(*) FROM activity_log" + sms + " AND ok = FALSE", args));
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("kpis", kpis);
@@ -152,7 +157,9 @@ public class DataQueryService {
         List<Object> args = new ArrayList<>();
         Map<Long, Instant> insideSince = new HashMap<>();
         java.util.Set<Long> seen = new java.util.HashSet<>();
-        long[] inside = {0};
+        long[] inside = {seedInside(range, insideSince)};
+        // Whoever was already in when the range opened is in at its first moment.
+        if (inside[0] > 0) { m.peak = inside[0]; m.peakAt = range.from(); }
         jdbc.query("SELECT ticket_id, direction, gate_id, method, result, occurred_at FROM admission_event"
             + range.where("session_id", "occurred_at", args) + " ORDER BY occurred_at, id", rs -> {
                 long ticket = rs.getLong("ticket_id");
@@ -170,16 +177,14 @@ public class DataQueryService {
                     if ("FACE".equals(rs.getString("method"))) perGate[2]++;
                     if (known) {
                         if (!seen.add(ticket)) m.reentries++;
-                        insideSince.put(ticket, at.toInstant());
                     } else {
                         m.unticketed++;
                     }
-                    inside[0]++;
+                    step(inside, insideSince, known ? ticket : null, result, at);
                     if (inside[0] > m.peak) { m.peak = inside[0]; m.peakAt = at; }
                 } else if ("EXITED".equals(result)) {
                     counts[1]++;
-                    if (inside[0] > 0) inside[0]--;
-                    Instant since = known ? insideSince.remove(ticket) : null;
+                    Instant since = step(inside, insideSince, known ? ticket : null, result, at);
                     if (since != null) {
                         m.stays++;
                         m.stayMinutes += Math.max(0, Duration.between(since, at.toInstant()).toMinutes());
@@ -188,6 +193,46 @@ public class DataQueryService {
             }, args.toArray());
         m.people = seen.size();
         return m;
+    }
+
+    /**
+     * Replays the ledger before the range opens, so a range that starts mid-event begins
+     * with the people already inside rather than with nobody: they count toward the peak,
+     * and a stay runs from when they actually came in. Nothing to replay without a start.
+     *
+     * @return how many were inside when the range opened
+     */
+    private long seedInside(Range range, Map<Long, Instant> insideSince) {
+        if (range.from() == null) return 0;
+        long[] inside = {0};
+        List<Object> args = new ArrayList<>();
+        String sql = "SELECT ticket_id, result, occurred_at FROM admission_event "
+            + "WHERE result IN ('ADMITTED', 'EXITED') AND occurred_at < ?";
+        args.add(range.from());
+        if (range.sessionId() != null) { sql += " AND session_id = ?"; args.add(range.sessionId()); }
+        jdbc.query(sql + " ORDER BY occurred_at, id", rs -> {
+            long ticket = rs.getLong("ticket_id");
+            Long known = rs.wasNull() ? null : ticket;
+            step(inside, insideSince, known, rs.getString("result"), rs.getTimestamp("occurred_at"));
+        }, args.toArray());
+        return inside[0];
+    }
+
+    /**
+     * One admission or exit applied to who is inside: the same rule for the replay before
+     * a range and the pass over it.
+     *
+     * @return when the ticket that just left came in, if it was known to be inside
+     */
+    private static Instant step(long[] inside, Map<Long, Instant> insideSince, Long ticket, String result,
+            Timestamp at) {
+        if ("ADMITTED".equals(result)) {
+            if (ticket != null) insideSince.put(ticket, at.toInstant());
+            inside[0]++;
+            return null;
+        }
+        if (inside[0] > 0) inside[0]--;
+        return ticket == null ? null : insideSince.remove(ticket);
     }
 
     private List<Map<String, Object>> gates(Range range, Movement movement) {

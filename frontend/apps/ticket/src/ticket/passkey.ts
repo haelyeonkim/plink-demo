@@ -86,10 +86,13 @@ export async function runCeremony(
   const base = ticketBase(sessionId, token);
   const stage = async (step: CeremonyStage) => { await options_.onStage?.(step); };
   await stage('preparing');
-  // Only opening a code asks where the phone is, and only for an event that checks it;
-  // proving the ticket is yours does not.
-  const position = !options_.geoCheck || options_.intent === 'VIEW'
-    ? {} : await coarsePosition();
+  // Only opening a code asks where the phone is, and only for an event that checks it.
+  // Proving the ticket is yours (VIEW) does not, and neither does registering it: a claim
+  // carries no intent, and asking for the position there would put a location prompt -
+  // and up to four seconds of waiting for it - in front of the passkey for nothing,
+  // since the server checks the place only where a code is opened (PRESENT).
+  const opensCode = options_.intent === 'PRESENT' || options_.direction !== undefined;
+  const position = options_.geoCheck && opensCode ? await coarsePosition() : {};
   const { geoCheck: _asked, ...sent } = options_;
   const { mode, intent, result } = await passkeyCeremony(base, { ...sent, ...position }, stage);
   if (mode === 'register') {

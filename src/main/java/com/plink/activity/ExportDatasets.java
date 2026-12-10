@@ -275,7 +275,7 @@ public class ExportDatasets {
             {"peakAt", "최대 동시 체류 시각"}, {"avgStayMinutes", "평균 체류(분)"}, {"couponsIssued", "쿠폰 발행"},
             {"couponsRedeemed", "쿠폰 사용"}, {"chatMessages", "채팅 메시지"}, {"chatReports", "채팅 신고"},
             {"adViews", "홍보글 조회"}, {"invitesCancelled", "초대 취소"}, {"mailSent", "메일 보냄"},
-            {"mailFailed", "메일 실패"}};
+            {"mailFailed", "메일 실패"}, {"smsSent", "문자 보냄"}, {"smsFailed", "문자 실패"}};
         Csv numbers = new Csv(List.of(col("name", "지표"), col("value", "값")), false);
         for (String[] l : labels) {
             Object value = kpis.get(l[0]);

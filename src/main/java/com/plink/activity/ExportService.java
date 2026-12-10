@@ -181,12 +181,13 @@ public class ExportService {
             row.put("createdAt", iso(rs.getTimestamp("created_at")));
             row.put("createdBy", rs.getString("created_by"));
             row.put("expiresAt", iso(rs.getTimestamp("expires_at")));
-            int max = rs.getInt("max_downloads");
-            row.put("maxDownloads", rs.wasNull() ? null : max);
+            // Read once: wasNull() answers for whichever column was read last.
+            Integer max = rs.getObject("max_downloads", Integer.class);
+            row.put("maxDownloads", max);
             row.put("downloads", rs.getInt("downloads"));
             row.put("requireCode", rs.getBoolean("require_code"));
             String status = status(rs.getTimestamp("closed_at"), rs.getTimestamp("expires_at"),
-                rs.wasNull() ? null : max, rs.getInt("downloads"));
+                max, rs.getInt("downloads"));
             row.put("status", status);
             String token = "OPEN".equals(status) ? cipher.open(rs.getString("token_cipher")) : null;
             row.put("url", token == null ? null : urlFor(token));

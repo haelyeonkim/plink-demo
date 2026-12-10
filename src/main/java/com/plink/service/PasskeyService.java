@@ -231,8 +231,15 @@ public class PasskeyService {
         // Another phone may have got there in between: then this one leaves nothing behind,
         // the throw rolling back the person and the passkey just made.
         if (recipients.bindIfUnclaimed(recipient.id, holderId) == 0) {
-            throw fail(HttpStatus.CONFLICT, "이미 다른 수신자가 확정한 링크예요.");
+            throw notBound(recipient.id);
         }
+    }
+
+    /** Why a bind found nothing to bind: switched off meanwhile, or taken by someone else. */
+    private ResponseStatusException notBound(long recipientId) {
+        LinkRecipient now = recipients.findById(recipientId).orElse(null);
+        if (now == null || now.revoked()) return fail(HttpStatus.GONE, "사용할 수 없는 링크예요.");
+        return fail(HttpStatus.CONFLICT, "이미 다른 수신자가 확정한 링크예요.");
     }
 
     private void authenticate(LinkRecipient recipient, Pending pending, JsonNode credential) {
@@ -244,8 +251,11 @@ public class PasskeyService {
         // A claim answered with a passkey the visitor already had: the link becomes that
         // person's - unless another finish bound it first, to somebody else.
         if (recipients.bindIfUnclaimed(recipient.id, used.holderId) == 0) {
-            Long now = recipients.findById(recipient.id).map(row -> row.holderId).orElse(null);
-            if (now == null || now != used.holderId) throw fail(HttpStatus.CONFLICT, "이미 다른 수신자가 확정한 링크예요.");
+            LinkRecipient now = recipients.findById(recipient.id).orElse(null);
+            // Bound to this very person already is fine; revoked or someone else's is not.
+            if (now == null || now.revoked() || now.holderId == null || now.holderId != used.holderId) {
+                throw notBound(recipient.id);
+            }
         }
     }
 }

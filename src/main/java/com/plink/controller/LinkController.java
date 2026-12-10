@@ -196,11 +196,14 @@ public class LinkController {
     private static String text(Object value) { return value == null ? null : value.toString(); }
 
     /**
-     * Edits the document's own settings: title, deadline, view cap, password.
+     * Edits the document's own settings: title, deadline, view cap, password, destination.
      *
      * <p>Only the fields the request names change. A field left out is left alone; a
      * field sent as null or empty is cleared. Treating "not mentioned" as "clear" would
      * let a client that only meant to rename a link quietly lift its deadline.
+     *
+     * <p>Every field is checked before anything is written: a refused destination must
+     * not leave behind the password it arrived with, removed.
      */
     @PutMapping("/{id}")
     public Map<String, Object> updateLink(@PathVariable Long id, @RequestBody Map<String, Object> req,
@@ -212,9 +215,9 @@ public class LinkController {
         // Absent means "leave the password as it is"; present and empty means "remove it".
         String password = req.containsKey("password")
             ? (req.get("password") == null ? "" : req.get("password").toString()) : null;
-        ProtectedLink updated = linkService.updateSettings(id, title, expiresAt, maxViews, password);
         // The destination can move: a URL becomes a document written here, or the other
-        // way round. Recipients keep their own addresses either way.
+        // way round.
+        LinkService.Destination destination = null;
         if (req.containsKey("originalUrl") || req.containsKey("contentId")) {
             Long contentId = contentOwned(req.get("contentId"), user);
             String url = contentId != null ? null : destination(req.get("originalUrl"));
@@ -222,9 +225,9 @@ public class LinkController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "링크가 열 대상을 정해 주세요. 주소를 입력하거나 콘텐츠를 선택하세요.");
             }
-            updated = linkService.updateDestination(id, url, contentId);
+            destination = new LinkService.Destination(url, contentId);
         }
-        return toSummary(updated);
+        return toSummary(linkService.updateSettings(id, title, expiresAt, maxViews, password, destination));
     }
 
     /** Issues one more address under this link, for one more person. */

@@ -156,6 +156,34 @@ class ChatBanTest {
         assertEquals("첫 줄", ((Map<?, ?>) reply.get("reply")).get("body"));
     }
 
+    /**
+     * Deleting the ticket takes its ban with it and leaves its lines without a writer; the
+     * lines must not come back to the room for that. A ticket that was not banned keeps
+     * its lines showing as before.
+     */
+    @Test void deletingABannedTicketKeepsItsLinesOutOfSight() {
+        long sessionId = newSession();
+        Holder rude = inside(sessionId, "deleted-rude@example.com");
+        Holder polite = inside(sessionId, "deleted-polite@example.com");
+        Holder reader = inside(sessionId, "deleted-reader@example.com");
+        long rudeLine = say(rude, "지워질 사람의 말", null);
+        long politeLine = say(polite, "평범한 말", null);
+        long answer = say(reader, "무슨 말이에요?", rudeLine);
+        community.setBanned(sessionId, rude.ticketId(), true);
+        assertFalse(shows(feed(reader), rudeLine));
+
+        tickets.delete(rude.ticketId(), true);
+        tickets.delete(polite.ticketId(), true);
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM chat_ban WHERE session_id = ?",
+            Integer.class, sessionId));
+
+        List<Map<?, ?>> seen = feed(reader);
+        assertFalse(shows(seen, rudeLine), "the banned writer's line stays hidden");
+        assertTrue(shows(seen, politeLine), "a line of a ticket that was not banned still shows");
+        Map<?, ?> reply = seen.stream().filter(m -> ((Number) m.get("id")).longValue() == answer).findFirst().orElseThrow();
+        assertEquals("가려진 메시지예요.", ((Map<?, ?>) reply.get("reply")).get("body"));
+    }
+
     @Test void aBannedLineLeavesThePopularBar() {
         long sessionId = newSession();
         repo.saveSettings(sessionId, new CommunityRepository.Settings(true, 0, 200, 1, 10, 3));

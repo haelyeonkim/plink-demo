@@ -172,7 +172,7 @@ export function RecipientArtworkActions({ code, artworkId, saleStatus }: { code:
   </div>;
 }
 interface InboxRequest extends ArtworkRequest {
-  firstRequestedAt: string; queueAt: string; processingState: string; assignee: string; internalNote: string;
+  firstRequestedAt: string; queueAt: string; processingState: string; assignee: string; internalNote: string; workVersion: number;
   linkTitle: string; ownerSub: string; withdrawalCount: number; currentState: string; inquiryMessage: string | null;
 }
 const states: Record<string, string> = { all: '전체 기록', active: '전체 반응', inquiry: '재요청 문의', interested: '관심', pending: '홀딩 요청', held: '홀딩 확정', purchase: '구매의사', withdrawn: '현재 반응 없음', sold: '판매 완료', cancel: '판매 취소 요청' };
@@ -258,7 +258,7 @@ export default function AdminArtworkRequests() {
       if (operation.action === 'WORK') {
         const response = await mutate(`/api/links/artwork-requests/${operation.row.id}/work`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ version: operation.row.version, processingState, assignee, internalNote: note }),
+          body: JSON.stringify({ workVersion: operation.row.workVersion, processingState, assignee, internalNote: note }),
         });
         if (!response.ok) throw new Error(response.status === 409 ? '요청이 변경되었습니다. 최신 내용을 확인한 뒤 다시 저장해 주세요.' : '처리 기록을 저장하지 못했습니다.');
       } else await send(`/api/links/artwork-requests/${operation.row.id}`, operation.row, operation.action,

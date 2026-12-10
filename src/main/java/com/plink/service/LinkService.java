@@ -10,6 +10,7 @@ import com.plink.ticket.service.EmailSender;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
@@ -69,15 +70,22 @@ public class LinkService {
         return linkRepository.save(link);
     }
 
+    /** Where a link opens: a URL somewhere else, or a document held here. */
+    public record Destination(String originalUrl, Long contentId) {}
+
     /**
-     * Updates what the document is and how long it stays open.
+     * Updates what the document is, how long it stays open and, when given, where it
+     * leads - all of it or none of it. The caller validates every field first; this
+     * only writes, in one transaction, so a refusal never leaves half an edit behind.
      *
      * @param password null leaves the current one alone, an empty string removes it,
      *     anything else replaces it - three different intentions that one nullable
      *     field cannot otherwise tell apart.
+     * @param destination null leaves the destination as it is
      */
+    @Transactional
     public ProtectedLink updateSettings(long id, String title, Timestamp expiresAt, int maxViews,
-            String password) {
+            String password, Destination destination) {
         ProtectedLink link = linkRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "링크를 찾을 수 없어요."));
         linkRepository.updateSettings(link.getId(),
@@ -87,12 +95,10 @@ public class LinkService {
             linkRepository.updatePassword(link.getId(),
                 password.isEmpty() ? null : hashPassword(password));
         }
-        return linkRepository.findById(id).orElseThrow();
-    }
-
-    /** Moves the link to a new destination: a URL, or a document held here. */
-    public ProtectedLink updateDestination(long id, String originalUrl, Long contentId) {
-        linkRepository.updateDestination(id, originalUrl, contentId);
+        // Recipients keep their own addresses either way.
+        if (destination != null) {
+            linkRepository.updateDestination(id, destination.originalUrl(), destination.contentId());
+        }
         return linkRepository.findById(id).orElseThrow();
     }
 

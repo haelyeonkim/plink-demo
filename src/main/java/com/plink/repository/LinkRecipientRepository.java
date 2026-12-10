@@ -72,11 +72,15 @@ public class LinkRecipientRepository {
      * while nobody holds it yet. Two phones finishing at once both read the address as
      * free; the condition is what lets exactly one of them have it.
      *
-     * @return 1 when this call bound it, 0 when somebody already had
+     * <p>A revoked address stays revoked: switching it off while a ceremony is under way
+     * must not be undone by that ceremony's finish writing BOUND over it.
+     *
+     * @return 1 when this call bound it, 0 when somebody already had or it was revoked
      */
     public int bindIfUnclaimed(long id, long holderId) {
         return jdbc.update("UPDATE link_recipient SET holder_id = ?, status = 'BOUND', "
-            + "claimed_at = CURRENT_TIMESTAMP WHERE id = ? AND holder_id IS NULL", holderId, id);
+            + "claimed_at = CURRENT_TIMESTAMP WHERE id = ? AND holder_id IS NULL AND status <> 'REVOKED'",
+            holderId, id);
     }
 
     public void updateStatus(long id, String status) {

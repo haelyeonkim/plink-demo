@@ -22,7 +22,12 @@ public class ArtworkRequestInbox {
     public ArtworkRequestInbox(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     public record Filter(String filter, String search, Long linkId, Long artworkId, String processing,
             String owner, LocalDate from, LocalDate to, boolean withdrawals, String sort, int page) {}
-    public record Work(long version, String processingState, String assignee, String internalNote) {}
+    /**
+     * Staff-only bookkeeping. {@code workVersion} is what it is checked against; a client
+     * that predates it sends only {@code version}, the recipient-facing one, which is then
+     * compared but never raised here.
+     */
+    public record Work(Long version, Long workVersion, String processingState, String assignee, String internalNote) {}
     private static final String STATE = "CASE WHEN r.inquiry_pending THEN 'inquiry' WHEN r.cancellation_requested THEN 'cancel' WHEN r.purchased THEN 'sold' "
         + "WHEN r.purchase_intent THEN 'purchase' WHEN r.hold_state='HELD' THEN 'held' "
         + "WHEN r.hold_state='PENDING' THEN 'pending' WHEN r.interested THEN 'interested' ELSE 'withdrawn' END";
@@ -34,7 +39,7 @@ public class ArtworkRequestInbox {
     /** The inbox columns a row carries, each under the name the screen reads. */
     private static final Map<String, String> COLUMNS = camelCase(List.of("id", "artwork_id", "recipient_id", "link_id", "recipient_email",
         "artwork_title", "interested", "hold_state", "hold_until", "purchase_intent", "purchased", "cancellation_requested", "version",
-        "updated_at", "first_requested_at", "queue_at", "processing_state", "assignee", "internal_note", "link_title", "owner_sub",
+        "work_version", "updated_at", "first_requested_at", "queue_at", "processing_state", "assignee", "internal_note", "link_title", "owner_sub",
         "withdrawal_count", "current_state", "cancel_rejected", "inquiry_pending", "inquiry_message"));
     private static Map<String, String> camelCase(List<String> columns) {
         Map<String, String> names = new LinkedHashMap<>();
@@ -148,16 +153,20 @@ public class ArtworkRequestInbox {
         long artwork = jdbc.queryForObject("SELECT artwork_id FROM artwork_request WHERE id=?", Long.class, id);
         jdbc.queryForList("SELECT id FROM artwork WHERE id=? FOR UPDATE", artwork);
         var before = workSnapshot(id);
-        if (((Number) before.get("version")).longValue() != work.version())
+        Long expected = work.workVersion() != null ? work.workVersion() : work.version();
+        long current = work.workVersion() != null ? ((Number) before.get("work_version")).longValue()
+            : jdbc.queryForObject("SELECT version FROM artwork_request WHERE id=?", Long.class, id);
+        if (expected == null || current != expected)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "상태가 변경되었습니다. 새로고침 후 다시 시도해 주세요.");
-        jdbc.update("UPDATE artwork_request SET processing_state=?,assignee=?,internal_note=?,version=version+1 WHERE id=?",
+        // Only the staff version moves: the recipient's own version is theirs to check against.
+        jdbc.update("UPDATE artwork_request SET processing_state=?,assignee=?,internal_note=?,work_version=work_version+1 WHERE id=?",
             work.processingState(), work.assignee().trim(), work.internalNote().trim(), id);
         jdbc.update("INSERT INTO artwork_request_work_event (request_id,actor,before_state,after_state) VALUES (?,?,?,?)",
             id, auth.getName(), json.writeValueAsString(before), json.writeValueAsString(workSnapshot(id)));
     }
     private Map<String, Object> workSnapshot(long id) {
-        return jdbc.queryForObject("SELECT processing_state,assignee,internal_note,version FROM artwork_request WHERE id=?", (r, n) ->
-            Map.of("processing_state", r.getString(1), "assignee", r.getString(2), "internal_note", r.getString(3), "version", r.getLong(4)), id);
+        return jdbc.queryForObject("SELECT processing_state,assignee,internal_note,work_version FROM artwork_request WHERE id=?", (r, n) ->
+            Map.of("processing_state", r.getString(1), "assignee", r.getString(2), "internal_note", r.getString(3), "work_version", r.getLong(4)), id);
     }
     public Map<String, Object> workHistory(long id, int page, Authentication auth) {
         check(id, auth); checkPage(page);

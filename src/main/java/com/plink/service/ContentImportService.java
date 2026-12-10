@@ -21,6 +21,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -28,6 +29,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -37,9 +42,19 @@ public class ContentImportService {
     private static final int MAX_DOWNLOAD = 8 * 1024 * 1024;
     private static final int MAX_PDF = 100 * 1024 * 1024;
     private static final int MAX_WORKS = 60;
+    /** link_content.title and source_ref. */
+    private static final int MAX_TITLE = 200;
+    private static final int MAX_SOURCE_REF = 500;
+    /** Everything a page fetch may take, redirects and body included. */
+    static final Duration FETCH_DEADLINE = Duration.ofSeconds(30);
+    private static final Duration HEADER_TIMEOUT = Duration.ofSeconds(15);
+    /** Closes a body that is still arriving at its deadline; a blocked read has no timeout of its own. */
+    private static final ScheduledThreadPoolExecutor DEADLINES = deadlines();
     private static final Pattern YEAR = Pattern.compile("\\b(18|19|20)\\d{2}\\b");
+    // Grouped thousands first ("1,200"), so the comma is not taken for a decimal point.
+    private static final String NUMBER = "(?:\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:[.,]\\d+)?)";
     private static final Pattern SIZE = Pattern.compile(
-        "(?i)(\\d+(?:[.,]\\d+)?)\\s*[x×]\\s*(\\d+(?:[.,]\\d+)?)(?:\\s*[x×]\\s*(\\d+(?:[.,]\\d+)?))?\\s*(cm|mm|in|inch|inches)?");
+        "(?i)(" + NUMBER + ")\\s*[x×]\\s*(" + NUMBER + ")(?:\\s*[x×]\\s*(" + NUMBER + "))?\\s*(cm|mm|in|inch|inches)?");
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder()
@@ -47,13 +62,41 @@ public class ContentImportService {
         .followRedirects(HttpClient.Redirect.NEVER)
         .build();
 
+    private static ScheduledThreadPoolExecutor deadlines() {
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, task -> {
+            Thread thread = new Thread(task, "content-import-deadline");
+            thread.setDaemon(true);
+            return thread;
+        });
+        executor.setRemoveOnCancelPolicy(true);
+        return executor;
+    }
+
     public Map<String, Object> fromUrl(String rawUrl) {
         URI uri = publicUri(rawUrl);
-        byte[] bytes = fetch(uri, 0);
+        byte[] bytes = fetch(uri, 0, Instant.now().plus(FETCH_DEADLINE));
         Map<String, Object> result = fromHtml(new String(bytes, StandardCharsets.UTF_8), uri.toString());
         result.put("sourceType", "URL");
-        result.put("sourceRef", uri.toString());
+        result.put("sourceRef", sourceRef(uri));
         return result;
+    }
+
+    /**
+     * The page's address as the content's source, within the column. An address too long
+     * for it loses its query first; one still too long is kept as the fingerprint the
+     * source field already accepts, rather than failing the whole import.
+     */
+    static String sourceRef(URI uri) {
+        String ref = uri.toString();
+        if (ref.length() <= MAX_SOURCE_REF) return ref;
+        String bare = uri.getScheme() + "://" + uri.getRawAuthority() + (uri.getRawPath() == null ? "" : uri.getRawPath());
+        if (bare.length() <= MAX_SOURCE_REF) return bare;
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(ref.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     Map<String, Object> fromHtml(String html, String baseUrl) {
@@ -115,10 +158,12 @@ public class ContentImportService {
         }
     }
 
-    private byte[] fetch(URI uri, int redirects) {
+    private byte[] fetch(URI uri, int redirects, Instant deadline) {
         if (redirects > 3) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "리디렉션이 너무 많아요.");
         assertPublicHost(uri);
-        HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(15))
+        Duration left = Duration.between(Instant.now(), deadline);
+        if (left.isNegative() || left.isZero()) throw timedOut();
+        HttpRequest request = HttpRequest.newBuilder(uri).timeout(left.compareTo(HEADER_TIMEOUT) < 0 ? left : HEADER_TIMEOUT)
             .header("User-Agent", "P-Link Content Importer/1.0")
             .header("Accept", "text/html,application/xhtml+xml")
             .GET().build();
@@ -131,7 +176,7 @@ public class ContentImportService {
                 String location = response.headers().firstValue("location")
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "이동할 주소가 없어요."));
                 // Every hop is checked again: a public page may redirect to an internal one.
-                return fetch(publicUri(uri.resolve(location).toString()), redirects + 1);
+                return fetch(publicUri(uri.resolve(location).toString()), redirects + 1, deadline);
             }
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
@@ -140,9 +185,11 @@ public class ContentImportService {
             if (response.headers().firstValueAsLong("content-length").orElse(0) > MAX_DOWNLOAD) {
                 throw tooLarge();
             }
-            return readCapped(response.body(), MAX_DOWNLOAD);
+            return readCapped(response.body(), MAX_DOWNLOAD, deadline);
         } catch (ResponseStatusException known) {
             throw known;
+        } catch (java.net.http.HttpTimeoutException slow) {
+            throw timedOut();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "웹페이지 가져오기가 중단됐어요.");
@@ -160,11 +207,39 @@ public class ContentImportService {
         return new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "웹페이지가 너무 큽니다.");
     }
 
+    private static ResponseStatusException timedOut() {
+        return new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "웹페이지가 제때 응답하지 않았어요.");
+    }
+
     /** Reads at most {@code cap} bytes, and refuses the body rather than truncate it. */
     static byte[] readCapped(InputStream body, int cap) throws IOException {
         byte[] bytes = body.readNBytes(cap + 1);
         if (bytes.length > cap) throw tooLarge();
         return bytes;
+    }
+
+    /**
+     * As {@link #readCapped(InputStream, int)}, but done by {@code deadline}: a server that
+     * trickles a byte at a time is cut off there, by closing the stream under the read.
+     */
+    static byte[] readCapped(InputStream body, int cap, Instant deadline) throws IOException {
+        long left = Duration.between(Instant.now(), deadline).toMillis();
+        if (left <= 0) throw timedOut();
+        AtomicBoolean expired = new AtomicBoolean();
+        ScheduledFuture<?> stop = DEADLINES.schedule(() -> {
+            expired.set(true);
+            try { body.close(); } catch (IOException ignored) { /* Already gone. */ }
+        }, left, TimeUnit.MILLISECONDS);
+        try {
+            byte[] bytes = readCapped(body, cap);
+            if (expired.get()) throw timedOut();
+            return bytes;
+        } catch (IOException | RuntimeException failed) {
+            if (expired.get() && !(failed instanceof ResponseStatusException)) throw timedOut();
+            throw failed;
+        } finally {
+            stop.cancel(false);
+        }
     }
 
     private URI publicUri(String value) {
@@ -353,12 +428,20 @@ public class ContentImportService {
         if (year.find()) work.put("year", year.group());
         Matcher size = SIZE.matcher(value);
         if (size.find()) {
-            work.put("width", size.group(1).replace(',', '.'));
-            work.put("height", size.group(2).replace(',', '.'));
-            work.put("depth", size.group(3) == null ? "" : size.group(3).replace(',', '.'));
-            String unit = size.group(4);
-            work.put("unit", unit != null && !unit.equalsIgnoreCase("cm") ? "inch" : "cm");
+            String unit = size.group(4) == null ? "cm" : size.group(4).toLowerCase(Locale.ROOT);
+            work.put("width", dimension(size.group(1), unit));
+            work.put("height", dimension(size.group(2), unit));
+            work.put("depth", dimension(size.group(3), unit));
+            work.put("unit", unit.startsWith("in") ? "inch" : "cm");
         }
+    }
+
+    /** Millimetres are kept as centimetres, the unit the editor offers next to inches. */
+    private static String dimension(String value, String unit) {
+        if (value == null) return "";
+        String plain = ArtworkFields.plainNumber(value);
+        if (!unit.equals("mm")) return plain;
+        return new java.math.BigDecimal(plain).movePointLeft(1).stripTrailingZeros().toPlainString();
     }
 
     private Map<String, Object> result(String title, String intro, List<Map<String, String>> works,
@@ -366,9 +449,9 @@ public class ContentImportService {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("intro", intro);
         body.put("columns", "2");
-        body.put("artworks", works);
+        body.put("artworks", works.stream().map(ArtworkFields::fitted).toList());
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("title", title == null || title.isBlank() ? "가져온 콘텐츠" : clean(title));
+        result.put("title", title == null || title.isBlank() ? "가져온 콘텐츠" : ArtworkFields.truncate(clean(title), MAX_TITLE));
         result.put("body", body);
         result.put("artworkCount", works.size());
         result.put("warnings", warnings);

@@ -175,4 +175,51 @@ class ContentPersistenceTest {
             .andExpect(jsonPath("$.body.artworks[1].description").value("2/7"));
     }
 
+    @org.junit.jupiter.api.Test
+    void anImportIsReadOutsideAnyTransactionAndSavedInOneOfItsOwn() throws Exception {
+        var seen = new java.util.ArrayList<Boolean>();
+        Map<String, Object> good = Map.of("title", "Fetched", "sourceType", "URL", "sourceRef", "https://example.com/fetched",
+            "body", Map.of("artworks", List.of(Map.of("title", "Slow page work"))));
+        when(importer.fromUrl(any())).thenAnswer(call -> {
+            // The remote page is read while no pooled connection is held for it.
+            seen.add(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            return good;
+        });
+        var owner = oidcLogin().idToken(token -> token.subject("slow-import-owner"));
+        mvc.perform(post("/api/contents/import/url").contentType("application/json")
+                .content("{\"url\":\"https://example.com/fetched\"}").with(owner).with(csrf()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.id").isNumber());
+        org.assertj.core.api.Assertions.assertThat(seen).containsExactly(false);
+
+        // The save is still all or nothing: a draft refused half way leaves no document behind.
+        Map<String, Object> refused = Map.of("title", "Half saved", "sourceType", "URL", "sourceRef", "https://example.com/half",
+            "body", Map.of("artworks", List.of(Map.of("title", "Work", "image", "ftp://example.com/a.png"))));
+        when(importer.fromUrl(any())).thenReturn(refused);
+        mvc.perform(post("/api/contents/import/url").contentType("application/json")
+                .content("{\"url\":\"https://example.com/half\"}").with(owner).with(csrf()))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/contents").with(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[*].title", not(hasItem("Half saved"))));
+    }
+
+    @org.junit.jupiter.api.Test
+    void editorFieldsLongerThanTheirColumnAreRefusedNotFailed() throws Exception {
+        var owner = oidcLogin().idToken(token -> token.subject("long-field-owner"));
+        var mapper = new ObjectMapper();
+        for (var field : List.of(Map.entry("artist", 301), Map.entry("title", 501), Map.entry("year", 101),
+                Map.entry("width", 101), Map.entry("unit", 21), Map.entry("price", 301))) {
+            Map<String, Object> work = new java.util.LinkedHashMap<>();
+            work.put("title", "Work");
+            work.put(field.getKey(), "1".repeat(field.getValue()));
+            mvc.perform(post("/api/contents").with(owner).with(csrf()).contentType("application/json")
+                    .content(mapper.writeValueAsString(Map.of("title", "Too long", "body", Map.of("artworks", List.of(work))))))
+                .andExpect(status().isBadRequest());
+        }
+        Map<String, Object> fits = Map.of("title", "가".repeat(500), "artist", "나".repeat(300), "year", "1".repeat(100));
+        mvc.perform(post("/api/contents").with(owner).with(csrf()).contentType("application/json")
+                .content(mapper.writeValueAsString(Map.of("title", "Fits", "body", Map.of("artworks", List.of(fits))))))
+            .andExpect(status().isCreated());
+        mvc.perform(get("/api/contents").with(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[*].title", not(hasItem("Too long"))));
+    }
 }
