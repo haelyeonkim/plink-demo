@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -34,6 +35,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.*;
@@ -65,7 +67,8 @@ class BoothManagerTest {
     @Autowired BoothRepository booths;
     @Autowired TicketService tickets;
     @Autowired TicketRepository ticketRows;
-    @Autowired HolderRepository holders;
+    // A spy, so a test can make two taps meet at the holder insert; otherwise the real thing.
+    @MockitoSpyBean HolderRepository holders;
     @Autowired CouponService coupons;
     @Autowired CouponRepository couponRows;
     @Autowired PresentationService presentations;
@@ -270,6 +273,27 @@ class BoothManagerTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.signedIn").value(true));
         assertEquals(holderId, jdbc.queryForObject("SELECT holder_id FROM booth_manager WHERE id = ?", Long.class, invite.managerId()));
         assertEquals(1, holders.findByHolder(holderId).size());
+    }
+
+    /**
+     * Two taps on the button: both find no person for the address, and the second one's
+     * insert meets the first one's row. It takes that row rather than failing with a 500.
+     */
+    @Test void aDoubleTapOnTheOptionsMakesOnePerson() throws Exception {
+        String email = email();
+        Invite invite = invite(boothId, email);
+        MockHttpSession browser = new MockHttpSession();
+        proveMailbox(invite.token(), email, browser);
+        // The first tap's row, already in when the second one looks too early to see it.
+        long first = holders.create(email, tickets.userHandleFor(email));
+        org.mockito.Mockito.doReturn(Optional.empty()).doCallRealMethod().when(holders).findByEmail(email);
+
+        String body = json(post(base(invite.token()) + "/passkey/options").session(browser), "{}")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.mode").value("register"))
+            .andReturn().getResponse().getContentAsString();
+        assertEquals(holders.findById(first).orElseThrow().userHandle, JsonPath.read(body, "$.options.publicKey.user.id"));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM holder WHERE email = ?", Integer.class, email));
     }
 
     @Test void aSecondDeviceCannotClaimAnInvitationAlreadyTakenUp() throws Exception {
