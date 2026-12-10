@@ -92,6 +92,8 @@ public class AdmissionService {
 
     @Transactional
     public Map<String, Object> admit(Gate gate, String code, String method) {
+        // Ticket before grant, the order every path takes (see ticketNamedBy).
+        presentations.ticketNamedBy(code).ifPresent(tickets::lockById);
         PresentationService.Verified verified = presentations.verify(code);
         Grant grant = verified.grant;
         if (grant.forCoupon()) throw deny("쿠폰 QR이에요. 입장권 화면의 입장·퇴장 QR을 보여 주세요.");
@@ -100,6 +102,19 @@ public class AdmissionService {
             .orElseThrow(() -> deny("입장권을 찾을 수 없어요."));
         return move(gate, ticket, grant.direction, method, grant.id,
             () -> presentations.consume(grant, verified.counter));
+    }
+
+    /**
+     * A face the terminal matched, moved through the same rules as a scan. The ticket is
+     * locked here, in this transaction: locked before it, the lock ended with the read,
+     * and a revoke - or a second camera admitting the same face - could land between
+     * the read and the move, which is also how a welcome coupon was handed over twice.
+     */
+    @Transactional
+    public Map<String, Object> admitFace(Gate gate, long ticketId) {
+        Ticket ticket = tickets.lockById(ticketId)
+            .orElseThrow(() -> deny("입장권을 찾을 수 없어요."));
+        return move(gate, ticket, null, "FACE", null, () -> { });
     }
 
     /**

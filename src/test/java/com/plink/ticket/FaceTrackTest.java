@@ -193,6 +193,61 @@ class FaceTrackTest {
             .anyMatch(row -> "NO_FACE".equals(row.get("result"))), "무엇을 봤는지는 남습니다");
     }
 
+    @Autowired com.plink.ticket.controller.GateController gateController;
+
+    /** What the terminal posts: the frames, base64 as the camera hands them over. */
+    private Map<String, Object> framesOf(byte[] frame) {
+        return Map.of("frames", List.of(java.util.Base64.getEncoder().encodeToString(frame)));
+    }
+
+    private long denials(long sessionId) {
+        return admissionRepository.recentEvents(sessionId, 50).stream()
+            .filter(row -> "DENIED".equals(row.get("result"))).count();
+    }
+
+    /**
+     * The terminal asks every few seconds whether anybody is there. An empty lane and a
+     * face the event does not know are nothing to act on, and the ledger's refusals -
+     * the raw material for spotting shared codes - must not fill up with them.
+     */
+    @Test void nobodyAtTheCameraWritesNoRefusal() {
+        long sessionId = newSession();
+        Ticket ticket = boundTicket(sessionId, "holder@example.com");
+        faces.consent(ticket, "holder@example.com", true);
+        faces.enrol(ticket, capture("iota"));
+        Gate entry = gate(sessionId, "IN");
+
+        for (int i = 0; i < 3; i++) {
+            ResponseStatusException empty = assertThrows(ResponseStatusException.class,
+                () -> gateController.face(entry.id, "t", null, framesOf(new byte[] { 1, 2, 3 })));
+            assertEquals(HttpStatus.NOT_FOUND, empty.getStatusCode());
+        }
+        ResponseStatusException stranger = assertThrows(ResponseStatusException.class,
+            () -> gateController.face(entry.id, "t", null, framesOf(capture("stranger").get(0))));
+        assertEquals(HttpStatus.NOT_FOUND, stranger.getStatusCode());
+        assertEquals(0, denials(sessionId), "빈 통로와 모르는 얼굴은 거절 기록이 아닙니다");
+
+        // A face that is known is admitted through the same route.
+        Map<String, Object> admitted = gateController.face(entry.id, "t", null, framesOf(capture("iota").get(0)));
+        assertEquals("ADMITTED", admitted.get("outcome"));
+    }
+
+    /** A known face on a ticket that may not come in is a real refusal, and is kept. */
+    @Test void aKnownFaceOnARevokedTicketIsARecordedRefusal() {
+        long sessionId = newSession();
+        Ticket ticket = boundTicket(sessionId, "holder@example.com");
+        faces.consent(ticket, "holder@example.com", true);
+        faces.enrol(ticket, capture("kappa"));
+        Gate entry = gate(sessionId, "IN");
+        tickets.setRevoked(ticket.id, true);
+
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class,
+            () -> gateController.face(entry.id, "t", null, framesOf(capture("kappa").get(0))));
+        assertEquals(HttpStatus.FORBIDDEN, refused.getStatusCode());
+        assertEquals(1, denials(sessionId), "거절은 원장에 남습니다");
+        assertFalse(admissionRepository.find(ticket.id).map(p -> p.inside()).orElse(false));
+    }
+
     @Test void anUnknownFaceIsRefused() {
         long sessionId = newSession();
         Ticket ticket = boundTicket(sessionId, "holder@example.com");

@@ -221,17 +221,70 @@ public class CouponRepository {
 
     /** Voids a coupon that is not void yet; false when there was nothing to change. */
     public boolean voidCoupon(long id) {
-        boolean changed = jdbc.update("UPDATE coupon SET status = 'VOID' WHERE id = ? AND status <> 'VOID'", id) > 0;
+        boolean changed = jdbc.update("UPDATE coupon SET status = 'VOID', voided_at = CURRENT_TIMESTAMP "
+            + "WHERE id = ? AND status <> 'VOID'", id) > 0;
         changed(id, "coupon.voided", changed, null);
         return changed;
     }
 
     /** Gives a void coupon back as unused, with no trace of a hand-over it no longer stands for. */
     public boolean restore(long id) {
-        boolean changed = jdbc.update("UPDATE coupon SET status = 'ISSUED', redeemed_at = NULL, redeemed_gate = NULL "
-            + "WHERE id = ? AND status = 'VOID'", id) > 0;
+        boolean changed = jdbc.update("UPDATE coupon SET status = 'ISSUED', redeemed_at = NULL, redeemed_gate = NULL, "
+            + "voided_at = NULL WHERE id = ? AND status = 'VOID'", id) > 0;
         changed(id, "coupon.restored", changed, null);
         return changed;
+    }
+
+    /** The offer a coupon was given under, or null for one whose offer has been deleted. */
+    public Long offerOf(long id) {
+        List<Long> found = jdbc.query("SELECT offer_id FROM coupon WHERE id = ?", (rs, row) -> {
+            long offer = rs.getLong("offer_id");
+            return rs.wasNull() ? null : offer;
+        }, id);
+        return found.isEmpty() ? null : found.get(0);
+    }
+
+    /**
+     * Whether something has taken a void coupon's place: a live coupon of the same offer,
+     * for the same ticket, given after it was voided. A batch top-up and a door's
+     * welcome drink both count what a ticket holds without the void ones, so either gives
+     * a fresh one, and the void one is then no longer missing. A coupon voided before its
+     * time was kept has only its place in line to go by: any newer one of the offer.
+     */
+    public boolean replacedSinceVoid(long id) {
+        Integer found = jdbc.queryForObject("SELECT COUNT(*) FROM coupon c JOIN coupon r "
+            + "ON r.ticket_id = c.ticket_id AND r.offer_id = c.offer_id AND r.id <> c.id AND r.status <> 'VOID' "
+            + "WHERE c.id = ? AND ((c.voided_at IS NULL AND r.id > c.id) OR r.issued_at > c.voided_at)",
+            Integer.class, id);
+        return found != null && found > 0;
+    }
+
+    /** A counter's read waiting for its choice. */
+    public record Pick(String kind, String counterKey, long ticketId, Timestamp expiresAt) {}
+
+    public void insertPick(String id, Pick pick) {
+        jdbc.update("INSERT INTO coupon_pick (id, kind, counter_key, ticket_id, expires_at) VALUES (?, ?, ?, ?, ?)",
+            id, pick.kind(), pick.counterKey(), pick.ticketId(), pick.expiresAt());
+    }
+
+    /**
+     * Takes a pick for this counter, once. Whoever deletes the row has it: a second
+     * instance answering the same pick waits on the first one's delete and then finds
+     * nothing. The delete is in the caller's transaction, so a choice that is refused
+     * and rolled back leaves the pick standing for the counter to answer again.
+     */
+    public Optional<Pick> takePick(String id, String counterKey, String kind, Timestamp now) {
+        List<Pick> found = jdbc.query("SELECT * FROM coupon_pick WHERE id = ?",
+            (rs, row) -> new Pick(rs.getString("kind"), rs.getString("counter_key"), rs.getLong("ticket_id"),
+                rs.getTimestamp("expires_at")), id);
+        if (found.isEmpty()) return Optional.empty();
+        int taken = jdbc.update("DELETE FROM coupon_pick WHERE id = ? AND counter_key = ? AND kind = ? "
+            + "AND expires_at > ?", id, counterKey, kind, now);
+        return taken == 1 ? Optional.of(found.get(0)) : Optional.empty();
+    }
+
+    public int purgePicks(Timestamp before) {
+        return jdbc.update("DELETE FROM coupon_pick WHERE expires_at <= ?", before);
     }
 
     public void redeem(long id, String gateId, Timestamp at) {
