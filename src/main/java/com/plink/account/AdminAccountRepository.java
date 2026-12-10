@@ -102,6 +102,15 @@ public class AdminAccountRepository {
         return jdbc.update("DELETE FROM admin_account WHERE id = ?", id);
     }
 
+    /**
+     * Locks every owner row for the rest of the transaction. A second demotion or deletion
+     * waits here until the first commits, and its count of owners, read after, sees what
+     * the first left - so the last-owner check cannot pass twice.
+     */
+    public void lockOwners() {
+        jdbc.queryForList("SELECT id FROM admin_account WHERE is_owner = TRUE FOR UPDATE", Long.class);
+    }
+
     /** Used to refuse the change that would leave nobody able to manage accounts. */
     public int countOwners() {
         Integer value = jdbc.queryForObject(
