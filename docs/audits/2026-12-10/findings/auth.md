@@ -21,7 +21,7 @@
 - 위치: src/main/java/com/plink/ticket/live/ConsoleSocketHandler.java:33-56
 - 시나리오: TICKETS 권한이 있는 관리자가 콘솔을 열어 둔 상태에서 소유자가 그 계정의 TICKETS 권한을 빼거나 계정을 삭제(또는 비밀번호 재설정)한다. 다음 HTTP 요청은 `AdminSessionCheck`로 막히지만, 이미 열린 `/ws/admin/sessions/{id}` 소켓은 닫히지 않아 모든 입장권의 MOVEMENT(좌석·게이트·시각)와 OCCUPANCY를 계속 받는다. 로그아웃해도 마찬가지다.
 - 근거: 권한 검사는 `afterConnectionEstablished`의 `allowed(socket)` 한 번뿐이고, `LiveEvents.fanOut`은 콘솔 소켓(TICKET_KEY 없음)을 재검증하지 않는다. 로그아웃 핸들러나 `AdminSessionCheck`, `AdminAccountService.updatePermissions/delete/resetPassword` 어디에도 콘솔 소켓을 닫는 코드가 없다. auth-1의 TICKET_KEY 문제와 달리 이것은 연결 후 권한 변경의 문제다.
-- 상태: 수정됨 (#40)
+- 상태: 확인됨, fix/audit-onsite에 배정
 
 ### auth-4. 링크 비밀번호 시도 제한은 여전히 "검사 후 계수" 방식이라 병렬 요청으로 한도를 넘는다
 - 심각도: minor
