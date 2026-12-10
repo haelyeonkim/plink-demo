@@ -242,9 +242,21 @@ export default function TicketAdmin() {
   const [ticketDay, setTicketDay] = useState('');
   // The event's days and passes; empty for an event of one day.
   const [schedule, setSchedule] = useState<ScheduleView | null>(null);
+  // The schedule lands only for the event still open, and only as its newest read: one
+  // for the event before, arriving after a switch, would put that event's days on this
+  // one - and 일정 저장 would then write them here.
+  const openEvent = useRef<number | null>(selected);
+  openEvent.current = selected;
+  const scheduleSeq = useRef(0);
   const loadSchedule = useCallback(async (id: number) => {
-    try { setSchedule(await read(await fetch(`/api/admin/sessions/${id}/schedule`)) as ScheduleView); }
-    catch { setSchedule(null); }
+    const seq = ++scheduleSeq.current;
+    const current = () => seq === scheduleSeq.current && openEvent.current === id;
+    try {
+      const next = await read(await fetch(`/api/admin/sessions/${id}/schedule`)) as ScheduleView;
+      if (current()) setSchedule(next);
+    } catch {
+      if (current()) setSchedule(null);
+    }
   }, []);
   useEffect(() => { setTicketDay(''); setSchedule(null); if (selected !== null) void loadSchedule(selected); }, [selected, loadSchedule]);
   // The page number belongs to one search: it is kept with the search it was chosen in,
@@ -487,6 +499,8 @@ export default function TicketAdmin() {
         void loadSession(selected);
       }, Math.max(0, lastReload + 1000 - Date.now()));
     };
+    // Set false when this event is left: a read it started may not land on the next one.
+    let current = true;
     const live = openLive(`/ws/admin/sessions/${selected}`, message => {
       if (message.type === 'OCCUPANCY') { setOccupancy(message as unknown as Occupancy); setUpdatedAt(new Date()); }
       if (message.type === 'MOVEMENT') reloadSoon();
@@ -494,12 +508,13 @@ export default function TicketAdmin() {
       // A booth sent a notice in, or one was answered: only the badge's count is read again.
       if (message.type === 'ADS') {
         fetch(`/api/admin/sessions/${selected}/ads/summary`).then(read)
-          .then(next => setAdsPending((next as { pending: number }).pending ?? 0))
+          .then(next => { if (current) setAdsPending((next as { pending: number }).pending ?? 0); })
           .catch(() => { /* the next full read brings it */ });
       }
     }, setLiveState);
     const timer = window.setInterval(() => { void loadSession(selected); }, 30000);
     return () => {
+      current = false;
       live.close();
       window.clearInterval(timer);
       if (queuedReload !== null) window.clearTimeout(queuedReload);
@@ -567,8 +582,19 @@ export default function TicketAdmin() {
     if (ticket) void openById(ticket.ticketId, ticket.ticketRef);
   };
 
-  /** Sends the chosen tickets their existing links again; nothing is rotated. */
-  const resendLinks = (ticketIds: number[]) => act(async () => {
+  /**
+   * Sends the chosen tickets their existing links again; nothing is rotated. Every send
+   * is a mail or a text in somebody's inbox, so a second click while the first is on its
+   * way sends nothing.
+   */
+  const resending = useRef(false);
+  const resendLinks = async (ticketIds: number[]) => {
+    if (resending.current) return false;
+    resending.current = true;
+    try { return await act(() => sendLinksAgain(ticketIds)); }
+    finally { resending.current = false; }
+  };
+  const sendLinksAgain = async (ticketIds: number[]) => {
     const result = await read(await mutate(`/api/admin/sessions/${selected}/tickets/resend`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ticketIds }),
@@ -578,7 +604,7 @@ export default function TicketAdmin() {
       + (skipped.length > 0 ? ` ${skipped.length}장은 건너뜀: ${skipped[0].reason}` : ''));
     setChecked(new Set());
     await loadSession(selected!);
-  });
+  };
 
   /** Which addresses in a list already hold a ticket here, before the list is sent. */
   const checkTaken = useCallback(async (emails: string[]) => {
@@ -1057,13 +1083,24 @@ export default function TicketAdmin() {
   });
 
   const savePolicy = (data: FormData) => act(async () => {
+    // An emptied box is not 0: Number('') is, and would quietly turn 재입장 횟수 into
+    // "none" or the scan cooldown into "off". It is refused and the saved value stays.
+    const whole = (name: string, label: string) => {
+      const raw = String(data.get(name) ?? '').trim();
+      const value = raw === '' ? NaN : Number(raw);
+      if (!Number.isInteger(value) || value < 0) throw new Error(`${label}에는 0 이상의 숫자를 입력해 주세요.`);
+      return value;
+    };
+    const reentryMax = whole('reentryMax', '재입장 횟수');
+    const reentryGraceMinutes = whole('reentryGraceMinutes', '퇴장 후 유효(분)');
+    const reentryCooldownSeconds = whole('reentryCooldownSeconds', '중복 스캔 무시(초)');
     await read(await mutate(`/api/admin/sessions/${selected}/policy`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         reentryMode: data.get('reentryMode'),
-        reentryMax: Number(data.get('reentryMax')),
-        reentryGraceMinutes: Number(data.get('reentryGraceMinutes')),
-        reentryCooldownSeconds: Number(data.get('reentryCooldownSeconds')),
+        reentryMax,
+        reentryGraceMinutes,
+        reentryCooldownSeconds,
         exitScanRequired: data.get('exitScanRequired') === 'on',
         unmatchedExit: data.get('unmatchedExit'),
         dayCloseExit: data.get('dayCloseExit') === 'on',
@@ -1307,7 +1344,7 @@ export default function TicketAdmin() {
           {checked.size > 0 && (
             <div className="bulk-bar" role="region" aria-label="선택한 입장권 작업">
               <b>{checked.size.toLocaleString()}장 선택됨</b>
-              <button type="button" disabled={!anyOn} onClick={() => resendLinks(ids.filter(id =>
+              <button type="button" disabled={!anyOn || busy} onClick={() => resendLinks(ids.filter(id =>
                 picked.find(row => row.ticketId === id)?.status !== 'REVOKED'))}>링크 다시 보내기</button>
               <button type="button" disabled={!anyOn || givingBooths.length === 0}
                 onClick={() => openCouponSheet(null, undefined, picked.filter(row => row.status !== 'REVOKED').map(row => row.ticketId))}>
@@ -1468,7 +1505,7 @@ export default function TicketAdmin() {
 
                 <div className="ticket-detail-actions">
                   <button type="button" className="btn-secondary" onClick={() => showLink(open.ticketId)}>링크 보기</button>
-                  <button type="button" className="btn-secondary" disabled={open.status === 'REVOKED'}
+                  <button type="button" className="btn-secondary" disabled={busy || open.status === 'REVOKED'}
                     onClick={() => resendLinks([open.ticketId])}>링크 다시 보내기</button>
                   {session.testEvent && (open.inside ? (
                     <button type="button" className="btn-secondary" disabled={busy}
@@ -1844,19 +1881,19 @@ export default function TicketAdmin() {
                 </div>
                 <div className="field">
                   <label htmlFor="policy-max">재입장 횟수</label>
-                  <input id="policy-max" name="reentryMax" type="number" min={0}
+                  <input id="policy-max" name="reentryMax" type="number" min={0} step={1} required
                     defaultValue={session.reentryMax} />
                 </div>
               </div>
               <div className="form-row">
                 <div className="field">
                   <label htmlFor="policy-grace">퇴장 후 유효(분)</label>
-                  <input id="policy-grace" name="reentryGraceMinutes" type="number" min={0}
+                  <input id="policy-grace" name="reentryGraceMinutes" type="number" min={0} step={1} required
                     defaultValue={session.reentryGraceMinutes} />
                 </div>
                 <div className="field">
                   <label htmlFor="policy-cooldown">중복 스캔 무시(초)</label>
-                  <input id="policy-cooldown" name="reentryCooldownSeconds" type="number" min={0}
+                  <input id="policy-cooldown" name="reentryCooldownSeconds" type="number" min={0} step={1} required
                     defaultValue={session.reentryCooldownSeconds} />
                 </div>
               </div>

@@ -8,6 +8,11 @@ const REPEAT_MS = 3000;
  * Reads QR codes from the camera into {@code onCode}, the way the gate terminal does: a
  * video element shows the stream, a canvas takes each frame, and jsQR decodes it.
  *
+ * <p>{@code onCode} answers whether it took the code. Only a code it took counts as
+ * seen: one it turned away - an answer still on screen, a read still on its way - is
+ * offered again on the next frame, so the next person's code is read as soon as the
+ * reader is free rather than once their code has rotated.
+ *
  * <p>The camera is on only while {@code active} is true and the component is mounted.
  * Switching it off - a tab change, leaving the page - stops every track, including a
  * stream that arrives after the switch because the permission prompt was still open.
@@ -17,7 +22,7 @@ export function useQrReader({ active, facing, video, canvas, onCode }: {
   facing: 'user' | 'environment';
   video: RefObject<HTMLVideoElement | null>;
   canvas: RefObject<HTMLCanvasElement | null>;
-  onCode: (code: string) => void;
+  onCode: (code: string) => boolean;
 }): { error: string; running: boolean } {
   const [error, setError] = useState('');
   const [running, setRunning] = useState(false);
@@ -70,9 +75,12 @@ export function useQrReader({ active, facing, video, canvas, onCode }: {
           if (found?.data) {
             const now = Date.now();
             const repeat = found.data === last.current.code && now - last.current.at < REPEAT_MS;
-            // Seen again: the window moves on, so a code held up for ten seconds is one read.
-            last.current = { code: found.data, at: now };
-            if (!repeat) handler.current(found.data);
+            if (repeat) {
+              // Seen again: the window moves on, so a code held up for ten seconds is one read.
+              last.current.at = now;
+            } else if (handler.current(found.data)) {
+              last.current = { code: found.data, at: now };
+            }
           }
         }
       }

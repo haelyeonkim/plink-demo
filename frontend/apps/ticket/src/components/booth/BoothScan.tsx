@@ -55,10 +55,7 @@ export default function BoothScan({ client, dashboard, refresh, fail }: BoothTab
     return () => window.clearTimeout(timer);
   }, [flash]);
 
-  const onCode = useCallback(async (code: string) => {
-    if (inFlight.current || Date.now() < restUntil.current) return;
-    if (giving && !offer) return;
-    inFlight.current = true;
+  const send = useCallback(async (code: string) => {
     try {
       const result = await scanCode(client, code, action, giving ? offer!.offerId : undefined);
       const shown = giving ? grantVerdict({ title: offer!.title, ...result }) : couponVerdict(result);
@@ -83,6 +80,19 @@ export default function BoothScan({ client, dashboard, refresh, fail }: BoothTab
       window.setTimeout(() => { inFlight.current = false; }, 800);
     }
   }, [client, action, giving, offer, announce, refresh, fail]);
+
+  /**
+   * Takes a code only when the reader is free. A code turned away is not marked as
+   * seen, so the next customer, already holding theirs up, is read the moment the last
+   * answer clears.
+   */
+  const onCode = useCallback((code: string): boolean => {
+    if (inFlight.current || Date.now() < restUntil.current) return false;
+    if (giving && !offer) return false;
+    inFlight.current = true;
+    void send(code);
+    return true;
+  }, [giving, offer, send]);
 
   const { error, running } = useQrReader({ active: on && canRead, facing, video, canvas, onCode });
 

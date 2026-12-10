@@ -8,6 +8,7 @@ import {
 } from '../ticket/api';
 import { coarsePosition, passkeyError, runCeremony, supportsPasskeys, type CeremonyStage } from '../ticket/passkey';
 import ClaimConsent from '@shared/components/ClaimConsent';
+import ConfirmDialog from '@shared/components/ConfirmDialog';
 import { alreadyOnDevice, preferredChoice, rememberPasskey, type ClaimChoice } from '@shared/passkeyClaim';
 import { CodeMinter, type Grant } from '../ticket/codes';
 import { holdZoom } from '@shared/zoom';
@@ -180,7 +181,9 @@ export default function TicketPage() {
 
   // Set once a fresh link has been mailed: this link is dead from then on, and the page
   // keeps saying where the new one went instead of failing to reload a token that is gone.
-  const [recoveredTo, setRecoveredTo] = useState<string | null>(null);
+  // `moving` is the holder sending it on from this phone, to open on another one; the
+  // other way is a new phone asking for the link the old one held.
+  const [recovered, setRecovered] = useState<{ sentTo: string; moving: boolean } | null>(null);
   const recoveredRef = useRef(false);
 
   /**
@@ -489,25 +492,37 @@ export default function TicketPage() {
     const result = await reissueTicket(sessionId, token, email.trim());
     recoveredRef.current = true;
     setRecovering(false);
-    setRecoveredTo(String(result.sentTo));
+    setRecovered({ sentTo: String(result.sentTo), moving: false });
   });
 
+  // Moving to another phone retires this link, this phone's passkey and one of the
+  // ticket's limited reissues in a single tap, so the button asks first.
+  const [confirmMove, setConfirmMove] = useState(false);
   const reissue = () => guard(async () => {
-    const result = await reissueTicket(sessionId, token);
-    setNotice(`${result.sentTo} 로 새 링크를 보냈어요. 이 링크와 기존 기기는 더 이상 사용할 수 없어요.`);
-    setGrant(null);
-    await reload();
+    try {
+      const result = await reissueTicket(sessionId, token);
+      // The token is gone the moment this returns: reading it again would only end on
+      // "입장권을 열 수 없어요" and hide where the new link went. The ticket is let go
+      // as well, which closes its live channel.
+      recoveredRef.current = true;
+      setGrant(null);
+      setTicket(null);
+      setRecovered({ sentTo: String(result.sentTo), moving: true });
+    } finally {
+      setConfirmMove(false);
+    }
   });
 
-  if (recoveredTo) {
+  if (recovered) {
     return (
       <section className="page-section page-tight">
         <div className="access-card">
           <h2>새 링크를 보냈어요</h2>
-          <p className="notice-text" role="status">{recoveredTo} 로 새 입장권 링크를 보냈어요.</p>
+          <p className="notice-text" role="status">{recovered.sentTo} 로 새 입장권 링크를 보냈어요.</p>
           <p className="hint-text">
-            메일의 새 링크를 이 휴대폰에서 열어 다시 등록해 주세요. 이전 기기와 지금 이 링크는 더 이상
-            사용할 수 없어요.
+            {recovered.moving
+              ? '새 기기에서 메일의 새 링크를 열어 다시 등록해 주세요. 이 휴대폰과 지금 이 링크는 더 이상 사용할 수 없어요.'
+              : '메일의 새 링크를 이 휴대폰에서 열어 다시 등록해 주세요. 이전 기기와 지금 이 링크는 더 이상 사용할 수 없어요.'}
           </p>
         </div>
       </section>
@@ -812,8 +827,21 @@ export default function TicketPage() {
             {manage && (
               <div className="manage-panel">
                 <div className="button-row">
-                  <button className="btn-secondary" onClick={reissue} disabled={busy}>기기를 바꿨어요</button>
+                  <button className="btn-secondary" onClick={() => { setError(''); setConfirmMove(true); }}
+                    disabled={busy}>기기를 바꿨어요</button>
                 </div>
+                <ConfirmDialog
+                  open={confirmMove}
+                  tone="danger"
+                  title="새 기기로 옮길까요?"
+                  message={'입장권을 받은 메일로 새 링크를 보내요. 보내는 즉시 지금 이 링크와 이 휴대폰의 패스키는 '
+                    + '더 이상 쓸 수 없고, 새 기기에서 새 링크를 열어 다시 등록해야 해요. 새 링크는 정해진 횟수까지만 받을 수 있어요.'}
+                  confirmLabel="새 링크 보내기"
+                  cancelLabel="그대로 두기"
+                  busy={busy}
+                  onCancel={() => setConfirmMove(false)}
+                  onConfirm={() => { void reissue(); }}
+                />
                 {ticket.event.faceEnabled && (
                   <FaceEnrolment sessionId={sessionId} token={token}
                     inside={ticket.presence.inside} onChange={() => reload()} />
