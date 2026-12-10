@@ -71,6 +71,10 @@ public class OfflineSyncService {
             Long[] signedBy = { null };
             try {
                 perEvent.executeWithoutResult(status -> {
+                    // Ticket before grant, the order every path takes (see ticketNamedBy):
+                    // the other way round, a replay and a live scan of the same person can
+                    // each hold what the other waits for.
+                    presentations.ticketNamedBy(code).ifPresent(tickets::lockById);
                     PresentationService.Verified verified = presentations.verify(code, true);
                     signedBy[0] = verified.grant.ticketId;
                     if (verified.grant.forCoupon()) {
