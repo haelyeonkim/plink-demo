@@ -64,6 +64,11 @@ public class SessionPolicyService {
         EventSession current = sessions.lockById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "이벤트를 찾을 수 없어요."));
         Plan plan = plan(current, body);
+        // Checked before anything is written: a new turn of the day must not leave a
+        // scheduled day closing before it opens.
+        if (plan.dayClose != null && plan.dayClose.hour != current.dayCloseHour) {
+            schedule.checkDayTurn(id, plan.dayClose.hour);
+        }
 
         if (plan.seatsSent) writeThrough(id, "좌석", "SEAT", plan.seats);
         if (plan.tiersSent) writeThrough(id, "등급", "TIER", plan.tiers);

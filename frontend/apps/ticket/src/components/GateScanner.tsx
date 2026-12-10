@@ -434,7 +434,8 @@ export default function GateScanner() {
         const verdict = HEADLINES[result.outcome as string] ?? HEADLINES.ADMITTED;
         announce({
           ...verdict,
-          detail: `얼굴 확인 · ${result.ticketRef}${seat}`,
+          // A repeat says why - at a two-way door, that the way out is a QR.
+          detail: `얼굴 확인 · ${result.ticketRef}${seat}${result.message ? ` · ${result.message}` : ''}`,
           ledger: ledgerLine('기록됨', result.entryCount),
         });
         faceFailures.current = 0;

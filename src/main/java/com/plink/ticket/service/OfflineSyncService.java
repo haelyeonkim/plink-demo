@@ -83,8 +83,13 @@ public class OfflineSyncService {
                     }
                     Ticket ticket = tickets.lockById(verified.grant.ticketId)
                         .orElseThrow(() -> new IllegalStateException("ticket missing"));
+                    // Judged at when it happened, not now: a re-entry captured inside
+                    // its window, or before the day's entry closed, was a real entry
+                    // however long the terminal took to reconnect. The time is the
+                    // terminal's, held to what the signed code allows.
                     admissions.move(gate, ticket, verified.grant.direction, method, verified.grant.id,
-                        () -> presentations.consume(verified.grant, verified.counter));
+                        () -> presentations.consume(verified.grant, verified.counter),
+                        presentations.capturedAt(verified, capturedAt));
                 });
                 applied++;
             } catch (RuntimeException refused) {

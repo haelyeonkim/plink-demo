@@ -187,6 +187,29 @@ public class ScheduleService {
         return Optional.empty();
     }
 
+    /**
+     * Refuses a new turn of the day that the event's days were not written for.
+     *
+     * <p>A day's opening and closing are read as minutes after the hour the day turns, so
+     * moving that hour can put a day's close before its open - 18:00 to 02:00 reads as a
+     * night when the day turns at four, and as a close eight hours before the open when
+     * it turns at midnight. Every entry that day would then be refused as too early or
+     * too late, and the save would have looked fine. The same rule {@link #saveDays}
+     * holds a day to is checked here, before the hour is written; the hours themselves
+     * are left as the organiser wrote them, since guessing which one they meant to move
+     * is how a door ends up opening at the wrong time.
+     */
+    public void checkDayTurn(long sessionId, int dayCloseHour) {
+        for (ScheduleRepository.Day day : repo.days(sessionId)) {
+            if (day.opensAt() == null || day.closesAt() == null) continue;
+            if (shifted(day.closesAt(), dayCloseHour) <= shifted(day.opensAt(), dayCloseHour)) {
+                throw bad("날짜 기준 시각을 " + dayCloseHour + "시로 바꾸면 " + day.date() + " 입장 마감("
+                    + day.closesAt() + ")이 입장 시작(" + day.opensAt() + ")보다 빨라져 그날 입장이 막혀요. "
+                    + "일정의 입장 시간을 먼저 고치거나 다른 기준 시각을 골라 주세요.");
+            }
+        }
+    }
+
     /** Whether the event runs by days, which then say when it starts and when doors open. */
     public boolean scheduled(long sessionId) {
         return !repo.days(sessionId).isEmpty();
