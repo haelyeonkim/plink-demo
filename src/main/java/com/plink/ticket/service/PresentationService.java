@@ -116,6 +116,26 @@ public class PresentationService {
     }
 
     /**
+     * The ticket a scanned code names, read without a lock and without judging the code.
+     *
+     * <p>Locks are taken ticket first, grant second, everywhere. The holder's side has
+     * to work that way round - opening a code locks the ticket and then closes its open
+     * grants - so a reader that locked the grant in {@link #verify} and the ticket after
+     * it could meet a holder opening a fresh code halfway, each holding what the other
+     * waits for, and one of them failed as a deadlock. A reader therefore locks the
+     * ticket this names before verifying. A grant never changes ticket, so the unlocked
+     * read cannot name the wrong one; a code that names nothing is refused by
+     * {@code verify} as before.
+     */
+    public java.util.Optional<Long> ticketNamedBy(String code) {
+        String[] parts = code == null ? new String[0] : code.trim().split("\\.");
+        if (parts.length != 6 || !PREFIX.equals(parts[0]) || parts[1].length() > 32) {
+            return java.util.Optional.empty();
+        }
+        return grants.findById(parts[1]).map(grant -> grant.ticketId);
+    }
+
+    /**
      * Validates a scanned code: grant is live, MAC matches, timestamp is fresh, the
      * counter moved forward and the nonce has never been seen. Any failure is a
      * refusal, never a partial acceptance.

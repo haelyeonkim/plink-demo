@@ -139,10 +139,19 @@ public class GateController {
         try {
             FaceService.Match match = faces.identify(session, Frames.decode(body.get("frames")),
                 challenge, gate.id);
-            // Direction is left to the terminal, exactly as on the QR path.
-            return admissions.move(gate, faces.ticketFor(match), null, "FACE", null, () -> { });
+            // Direction is left to the terminal, exactly as on the QR path. The ticket is
+            // read and locked inside the movement's own transaction, so it cannot be
+            // revoked or admitted elsewhere between the read and the move.
+            return admissions.admitFace(gate, match.ticketId);
         } catch (ResponseStatusException refused) {
-            admissions.recordDenied(gate, null, "FACE", refused.getReason());
+            // Nobody in the lane, or a face the event does not know, is nothing to act
+            // on (see FaceService#absent). A terminal asks every few seconds, so writing
+            // each of those as a refusal filled the ledger with DENIED rows for an empty
+            // corridor and buried the real ones. What it saw is already in the face
+            // attempts.
+            if (refused.getStatusCode().value() != HttpStatus.NOT_FOUND.value()) {
+                admissions.recordDenied(gate, null, "FACE", refused.getReason());
+            }
             throw refused;
         }
     }

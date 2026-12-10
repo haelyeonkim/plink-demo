@@ -80,7 +80,15 @@ public class TicketMaintenance {
             if (insideSince.toInstant().isAfter(now.minus(threshold, ChronoUnit.MINUTES))) continue;
             long ticketId = ((Number) row.get("ticket_id")).longValue();
             long sessionId = ((Number) row.get("session_id")).longValue();
-            if (!closeEntry(ticketId, sessionId, insideSince, null, "AUTO_EXIT 정책에 따른 자동 정리")) continue;
+            // The exit belongs to the day the entry was made, not to whenever this job got
+            // round to it. An evening entry given up on after midnight would otherwise
+            // leave last night's exit dated this morning, and the holder's first entry of
+            // the new day would be measured as a late return - refused under DISABLED or
+            // once the grace window had passed. Same day, nothing changes: it is now.
+            int hour = ((Number) row.get("day_close_hour")).intValue();
+            Instant endOfDay = VenueDay.endOf(insideSince.toInstant(), properties.venueZoneId(), hour);
+            Timestamp exitAt = now.isAfter(endOfDay) ? Timestamp.from(endOfDay) : null;
+            if (!closeEntry(ticketId, sessionId, insideSince, exitAt, "AUTO_EXIT 정책에 따른 자동 정리")) continue;
             announce(sessionId, ticketId);
             log.info("Auto-exited ticket {} after {} minutes inside", ticketId, threshold);
         }
