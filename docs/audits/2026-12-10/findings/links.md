@@ -1,6 +1,6 @@
 # links·data 영역 리뷰
 
-진행: 마이그레이션 V64–V67 확인(문제 없음), 링크·작품 요청·내보내기·활동 로그 검토 중
+진행: 완료 (important 2, minor 5)
 
 ### links-1. 수신자 새 요청이 처리 상태를 UNREAD로 되돌려도 work_version이 오르지 않아, 열려 있던 관리자 메모 저장이 UNREAD를 덮어쓴다 (#34 V65 회귀)
 - 심각도: minor
@@ -14,7 +14,7 @@
 - 위치: src/main/java/com/plink/service/PasskeyService.java:111-123, 135-147
 - 시나리오: 비밀번호가 걸린 수신자 주소(코드)를 가진 사람이 `/api/links/s/{code}/passkey/options`에 서로 다른 비밀번호로 수백 건을 동시에 보낸다 → 모든 요청이 `limiter.blocked(...)`에서 실패 0회를 읽고 통과한 뒤 BCrypt 비교(수십 ms)를 거쳐서야 `countFailure`가 기록된다 → 코드당 10회/15분, 클라이언트당 50회 한도가 동시성만큼 무력화된다.
 - 근거: `AttemptLimiter.take()`의 주석이 바로 이 문제("Checking blocked first and counting the failure after the comparison let parallel guesses all read the same count")를 설명하고 관리자 로그인(AdminAccountService:90)은 `take/refund`로 고쳤지만(cd8d7fe), 링크 경로는 여전히 `checkAttempts()`=`blocked()` → `passwordMatches()` → `countFailure()`=`fail()` 순서다. 코드도 24자 비밀값이라 실제 위험은 주소를 이미 받은 사람(전달받은 제3자 등)으로 한정된다.
-- 상태: 신규
+- 상태: 중복 → auth-4
 
 ### links-3. '가린 정보'(MASKED) 내보내기의 활동 로그·오류 CSV에 휴대폰 번호가 원본 그대로 나간다
 - 심각도: important
@@ -35,7 +35,7 @@
 - 위치: src/main/java/com/plink/activity/ClientLogController.java:29-50, src/main/java/com/plink/activity/ActivityLog.java:160-190
 - 시나리오: 로그인 없이(CSRF 예외, permitAll) `POST /api/log/client`에 `{"kind":"error","message":"x\u0000y"}`를 보낸다 → `summary`(와 `row.path`)에 U+0000이 그대로 담겨 큐에 들어간다 → 1초마다 도는 `flush()`가 그 순간 쌓인 다른 행(관리자 로그인, 입장, 메일·문자 발송, `ticket.page` 등)과 함께 한 번의 `batchUpdate`로 INSERT한다 → PostgreSQL은 text/varchar에 0x00을 받지 않으므로(`invalid byte sequence for encoding "UTF8": 0x00`) 그 배치가 실패하고, `catch`는 "Could not write N activity rows"만 남기고 행을 버린다. IP당 분당 120건 제한 안에서 초당 2건만 보내도 거의 모든 활동 로그가 지속적으로 사라진다.
 - 근거: `ClientLogController.text()`는 길이만 자르고 제어 문자를 거르지 않으며, `ActivityLog.write()`도 `cut()`만 한다. 확장 쿼리 프로토콜에서 Sync까지가 하나의 암묵 트랜잭션이라 autocommit 배치의 한 행 실패가 배치 전체를 되돌린다(정확한 롤백 범위는 PgJDBC 설정에 따라 확인 필요, 최소한 해당 행과 그 뒤 행은 유실). 데이터 콘솔의 `opened`, `mailSent/Failed`, `smsSent/Failed`와 감사 기록이 모두 activity_log에서 나오므로 통계·감사 무결성이 깨진다. H2 테스트에서는 재현되지 않는다. `cut()`(또는 `fill()`)에서 `\u0000`을 제거하고, 배치 실패 시 행 단위로 재시도하는 것이 안전하다.
-- 상태: 신규
+- 상태: 확인됨 (ActivityLog.write 단일 batchUpdate, NUL 제거 없음)
 
 ### links-6. 수신자 안내 메일의 만료 시각이 서버 JVM 시간대(UTC)의 `Timestamp.toString()`으로 찍힌다
 - 심각도: minor
@@ -51,3 +51,7 @@
 - 근거: `String tickets = range.where("session_id", "created_at", args)` 하나로 issued/invited/bound를 모두 거르고, bound는 `bound_at`을 기간으로 거르지 않는다. 반면 `opened`는 `occurred_at`, 입장은 `admission_event.occurred_at` 기준이다. 기간이 있으면 등록은 `bound_at`(또는 `first_bound_at`) 기준으로 세거나, 깔때기에 쓰는 발급·등록은 기간과 무관한 이벤트 전체 값으로 두는 등 기준을 맞춰야 한다.
 - 상태: 신규
 
+---
+검토 메모 (지적 아님)
+- V64–V67을 실데이터 PostgreSQL 기준으로 확인했다. V64(VARCHAR→TEXT, 재작성 없음), V65(상수 DEFAULT를 둔 NOT NULL 추가, PG11+에서 메타데이터만 바뀜), V66(NULL 허용 열 2개 추가 + `idx_admission_ticket`을 타는 상관 서브쿼리 백필), V67(NULL 허용 열 + 새 테이블)에는 기존 행 때문에 실패할 NOT NULL·UNIQUE 조건이 없다. H2/PG 문법 차이도 없다. 335477f..bbe2886 범위에서 이미 적용된 V1–V63 파일(Java 마이그레이션 포함)은 바뀌지 않아 체크섬 불일치 위험도 없다.
+- #34의 콘텐츠 권한(수신자 기준 grant), 링크 수정 전체 검증 + 단일 트랜잭션, 회수된 주소 bind 차단, viewer_name 자르기, URL 지문, mm→cm, #35의 메일/문자 분리 집계, 범위 시작 시점 체류 인원 시드, max_downloads 읽기 수정은 의도대로 동작한다. 남은 회귀는 links-1 하나다.
