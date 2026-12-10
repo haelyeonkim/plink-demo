@@ -37,3 +37,17 @@
 - 근거: `ClientLogController.text()`는 길이만 자르고 제어 문자를 거르지 않으며, `ActivityLog.write()`도 `cut()`만 한다. 확장 쿼리 프로토콜에서 Sync까지가 하나의 암묵 트랜잭션이라 autocommit 배치의 한 행 실패가 배치 전체를 되돌린다(정확한 롤백 범위는 PgJDBC 설정에 따라 확인 필요, 최소한 해당 행과 그 뒤 행은 유실). 데이터 콘솔의 `opened`, `mailSent/Failed`, `smsSent/Failed`와 감사 기록이 모두 activity_log에서 나오므로 통계·감사 무결성이 깨진다. H2 테스트에서는 재현되지 않는다. `cut()`(또는 `fill()`)에서 `\u0000`을 제거하고, 배치 실패 시 행 단위로 재시도하는 것이 안전하다.
 - 상태: 신규
 
+### links-6. 수신자 안내 메일의 만료 시각이 서버 JVM 시간대(UTC)의 `Timestamp.toString()`으로 찍힌다
+- 심각도: minor
+- 위치: src/main/java/com/plink/service/LinkService.java:185-187
+- 시나리오: 운영자가 만료를 "2026-05-01 18:00"(한국 시간)으로 정한 링크의 수신자를 발급하며 메일 발송 → 본문에 `만료: 2026-05-01 09:00:00.0`처럼 9시간 이른 시각이 시간대 표기 없이 찍힌다(서버가 UTC로 도는 경우). 수신자는 실제보다 9시간 먼저 만료된다고 읽는다.
+- 근거: `body.append("\n만료: ").append(link.getExpiresAt())` — `java.sql.Timestamp.toString()`은 JVM 기본 시간대로 포맷한다. 같은 파일 묶음의 LinkController.deadline() 주석이 "the server's, which runs on UTC"라고 명시하고, 앱 어디에서도 `TimeZone.setDefault`/`-Duser.timezone`을 설정하지 않는다(application.yml, scripts/run-stage.sh 확인). 데이터 내보내기 메일(ExportService.send)은 이미 `DateTimeFormatter...withZone(DataQueryService.ZONE)`로 한국 시간을 쓰므로 같은 방식으로 맞추면 된다. (스테이지 JVM 시간대 자체는 확인 필요)
+- 상태: 신규
+
+### links-7. 데이터 개요에 기간을 걸면 깔때기의 '발급·등록'은 발급 시각 기준, '열어 봄·입장'은 발생 시각 기준이라 '행사 당일'에 발급 0 → 입장 수백 같은 숫자가 나온다
+- 심각도: minor
+- 위치: src/main/java/com/plink/activity/DataQueryService.java:84-94 (프런트: frontend/apps/link/src/components/data/DataOverview.tsx:80-83, 115-122)
+- 시나리오: 입장권을 행사 일주일 전에 모두 발급·등록한 이벤트에서 데이터 개요의 기간을 '행사 당일'(eventDay)로 고른다 → `issued`/`invited`/`bound`는 `ticket.created_at`이 당일인 것만 세어 0, `opened`는 당일 `ticket.page` 로그, `admittedPeople`은 당일 입장 기록이라 수백 → 깔때기가 "발급 0 · 등록 0 · 입장 500"으로 보이고 미등록 `issued - bound`도 0이 된다. 반대로 '최근 7일'에서는 기간 안에 발급됐지만 기간 뒤에 등록한 표도 `bound_at IS NOT NULL`로 등록에 잡힌다. 같은 숫자가 요약 CSV(`요약_핵심숫자.csv`)로도 나간다.
+- 근거: `String tickets = range.where("session_id", "created_at", args)` 하나로 issued/invited/bound를 모두 거르고, bound는 `bound_at`을 기간으로 거르지 않는다. 반면 `opened`는 `occurred_at`, 입장은 `admission_event.occurred_at` 기준이다. 기간이 있으면 등록은 `bound_at`(또는 `first_bound_at`) 기준으로 세거나, 깔때기에 쓰는 발급·등록은 기간과 무관한 이벤트 전체 값으로 두는 등 기준을 맞춰야 한다.
+- 상태: 신규
+

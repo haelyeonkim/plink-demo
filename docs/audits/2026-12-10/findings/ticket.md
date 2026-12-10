@@ -1,6 +1,6 @@
 # ticket 영역 리뷰
 
-진행: 코드 읽는 중 (AdmissionService, OfflineSyncService, PresentationService, TicketService)
+진행: 6건 기록, claim·rebind·pass days·나머지 경로 검토 중
 
 ### ticket-1. 재발급(복구·콘솔 재발급)이 바인딩을 끊어도 이전 등록자의 얼굴 템플릿이 남아 그 얼굴로 계속 입장 가능
 - 심각도: important
@@ -35,5 +35,19 @@
 - 위치: src/main/java/com/plink/ticket/service/TicketMaintenance.java:129-135 (`closeEntry`), src/main/java/com/plink/ticket/service/AdmissionService.java:115/101 → :288 (`presence()`의 `admissions.lock`)
 - 시나리오: dayCloseHour=0, dayCloseExit=true인 이벤트가 자정 무렵 끝나 사람들이 퇴장 게이트를 지나는 중에 `closeYesterday`(5분 주기)가 돈다. 작업 트랜잭션 T1이 `markOutsideIfSince`로 ticket_presence 행을 잠근 직후, 같은 입장권의 스캔 트랜잭션 T2가 `tickets.lockById`(ticket FOR UPDATE)를 잡고 `admissions.lock`(presence FOR UPDATE)에서 T1을 기다림. T1은 이어서 `admission_event` INSERT를 하는데, `admission_event.ticket_id REFERENCES ticket(id)`의 FK 검사가 ticket 행에 FOR KEY SHARE를 요구하고 이는 T2의 FOR UPDATE와 충돌 → PostgreSQL이 교착을 감지해 한쪽을 중단. 스캔 쪽이 지면 ResponseStatusException이 아닌 예외라 게이트에 500이 가고 거부 ledger도 안 남음. 작업 쪽이 지면 `transactions.execute`의 예외가 for 루프 밖으로 나가 그 회차의 나머지 마감 대상이 모두 다음 주기(5분 뒤)로 밀림. `closeStalePresence`(AUTO_EXIT)도 같은 `closeEntry`를 씀.
 - 근거: #37에서 "Ticket before grant, the order every path takes"로 잠금 순서를 맞췄지만 유지보수 작업은 ticket 잠금 없이 presence를 먼저 갱신하고, ledger INSERT의 FK가 암묵적으로 ticket을 잠금. H2 테스트에서는 드러나지 않음. (작업에서도 `tickets.lockById`를 먼저 잡거나, 루프에서 행별 예외를 삼키는 처리가 필요) — PostgreSQL FK 잠금 동작에 근거한 추론으로, 실제 재현은 확인 필요.
+- 상태: 신규
+
+### ticket-6. QR 경로의 쿨다운 'DUPLICATE'는 실제로 새로 연 코드로만 도달해, 이미 장내인 입장권의 두 번째 입장 시도가 '거부' 대신 '중복 스캔'으로 처리됨
+- 심각도: minor
+- 위치: src/main/java/com/plink/ticket/service/AdmissionService.java:153-161
+- 시나리오: 입장 전용(IN) 게이트 G. 보유자가 G로 입장(ADMITTED) → 60초(기본 `reentry_cooldown_seconds`) 안에 같은 입장권으로 새 IN 코드를 열어(`/present` direction=IN은 장내여도 막지 않음, 입장 전에 열어 둔 다른 탭 등) 뒷사람이 G에서 스캔 → `repeatsState`=true, 같은 게이트·쿨다운 안이라 `DUPLICATE` 반환. 단말은 "중복 스캔"(repeat 톤)으로 보여 주고, ledger에는 DENIED가 아닌 DUPLICATE로 남아 `repeatedRefusals` 이상 징후에도 잡히지 않으며, 새 grant도 consume됨. 같은 상황에서 다른 게이트였다면 "이미 장내에 있는 입장권이에요"로 거부됐을 것.
+- 근거: 주석은 이 분기를 "accidental second read"용이라고 하지만 QR은 grant가 첫 성공 스캔에서 `consume`되므로 같은 화면을 다시 읽으면 `verify`의 `grant.consumed()`에서 먼저 "이미 사용한 코드예요"로 거부됨. 즉 QR에서 이 분기에 들어오는 것은 항상 별도의 패스키/뷰어 인증으로 새로 연 grant이며, 이는 우연한 재판독이 아니라 공유가 의심되는 두 번째 제시임. 얼굴 경로(`requestedDirection == null`)에만 의미가 있는 완화가 QR의 `repeatsState` 경우에도 적용되고 있음.
+- 상태: 신규
+
+### ticket-7. 양방향(BIDIRECTIONAL) 게이트의 얼굴 인식은 카메라 앞에 쿨다운 이상 머무르거나 다시 지나가기만 해도 입장↔퇴장을 뒤집음
+- 심각도: minor
+- 위치: src/main/java/com/plink/ticket/service/AdmissionService.java:114-118, :153-157, :270-285; frontend/apps/ticket/src/components/GateScanner.tsx:423-470 (2초마다 자동 판독)
+- 시나리오: 얼굴 입장이 켜진 이벤트에서 출입구 태블릿을 BIDIRECTIONAL로 등록하고 얼굴 인식을 켬. 등록된 관람객이 입장(ADMITTED) 후 입구 근처에 60초(기본 쿨다운) 넘게 서 있거나, 장내에서 그 단말 앞을 다시 지나가면 단말이 2초 주기로 `/face`를 호출 → `admitFace`가 `requestedDirection=null`로 `move` → `resolveDirection`이 presence(INSIDE)로부터 OUT을 추론 → 실제로 나가지 않았는데 EXITED 기록. 다시 60초 뒤엔 IN으로 재입장 처리되어 재입장 횟수를 소모하고, 재입장 DISABLED/LIMITED이면 "재입장이 허용되지 않는…"으로 거부(이때 presence는 OUTSIDE로 남음) → 이후 진짜 퇴장 스캔이 "장내 입장 기록이 없어요"로 거부되고 혼잡도·재입장 집계가 틀어짐.
+- 근거: QR은 보유자가 방향을 골라 코드를 여는 능동 제시라 "방향은 단말이 정한다"가 맞지만, 얼굴은 수동 판독이라 같은 규칙을 쓰면 '지나감=방향 전환'이 됨. 서버(`GateController.face`, `admitFace`)도 프론트도 BIDIRECTIONAL 게이트에서 얼굴 모드를 막지 않음. 쿨다운(같은 게이트·`reentryCooldownSeconds`)만이 방어선이며 0~3600초 설정값임. (얼굴은 단방향 게이트에서만 허용하거나, 얼굴 경로에서는 상태를 뒤집는 방향을 받지 않는 처리가 필요) — 운영에서 양방향+얼굴 조합을 실제로 쓰는지는 확인 필요.
 - 상태: 신규
 

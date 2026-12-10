@@ -22,5 +22,5 @@
 - 위치: src/main/java/com/plink/ticket/live/TicketSocketHandler.java:98-104, src/main/java/com/plink/ticket/service/TicketPasskeyService.java:315 (`attach` → `tickets.bind`)
 - 시나리오: 초대자(또는 링크가 전달된 단톡방의 누군가)가 아직 등록되지 않은 입장권 링크를 열어 `/ws/tickets/{sessionId}/{token}` 소켓을 연다 → 미등록이므로 `VIEW_UNTIL_KEY` 없이 통과. 이후 실제 수령인이 패스키로 등록. 서버는 바인딩 때 기존 소켓을 닫지 않으므로, 먼저 열린 소켓이 등록자의 MOVEMENT(언제 어느 게이트로 입·퇴장)·PRESENCE·COUPON(어느 부스에서 무엇을 받았는지)을 연결이 살아 있는 동안 계속 수신한다. CROWDING 등이 주기적으로 흐르므로 프록시 idle 끊김에도 잘 걸리지 않는다.
 - 근거: "A registered ticket's movements and coupons go only to the browser that answered its passkey" 규칙은 `afterConnectionEstablished`에서 한 번만 평가된다. `fanOut`은 `VIEW_UNTIL_KEY`가 있을 때만 만료를 보고, 없는 소켓은 무조건 보낸다. 소켓을 끊는 `dropTicket`은 복구/재발급의 `rotate()`(TicketService.java:357)에서만 호출되고, 최초 등록(`attach`)에는 없다. 등록 시 `live.dropTicket(ticket.id)`(커밋 후)를 호출하거나, fan-out 시 미등록 상태로 열린 소켓이 지금은 등록된 티켓을 보고 있으면 닫는 검사가 필요.
-- 상태: 신규
+- 상태: 확인됨 (bind 경로에 live.dropTicket 없음)
 
