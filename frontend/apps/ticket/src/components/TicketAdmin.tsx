@@ -382,8 +382,12 @@ export default function TicketAdmin() {
 
   // Only the newest read may land: an older one still on its way - for the event that
   // was open before, or overtaken by a newer read - is cancelled and its answer dropped.
+  // A read for an event that is no longer open is not started at all: an action that
+  // finishes after the operator moved on would otherwise cancel the new event's read and
+  // put the old event's numbers, gates and booths under the new one's name.
   const sessionLoad = useRef<AbortController | null>(null);
   const loadSession = useCallback(async (id: number) => {
+    if (openEvent.current !== id) return;
     sessionLoad.current?.abort();
     const controller = new AbortController();
     sessionLoad.current = controller;
@@ -392,7 +396,7 @@ export default function TicketAdmin() {
     try {
       const [nextSummary, nextOccupancy, nextGates, nextBooths, nextAds] =
         await Promise.all([get('tickets/summary'), get('occupancy'), get('gates'), get('booths'), get('ads/summary')]);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || openEvent.current !== id) return;
       setAdsPending((nextAds as { pending: number }).pending ?? 0);
       setSummary(nextSummary);
       setOccupancy(nextOccupancy);
@@ -401,7 +405,7 @@ export default function TicketAdmin() {
       setRevision(value => value + 1);
       setUpdatedAt(new Date());
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || openEvent.current !== id) return;
       setError(err instanceof Error ? err.message : '이벤트 정보를 불러오지 못했어요.');
     }
   }, []);
@@ -416,6 +420,14 @@ export default function TicketAdmin() {
   // Nothing of the event that was open before may stay on screen under the new one's name.
   useEffect(() => {
     setOpenTicket(null);
+    // The issued card, a terminal's setup link and the coupon sheets all belong to the
+    // event they were opened in.
+    setIssued(null);
+    setGateSetup(null);
+    setSetupQr(null);
+    setCouponSheet(null);
+    setChosen(new Map());
+    setGrantGate(null);
     setSettingsDirty(new Set());
     setSummary(null);
     setOccupancy(null);
@@ -544,12 +556,16 @@ export default function TicketAdmin() {
   });
 
   const issueTicket = (input: IssueInput) => act(async () => {
+    const id = selected;
     const result = await read(await mutate(`/api/admin/sessions/${selected}/tickets`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: input.email, phone: input.phone, values: input.values, notify: input.notify, pass: input.pass }),
     }));
-    // The result card says what happened, so no toast repeats it.
-    setIssued({ ...(result as IssuedTicket), from: 'issue', values: input.values, notify: input.notify });
+    // The result card says what happened, so no toast repeats it - but only under the
+    // event it was issued in.
+    if (openEvent.current === id) {
+      setIssued({ ...(result as IssuedTicket), from: 'issue', values: input.values, notify: input.notify });
+    }
     await loadSession(selected!);
   });
 
@@ -724,16 +740,18 @@ export default function TicketAdmin() {
 
   /** Shows the link that was issued. Nothing is minted and nothing is invalidated. */
   const showLink = (ticketId: number) => act(async () => {
+    const id = selected;
     const result = await read(await fetch(`/api/admin/tickets/${ticketId}/link`));
-    setIssued({ ...(result as IssuedTicket), from: 'row' });
+    if (openEvent.current === id) setIssued({ ...(result as IssuedTicket), from: 'row' });
   });
 
   const reissueLink = (ticketId: number, notify: boolean) => act(async () => {
+    const id = selected;
     const result = await read(await mutate(`/api/admin/tickets/${ticketId}/link`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ notify }),
     }));
-    setIssued({ ...(result as IssuedTicket), from: 'row' });
+    if (openEvent.current === id) setIssued({ ...(result as IssuedTicket), from: 'row' });
     setNotice('새 링크를 발급했어요. 이전 링크는 더 이상 열리지 않습니다.');
     await loadSession(selected!);
   });
