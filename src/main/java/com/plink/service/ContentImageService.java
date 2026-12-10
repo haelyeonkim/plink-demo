@@ -25,7 +25,8 @@ import java.util.*;
 @Service
 public class ContentImageService {
     public static final String PREFIX = "/api/content-images/";
-    private static final String GRANTS = "plink.content.images";
+    /** Grants by recipient address: two addresses opening the same document each keep theirs. */
+    private static final String GRANTS = "plink.content.grants";
     private static final int MAX_BYTES = 10 * 1024 * 1024;
     private final JdbcTemplate jdbc;
     private final ContentImageStorage storage;
@@ -39,7 +40,7 @@ public class ContentImageService {
     }
     public record Image(String id, String owner, String key, String backend, String type) {}
     public record Download(byte[] bytes, String type) {}
-    private record Grant(long linkId, long recipientId, long expires) implements java.io.Serializable {}
+    private record Grant(long linkId, long contentId, long expires) implements java.io.Serializable {}
 
     private Image find(String id, boolean lock) {
         return jdbc.query("SELECT * FROM content_image WHERE id = ?" + (lock ? " FOR UPDATE" : ""),
@@ -123,7 +124,7 @@ public class ContentImageService {
             long now = System.currentTimeMillis();
             grants.values().removeIf(grant -> grant.expires() <= now);
             if (grants.size() >= 100) grants.clear();
-            grants.put(link.getContentId(), new Grant(link.getId(), recipient.id, now + 30 * 60_000));
+            grants.put(recipient.id, new Grant(link.getId(), link.getContentId(), now + 30 * 60_000));
             session.setAttribute(GRANTS, grants);
         }
     }
@@ -144,8 +145,8 @@ public class ContentImageService {
         if (session == null) return false;
         try {
             Grant grant;
-            synchronized (session) { grant = grants(session).get(contentId); }
-            if (grant == null || grant.linkId() != linkId || grant.recipientId() != recipientId
+            synchronized (session) { grant = grants(session).get(recipientId); }
+            if (grant == null || grant.linkId() != linkId || grant.contentId() != contentId
                     || grant.expires() <= System.currentTimeMillis()) return false;
             var link = links.findById(linkId).orElse(null);
             var recipient = recipients.findById(recipientId).orElse(null);
@@ -169,11 +170,11 @@ public class ContentImageService {
             Grant grant = entry.getValue();
             if (grant.expires() <= System.currentTimeMillis()) continue;
             var link = links.findById(grant.linkId()).orElse(null);
-            var recipient = recipients.findById(grant.recipientId()).orElse(null);
-            if (link == null || recipient == null || recipient.revoked() || link.isExpired()
-                    || !Objects.equals(link.getContentId(), entry.getKey())) continue;
+            var recipient = recipients.findById(entry.getKey()).orElse(null);
+            if (link == null || recipient == null || recipient.linkId != grant.linkId() || recipient.revoked()
+                    || link.isExpired() || !Objects.equals(link.getContentId(), grant.contentId())) continue;
             if (jdbc.queryForObject("SELECT COUNT(*) FROM content_image_ref WHERE content_id = ? AND image_id = ?",
-                    Integer.class, entry.getKey(), id) > 0) return true;
+                    Integer.class, grant.contentId(), id) > 0) return true;
         }
         return false;
     }

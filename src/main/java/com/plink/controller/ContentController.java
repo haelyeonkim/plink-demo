@@ -11,7 +11,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
@@ -34,16 +36,18 @@ public class ContentController {
     private final ContentImportService importer;
     private final com.plink.service.ContentImageService images;
     private final com.plink.service.ArtworkStatusService saleStatuses;
+    private final TransactionTemplate transaction;
     private final ObjectMapper mapper = new ObjectMapper();
 
     public ContentController(ContentRepository contents, ArtworkRepository artworks,
             ContentImportService importer, com.plink.service.ContentImageService images,
-            com.plink.service.ArtworkStatusService saleStatuses) {
+            com.plink.service.ArtworkStatusService saleStatuses, PlatformTransactionManager transactions) {
         this.contents = contents;
         this.artworks = artworks;
         this.importer = importer;
         this.images = images;
         this.saleStatuses = saleStatuses;
+        this.transaction = new TransactionTemplate(transactions);
     }
 
     private String owner(Authentication user) {
@@ -121,16 +125,20 @@ public class ContentController {
         return result;
     }
 
-    /** Persist imported drafts on the signed-in account before opening the editor. */
+    /**
+     * Persist imported drafts on the signed-in account before opening the editor.
+     *
+     * <p>Deliberately not transactional: fetching a page or reading a PDF takes seconds,
+     * and a transaction would hold one of the few pooled connections all that time. The
+     * draft is read first, then saved in a transaction of its own.
+     */
     @PostMapping("/import/url")
-    @Transactional
     public Map<String, Object> importUrl(@RequestBody Map<String, Object> request, Authentication user) {
         owner(user);
         return saveImport(importer.fromUrl(request.get("url") == null ? "" : request.get("url").toString()), user);
     }
 
     @PostMapping(value = "/import/pdf", consumes = "multipart/form-data")
-    @Transactional
     public Map<String, Object> importPdf(@RequestPart("file") MultipartFile file, Authentication user) {
         owner(user);
         return saveImport(importer.fromPdf(file), user);
@@ -138,7 +146,7 @@ public class ContentController {
 
     private Map<String, Object> saveImport(Map<String, Object> imported, Authentication user) {
         Map<String, Object> result = new LinkedHashMap<>(imported);
-        result.putAll(create(imported, user));
+        result.putAll(transaction.execute(status -> create(imported, user)));
         return result;
     }
 

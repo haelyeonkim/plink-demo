@@ -133,6 +133,40 @@ class ContentImageTest {
         mvc.perform(get(url).session(session)).andExpect(status().isNotFound());
     }
 
+    private long link(long content) throws Exception {
+        String response = mvc.perform(post("/api/links").with(oidcLogin()).with(csrf())
+            .contentType("application/json").content("{\"contentId\":" + content + ",\"title\":\"Artwork\"}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return mapper.readTree(response).get("id").asLong();
+    }
+    private long recipient(long linkId, String email) throws Exception {
+        String response = mvc.perform(post("/api/links/" + linkId + "/recipients").with(oidcLogin()).with(csrf())
+            .contentType("application/json").content("{\"email\":\"" + email + "\",\"notify\":false}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return mapper.readTree(response).get("id").asLong();
+    }
+    @Test void twoAddressesForTheSameDocumentKeepTheirOwnGrantsInOneBrowser() throws Exception {
+        String url = upload();
+        long content = save(url);
+        long firstLink = link(content), secondLink = link(content);
+        long first = recipient(firstLink, "first-tab@example.com"), second = recipient(secondLink, "second-tab@example.com");
+        var session = new MockHttpSession();
+        images.grant(session, links.findById(firstLink).orElseThrow(), recipients.findById(first).orElseThrow());
+        images.grant(session, links.findById(secondLink).orElseThrow(), recipients.findById(second).orElseThrow());
+        // The second address opened in another tab must not take the first tab's grant away.
+        assertTrue(images.hasContentGrant(content, firstLink, first, session));
+        assertTrue(images.hasContentGrant(content, secondLink, second, session));
+        assertFalse(images.hasContentGrant(content, firstLink, second, session));
+        mvc.perform(get(url).session(session)).andExpect(status().isOk());
+        // Switching one address off leaves the other working.
+        mvc.perform(post("/api/links/" + secondLink + "/recipients/" + second + "/status")
+            .with(oidcLogin()).with(csrf()).contentType("application/json").content("{\"revoked\":true}"))
+            .andExpect(status().isOk());
+        assertFalse(images.hasContentGrant(content, secondLink, second, session));
+        assertTrue(images.hasContentGrant(content, firstLink, first, session));
+        mvc.perform(get(url).session(session)).andExpect(status().isOk());
+    }
+
     @Test void recipientSnapshotRetainsImageAndPreventsDeletingSharedIdentity() throws Exception {
         String url = upload();
         long source = save(url);

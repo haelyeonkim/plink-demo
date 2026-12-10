@@ -226,7 +226,7 @@ class ArtworkRequestTest {
         for (String suffix : List.of("/history", "/recipient-history", "/work-history")) {
             mvc.perform(get(base+"/"+two.id()+suffix).with(AdminArtworkTest.admin(false))).andExpect(status().isNotFound());
         }
-        String work = "{\"version\":"+one.version()+",\"processingState\":\"CONTACTING\",\"assignee\":\"담당자 김\",\"internalNote\":\"비공개 상담 내용\"}";
+        String work = "{\"workVersion\":0,\"processingState\":\"CONTACTING\",\"assignee\":\"담당자 김\",\"internalNote\":\"비공개 상담 내용\"}";
         mvc.perform(post(base+"/"+two.id()+"/work").with(AdminArtworkTest.admin(false)).with(csrf()).contentType("application/json").content(work)).andExpect(status().isNotFound());
         mvc.perform(post(base+"/"+two.id()).with(AdminArtworkTest.admin(false)).with(csrf()).contentType("application/json").content(json.writeValueAsString(command("SELL", two.version())))).andExpect(status().isNotFound());
         mvc.perform(post(base+"/"+one.id()+"/work").with(AdminArtworkTest.admin(false)).with(csrf()).contentType("application/json").content(work)).andExpect(status().isNoContent());
@@ -236,7 +236,8 @@ class ArtworkRequestTest {
             .andExpect(jsonPath("$.items[0].after.internal_note").value("비공개 상담 내용"));
         mvc.perform(get(mine.url()).session(mine.session())).andExpect(status().isOk())
             .andExpect(jsonPath("$[0].internalNote").doesNotExist()).andExpect(jsonPath("$[0].assignee").doesNotExist());
-        var changed = act(mine, "WITHDRAW", one.version()+1);
+        // Staff bookkeeping leaves the recipient's version where it was.
+        var changed = act(mine, "WITHDRAW", one.version());
         mvc.perform(get(base).with(AdminArtworkTest.admin(false)).param("artworkId", Long.toString(mine.artwork())))
             .andExpect(jsonPath("$.items[0].processingState").value("UNREAD"))
             .andExpect(jsonPath("$.items[0].internalNote").value("비공개 상담 내용"));
@@ -334,6 +335,40 @@ class ArtworkRequestTest {
         assertThat((List<?>) requests.view(closed).get("notices")).anySatisfy(n -> assertThat((Map<String, Object>) n)
             .containsEntry("kind", "hold").containsEntry("reason", "다른 분께 홀딩이 확정되어 요청이 종료되었어요."));
         assertThat(second.id()).isEqualTo(closed.id());
+    }
+    @Test void staffNotesDoNotMakeTheRecipientsNextChoiceStale() throws Exception {
+        Reader r = ownedReader("local:998");
+        var s = act(r, "PURCHASE", 0);
+        String base = "/api/links/artwork-requests/" + s.id() + "/work";
+        mvc.perform(post(base).with(AdminArtworkTest.admin(false)).with(csrf()).contentType("application/json")
+            .content("{\"workVersion\":0,\"processingState\":\"REVIEWED\",\"assignee\":\"\",\"internalNote\":\"메모\"}"))
+            .andExpect(status().isNoContent());
+        // A second operator working from the same screen is told it changed.
+        mvc.perform(post(base).with(AdminArtworkTest.admin(false)).with(csrf()).contentType("application/json")
+            .content("{\"workVersion\":0,\"processingState\":\"DONE\",\"assignee\":\"\",\"internalNote\":\"\"}"))
+            .andExpect(status().isConflict());
+        // A page from before workVersion sends the recipient's version: checked, never raised.
+        mvc.perform(post(base).with(AdminArtworkTest.admin(false)).with(csrf()).contentType("application/json")
+            .content("{\"version\":" + s.version() + ",\"processingState\":\"CONTACTING\",\"assignee\":\"\",\"internalNote\":\"\"}"))
+            .andExpect(status().isNoContent());
+        assertThat(requests.mine(r.code(), r.session()).get(0).version()).isEqualTo(s.version());
+        assertThat(jdbc.queryForObject("SELECT work_version FROM artwork_request WHERE id=?", Long.class, s.id())).isEqualTo(2);
+        mvc.perform(post(r.url() + "/" + r.artwork()).with(csrf()).session(r.session()).contentType("application/json")
+                .content(json.writeValueAsString(command("WITHDRAW", s.version()))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.purchaseIntent").value(false));
+    }
+    @Test void approvingAHoldLeavesAnotherRecipientsPurchaseIntentUntouched() {
+        Reader holder = reader();
+        Reader buyer = reader(holder.delivery().link().getOwnerSub(), holder.artwork());
+        var intent = act(buyer, "PURCHASE", 0);
+        var waiting = act(holder, "REQUEST_HOLD", 0);
+        requests.admin(waiting.id(), command("APPROVE", waiting.version()), "admin");
+        var after = requests.mine(buyer.code(), buyer.session()).get(0);
+        assertThat(after.version()).isEqualTo(intent.version());
+        assertThat(after.purchaseIntent()).isTrue();
+        assertThat(requests.history(intent.id()).stream().map(e -> e.get("action"))).doesNotContain("CLOSED");
+        // Nothing changed, so the buyer's screen is not stale.
+        assertThat(act(buyer, "WITHDRAW", intent.version()).purchaseIntent()).isFalse();
     }
     @Test void aFirstChoiceThatChangesNothingLeavesNoRequest() {
         Reader r = reader();
