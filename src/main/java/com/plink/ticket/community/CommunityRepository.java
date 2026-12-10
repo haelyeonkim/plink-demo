@@ -309,6 +309,25 @@ public class CommunityRepository {
         return changed;
     }
 
+    /**
+     * For a ticket about to be deleted: a ban hides its lines by its ticket id, and the
+     * delete clears both the ban and the id from its lines, which would bring them back
+     * to everyone. So a banned ticket's lines are hidden on their own first; with the
+     * ticket gone nobody could lift the ban anyway.
+     *
+     * @return how many lines were hidden
+     */
+    public int hideLinesOfBanned(long sessionId, long ticketId) {
+        int hidden = jdbc.update("UPDATE chat_message SET hidden = TRUE WHERE session_id = ? AND ticket_id = ? "
+            + "AND hidden = FALSE AND EXISTS (SELECT 1 FROM chat_ban b WHERE b.session_id = ? AND b.ticket_id = ?)",
+            sessionId, ticketId, sessionId, ticketId);
+        if (hidden > 0) {
+            ActivityLog.emit(Activity.of(Activity.CHAT, "chat.hidden").session(sessionId).ticket(ticketId)
+                .result("banned_ticket_deleted").put("messages", hidden));
+        }
+        return hidden;
+    }
+
     private boolean applyBan(long sessionId, long ticketId, boolean banned) {
         if (!banned) return jdbc.update("DELETE FROM chat_ban WHERE session_id = ? AND ticket_id = ?", sessionId, ticketId) > 0;
         return jdbc.update("INSERT INTO chat_ban (session_id, ticket_id) SELECT CAST(? AS BIGINT), CAST(? AS BIGINT) "

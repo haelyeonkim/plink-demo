@@ -382,6 +382,18 @@ public class TicketRepository {
             via, id);
     }
 
+    /** The event's tickets that carry fields of their own, by id, with the JSON as stored. */
+    public Map<Long, String> attributesBySession(long sessionId) {
+        Map<Long, String> found = new java.util.LinkedHashMap<>();
+        jdbc.query("SELECT id, attributes FROM ticket WHERE session_id = ? AND attributes IS NOT NULL ORDER BY id",
+            rs -> { found.put(rs.getLong("id"), rs.getString("attributes")); }, sessionId);
+        return found;
+    }
+
+    public void updateAttributes(long id, String attributes) {
+        jdbc.update("UPDATE ticket SET attributes = ? WHERE id = ?", attributes, id);
+    }
+
     public void updateStatus(long id, String status) {
         jdbc.update("UPDATE ticket SET status = ? WHERE id = ?", status, id);
     }
