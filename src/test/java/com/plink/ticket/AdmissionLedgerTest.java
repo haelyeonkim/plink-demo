@@ -357,6 +357,162 @@ class AdmissionLedgerTest {
         assertEquals(0, ledger.find(f.ticket.id).orElseThrow().reentryCount);
     }
 
+    /**
+     * In at nine in the evening, given up on by the AUTO_EXIT sweep after midnight, back
+     * at ten the next morning. The sweep's exit belongs to the night it closes; dated
+     * to the moment the sweep ran, the morning's entry read as a same-day return and a
+     * multi-day holder was refused at the door.
+     */
+    @Test void anAutomaticExitAfterTheDayTurnsBelongsToTheDayItCloses(
+            @Autowired com.plink.ticket.service.TicketMaintenance maintenance,
+            @Autowired com.plink.ticket.config.TicketProperties properties) {
+        Fixture f = new Fixture("DISABLED", 0, 45, 0, "AUTO_EXIT");
+        f.scan(f.entry, "IN");
+        // Last night's entry, well past the four-hour threshold: more than a day back, so
+        // it is yesterday whatever hour the suite runs at.
+        Instant lastNight = Instant.now().minus(30, ChronoUnit.HOURS);
+        ledger.backdateInside(f.ticket.id, Timestamp.from(lastNight));
+        maintenance.closeStalePresence();
+
+        com.plink.ticket.model.Presence closed = ledger.find(f.ticket.id).orElseThrow();
+        assertFalse(closed.inside(), "자동 퇴장 처리");
+        java.time.ZoneId zone = properties.venueZoneId();
+        assertEquals(com.plink.ticket.service.VenueDay.endOf(lastNight, zone, 0),
+            closed.lastExitAt.toInstant(), "퇴장은 입장한 날의 끝으로 기록됩니다");
+
+        Map<String, Object> today = f.scan(f.entry, "IN");
+        assertEquals("ADMITTED", today.get("outcome"), "다음 날 첫 입장은 재입장이 아닙니다");
+        assertEquals(0, ledger.find(f.ticket.id).orElseThrow().reentryCount);
+    }
+
+    /** Within the same day the sweep's exit is still dated when it ran. */
+    @Test void anAutomaticExitOnTheSameDayIsDatedWhenItRan(
+            @Autowired com.plink.ticket.service.TicketMaintenance maintenance,
+            @Autowired com.plink.ticket.config.TicketProperties properties) {
+        Fixture f = new Fixture("UNLIMITED", 0, 45, 0, "AUTO_EXIT");
+        f.scan(f.entry, "IN");
+        // The day turns at the hour after now, so an entry five hours ago is today's.
+        int hour = (java.time.LocalDateTime.now(properties.venueZoneId()).getHour() + 1) % 24;
+        sessions.updateDayClose(f.sessionId, false, hour);
+        ledger.backdateInside(f.ticket.id, Timestamp.from(Instant.now().minus(5, ChronoUnit.HOURS)));
+        Instant before = Instant.now().minusSeconds(1);
+        maintenance.closeStalePresence();
+        com.plink.ticket.model.Presence closed = ledger.find(f.ticket.id).orElseThrow();
+        assertFalse(closed.inside());
+        assertFalse(closed.lastExitAt.toInstant().isBefore(before), "같은 날이면 정리한 시각 그대로");
+    }
+
+    /** Zone occupancy as the console and the holder's crowding panel read it. */
+    private Map<String, Integer> insideByZone(long sessionId) {
+        Map<String, Integer> inside = new java.util.HashMap<>();
+        for (Map<String, Object> row : ledger.byZone(sessionId)) {
+            inside.put(String.valueOf(row.get("zone")),
+                ((Number) row.get("admitted")).intValue() - ((Number) row.get("exited")).intValue());
+        }
+        return inside;
+    }
+
+    private Gate zoneGate(long sessionId, String zone) {
+        return zoneGate(sessionId, zone, "BIDIRECTIONAL");
+    }
+
+    private Gate zoneGate(long sessionId, String zone, String direction) {
+        String id = "g" + Secrets.randomAlnum(10);
+        gates.insert(id, sessionId, zone + " 게이트", zone, direction, gateAuth.hash("t-" + id), null, null);
+        return gates.findById(id).orElseThrow();
+    }
+
+    /**
+     * An exit leaves the place its holder came in through, whichever door - or no door -
+     * it was recorded at. Counted by door, staff exits, sweeps and the forgiven exit
+     * before a re-entry never left anywhere, and a place only ever filled up.
+     */
+    @Test void everyExitEmptiesThePlaceItsEntryCameThrough() {
+        Fixture f = new Fixture("UNLIMITED", 0, 45, 0, "LENIENT");
+        Gate hall = zoneGate(f.sessionId, "메인홀");
+        Gate lobby = zoneGate(f.sessionId, "로비");
+
+        f.scan(hall, "IN");
+        assertEquals(1, insideByZone(f.sessionId).get("메인홀"));
+
+        // A staff exit carries no gate at all.
+        admissions.staffMove(f.ticket.id, "OUT", "퇴장 확인", "staff@example.com");
+        assertEquals(0, insideByZone(f.sessionId).get("메인홀"), "게이트 없는 퇴장도 그 장소를 비웁니다");
+
+        // In through the hall, out through the lobby's door.
+        f.scan(hall, "IN");
+        f.scan(lobby, "OUT");
+        assertEquals(0, insideByZone(f.sessionId).get("메인홀"));
+        assertEquals(0, insideByZone(f.sessionId).get("로비"));
+
+        // In through the hall, never scanned out, back hours later through the lobby: the
+        // forgiven exit is written at the lobby's door but closes the hall's entry.
+        f.scan(hall, "IN");
+        ledger.backdateInside(f.ticket.id, Timestamp.from(Instant.now().minus(5, ChronoUnit.HOURS)));
+        // An entry-only door: at a two-way one, a ticket still inside reads as leaving.
+        Gate lobbyEntry = zoneGate(f.sessionId, "로비", "IN");
+        assertEquals("ADMITTED", f.scan(lobbyEntry, "IN").get("outcome"));
+        assertEquals(0, insideByZone(f.sessionId).get("메인홀"), "짝 없는 퇴장 보정은 들어온 장소에서 빠집니다");
+        assertEquals(1, insideByZone(f.sessionId).get("로비"));
+    }
+
+    @Test void anAutomaticExitEmptiesThePlaceToo(
+            @Autowired com.plink.ticket.service.TicketMaintenance maintenance) {
+        Fixture f = new Fixture("UNLIMITED", 0, 45, 0, "AUTO_EXIT");
+        Gate hall = zoneGate(f.sessionId, "메인홀");
+        f.scan(hall, "IN");
+        ledger.backdateInside(f.ticket.id, Timestamp.from(Instant.now().minus(30, ChronoUnit.HOURS)));
+        maintenance.closeStalePresence();
+        assertEquals(0, insideByZone(f.sessionId).get("메인홀"));
+    }
+
+    /**
+     * The holder opening a code and a gate reading the old one at the same moment. Opening
+     * a code locks the ticket and then closes its open grants; the gate used to lock the
+     * grant and then the ticket, so each held what the other waited for and one failed
+     * as a deadlock. Now the gate queues on the ticket and reads the outcome.
+     */
+    @Test void aGateReadAndANewCodeForTheSameTicketDoNotDeadlock() throws Exception {
+        Fixture f = new Fixture("UNLIMITED", 0, 45, 0, "LENIENT");
+        String code = TicketCodes.code(presentations.issue(f.ticket, "IN", true), 1);
+        org.springframework.transaction.support.TransactionTemplate tx =
+            new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch proceed = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicReference<Throwable> holderFailed = new java.util.concurrent.atomic.AtomicReference<>();
+        // The holder's side, in the order openCode and presentForViewer take.
+        Thread holder = new Thread(() -> {
+            try {
+                tx.executeWithoutResult(status -> {
+                    ticketRepository.lockById(f.ticket.id);
+                    locked.countDown();
+                    try { proceed.await(5, java.util.concurrent.TimeUnit.SECONDS); }
+                    catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    presentations.revokeFor(f.ticket.id);
+                });
+            } catch (Throwable failed) {
+                holderFailed.set(failed);
+            }
+        });
+        holder.start();
+        assertTrue(locked.await(5, java.util.concurrent.TimeUnit.SECONDS));
+
+        java.util.concurrent.CompletableFuture<Map<String, Object>> gate = java.util.concurrent.CompletableFuture
+            .supplyAsync(() -> admissions.admit(f.entry, code, "QR"));
+        Thread.sleep(300);
+        assertFalse(gate.isDone(), "게이트는 입장권을 기다립니다");
+        proceed.countDown();
+        holder.join(10_000);
+        assertNull(holderFailed.get(), "새 코드 열기가 교착으로 실패하지 않습니다");
+
+        java.util.concurrent.ExecutionException refused = assertThrows(java.util.concurrent.ExecutionException.class,
+            () -> gate.get(10, java.util.concurrent.TimeUnit.SECONDS));
+        ResponseStatusException denial = assertInstanceOf(ResponseStatusException.class, refused.getCause());
+        assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, denial.getStatusCode(),
+            "닫힌 코드는 교착(500)이 아니라 거절로 끝납니다");
+        assertTrue(denial.getReason().contains("만료된 코드"), denial.getReason());
+    }
+
     // --- staff corrections ----------------------------------------------------
 
     @Test void aStaffEntryForSomeoneAlreadyInsideIsRefused() {

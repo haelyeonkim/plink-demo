@@ -285,11 +285,6 @@ public class FaceService {
         return new Match(bestTicket, best, second, liveness);
     }
 
-    public Ticket ticketFor(Match match) {
-        return tickets.lockById(match.ticketId)
-            .orElseThrow(() -> refuse("입장권을 찾을 수 없어요."));
-    }
-
     /** Templates outlive the event only by the retention window the consent stated. */
     @Transactional
     public int purgeExpired() {

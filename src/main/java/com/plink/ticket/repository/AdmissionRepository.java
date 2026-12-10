@@ -250,22 +250,40 @@ public class AdmissionRepository {
 
     /**
      * Crowding by place. A zone's occupancy is what walked in through its terminals
-     * minus what walked back out, which is the number staff actually want when they ask
-     * how busy the second floor is.
+     * minus what has left of those people, which is the number staff actually want when
+     * they ask how busy the second floor is.
+     *
+     * <p>An exit is counted against the place its holder came in through - the zone of
+     * that ticket's last admission before it - not against the door it happened at.
+     * Many exits happen at no door at all: the AUTO_EXIT sweep, the day close and a
+     * staff correction carry no gate, and the forgiven exit written before a re-entry
+     * carries the new door's gate. Counted by door, every one of those left the place
+     * the person entered looking fuller for the rest of the event. An admission let in
+     * by hand has no place, so neither does the exit that closes it.
      */
     public List<Map<String, Object>> byZone(long sessionId) {
         return jdbc.queryForList(
-            "SELECT COALESCE(g.zone, '(미지정)') AS zone, "
-            + "COUNT(DISTINCT g.id) AS gates, "
-            + "SUM(CASE WHEN e.result = 'ADMITTED' THEN 1 ELSE 0 END) AS admitted, "
-            + "SUM(CASE WHEN e.result = 'EXITED' THEN 1 ELSE 0 END) AS exited, "
-            + "SUM(CASE WHEN e.result = 'DENIED' THEN 1 ELSE 0 END) AS denied, "
-            + "MAX(e.occurred_at) AS last_at "
+            "SELECT zone, COUNT(DISTINCT gate_id) AS gates, SUM(admitted) AS admitted, "
+            + "SUM(exited) AS exited, SUM(denied) AS denied, MAX(happened_at) AS last_at FROM ("
+            // Every terminal, so a place nobody has used yet still shows, with what was
+            // admitted and refused at its doors.
+            + "SELECT COALESCE(g.zone, '(미지정)') AS zone, g.id AS gate_id, "
+            + "CASE WHEN e.result = 'ADMITTED' THEN 1 ELSE 0 END AS admitted, 0 AS exited, "
+            + "CASE WHEN e.result = 'DENIED' THEN 1 ELSE 0 END AS denied, e.occurred_at AS happened_at "
             + "FROM gate g LEFT JOIN admission_event e ON e.gate_id = g.id "
             // Booth terminals hand things over rather than move people, so the place
             // they stand is not a place with a crowd in it.
             + "WHERE g.session_id = ? AND g.role = 'ADMISSION' "
-            + "GROUP BY COALESCE(g.zone, '(미지정)') ORDER BY 1", sessionId);
+            + "UNION ALL "
+            // Every exit, wherever it was recorded, under the zone its entry came through.
+            + "SELECT COALESCE(g.zone, '(미지정)') AS zone, g.id AS gate_id, 0 AS admitted, 1 AS exited, "
+            + "0 AS denied, x.occurred_at AS happened_at "
+            + "FROM admission_event x "
+            + "JOIN admission_event a ON a.id = (SELECT MAX(p.id) FROM admission_event p "
+            + "WHERE p.ticket_id = x.ticket_id AND p.result = 'ADMITTED' AND p.id < x.id) "
+            + "JOIN gate g ON g.id = a.gate_id "
+            + "WHERE x.session_id = ? AND x.result = 'EXITED' AND g.role = 'ADMISSION'"
+            + ") movements GROUP BY zone ORDER BY 1", sessionId, sessionId);
     }
 
     /**
@@ -277,7 +295,7 @@ public class AdmissionRepository {
         // The threshold is a per-session column, so the comparison is done in Java
         // rather than with database-specific interval arithmetic.
         return jdbc.queryForList("SELECT p.ticket_id, p.session_id, p.inside_since, "
-            + "s.auto_exit_after_minutes FROM ticket_presence p JOIN event_session s ON s.id = p.session_id "
+            + "s.auto_exit_after_minutes, s.day_close_hour FROM ticket_presence p JOIN event_session s ON s.id = p.session_id "
             + "WHERE p.state = 'INSIDE' AND s.unmatched_exit = 'AUTO_EXIT' AND p.inside_since IS NOT NULL");
     }
 
