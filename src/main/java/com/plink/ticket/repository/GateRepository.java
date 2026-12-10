@@ -71,12 +71,6 @@ public class GateRepository {
             id, sessionId, label, zone, direction, tokenHmac, tokenCipher, tokenExpiresAt, role, boothId);
     }
 
-    /** Claims the gate for one terminal. */
-    public void bindDevice(String id, String deviceId) {
-        jdbc.update("UPDATE gate SET bound_device = ?, bound_at = CURRENT_TIMESTAMP, "
-            + "last_seen_at = CURRENT_TIMESTAMP WHERE id = ?", deviceId, id);
-    }
-
     /**
      * Claims the gate for one terminal unless another already holds it, in the statement
      * that checks: two devices asking at once cannot both come away with it.
@@ -87,6 +81,18 @@ public class GateRepository {
         return jdbc.update("UPDATE gate SET bound_device = ?, bound_at = CURRENT_TIMESTAMP, "
             + "last_seen_at = CURRENT_TIMESTAMP WHERE id = ? AND (bound_device IS NULL OR bound_device = ?)",
             deviceId, id, deviceId) == 1;
+    }
+
+    /**
+     * Hands the gate from a device that has gone quiet to another, in the statement that
+     * checks it: only while the quiet one still holds it and is still quiet.
+     *
+     * @return false when another device got there first, or the old one came back
+     */
+    public boolean takeOverDevice(String id, String deviceId, String previous, java.sql.Timestamp quietSince) {
+        return jdbc.update("UPDATE gate SET bound_device = ?, bound_at = CURRENT_TIMESTAMP, "
+            + "last_seen_at = CURRENT_TIMESTAMP WHERE id = ? AND bound_device = ? "
+            + "AND (last_seen_at IS NULL OR last_seen_at < ?)", deviceId, id, previous, quietSince) == 1;
     }
 
     /**

@@ -253,6 +253,50 @@ class FieldOpsTest {
             Integer.class, id));
     }
 
+    /** Authenticates from many devices at once and returns how many came away holding the gate. */
+    private long connectAtOnce(String gateId, int devices) throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(devices);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            List<java.util.concurrent.Future<Boolean>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < devices; i++) {
+                String device = "tablet-" + i;
+                results.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        gateAuth.authenticate(gateId, "t", device);
+                        return true;
+                    } catch (ResponseStatusException refused) {
+                        assertEquals(409, refused.getStatusCode().value());
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+            long held = 0;
+            for (java.util.concurrent.Future<Boolean> result : results) if (result.get()) held++;
+            return held;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * Tablets connecting to a new gate at once, or taking over one that went quiet: one
+     * comes away holding it. The binding used to be written without looking, so each
+     * believed it held the gate and the last write decided which one did.
+     */
+    @Test void oneDeviceHoldsAGateHoweverManyAskAtOnce() throws Exception {
+        Gate fresh = gate(newSession(), "IN");
+        assertEquals(1, connectAtOnce(fresh.id, 12));
+
+        Gate quiet = gate(newSession(), "IN");
+        jdbc.update("UPDATE gate SET bound_device = 'old-tablet', last_seen_at = ? WHERE id = ?",
+            Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS)), quiet.id);
+        assertEquals(1, connectAtOnce(quiet.id, 12));
+        assertNotEquals("old-tablet", gates.findById(quiet.id).orElseThrow().boundDevice);
+    }
+
     @Test void oneRefusedEventDoesNotTakeTheOthersWithIt() {
         long sessionId = newSession();
         sessions.updatePolicy(sessionId, "UNLIMITED", 0, 45, 0, true, "LENIENT");
