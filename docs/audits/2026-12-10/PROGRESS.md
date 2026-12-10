@@ -74,7 +74,7 @@ PR #33–#38에서 의도적으로 정한 동작이다.
 | fix/audit-ticket | ticket-1 ~ ticket-7 | | 진행 중 |
 | fix/audit-onsite | onsite-1(=auth-1), onsite-2, onsite-3(=auth-2), auth-3 | | 진행 중 |
 | fix/audit-links | links-1, links-3, links-4, links-5, links-6, links-7 | | 진행 중 |
-| fix/audit-frontend | frontend-1 ~ frontend-5 | | 진행 중 |
+| fix/audit-frontend | frontend-1 ~ frontend-5 | #39 | 머지됨 |
 | (P2 결과에 따라 추가) | functional-* | | 대기 |
 
 에이전트가 끊기면: 원격 브랜치에 push된 커밋과 findings 상태를 보고 남은 항목만 새 에이전트에 맡긴다.
