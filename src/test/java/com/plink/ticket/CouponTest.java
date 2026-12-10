@@ -520,6 +520,83 @@ class CouponTest {
         assertNull(back.redeemedGate);
     }
 
+    /**
+     * Voided, topped up by the batch, then the old one given back: the holder would hold
+     * two of an offer that gives one. The restore is skipped; with nothing in its place,
+     * it goes through.
+     */
+    @Test void aRestoreDoesNotStackOnTopOfAReplacement() {
+        newSession();
+        Ticket ticket = boundTicket("replaced@example.com", null);
+        Ticket other = boundTicket("kept@example.com", null);
+        long booth = booths.insert(sessionId, "커피 스탠드", null);
+        give(booth, "웰컴 커피", null, List.of(ticket.id, other.id));
+        Coupon first = waiting(ticket, "웰컴 커피");
+        Coupon kept = waiting(other, "웰컴 커피");
+        couponAdmin.setStatuses(sessionId, Map.of("couponIds", List.of(first.id, kept.id), "status", "VOID"));
+
+        // The latecomers' batch runs again: a void coupon does not count, so it tops up.
+        give(booth, "웰컴 커피", null, List.of(ticket.id));
+        assertEquals(1, couponRepository.findByTicket(ticket.id).stream()
+            .filter(c -> !"VOID".equals(c.status)).count());
+
+        Map<String, Object> restored = couponAdmin.setStatuses(sessionId,
+            Map.of("couponIds", List.of(first.id, kept.id), "status", "ISSUED"));
+        assertEquals(1, restored.get("changed"), "대신할 쿠폰이 없는 쪽만 되돌립니다");
+        assertEquals(1, restored.get("skipped"));
+        assertEquals("VOID", couponRepository.findById(first.id).orElseThrow().status);
+        assertEquals("ISSUED", couponRepository.findById(kept.id).orElseThrow().status);
+        assertEquals(1, couponRepository.findByTicket(ticket.id).stream()
+            .filter(c -> !"VOID".equals(c.status)).count(), "한 장 주는 쿠폰은 한 장");
+    }
+
+    /** The same with a door's welcome drink, which tops up to one on the way back in. */
+    @Test void aRestoreDoesNotStackOnTopOfAWelcomeGivenAtTheDoor() {
+        newSession();
+        Ticket ticket = boundTicket("door@example.com", null);
+        long booth = booths.insert(sessionId, "바", null);
+        long drink = coupons.defineOffer(sessionId, booth, "웰컴 드링크", null).id;
+        String gateId = "g" + Secrets.randomAlnum(10);
+        gates.insert(gateId, sessionId, "입구", "메인홀", "BIDIRECTIONAL", gateAuth.hash("t-" + gateId), null, null);
+        Gate door = gates.findById(gateId).orElseThrow();
+        coupons.setGateGrants(door, Map.of(drink, true));
+
+        admissions.admit(door, code(ticket), "QR");
+        Coupon first = waiting(ticket, "웰컴 드링크");
+        couponAdmin.setStatuses(sessionId, Map.of("couponIds", List.of(first.id), "status", "VOID"));
+        admissions.admit(door, TicketCodes.code(presentations.issue(ticket, "OUT", true), 1), "QR");
+        admissions.admit(door, code(ticket), "QR");
+        assertEquals(1, couponRepository.heldBy(drink, ticket.id), "다시 들어오며 새로 한 잔");
+
+        assertEquals(0, couponAdmin.setStatuses(sessionId,
+            Map.of("couponIds", List.of(first.id), "status", "ISSUED")).get("changed"));
+        assertEquals(1, couponRepository.heldBy(drink, ticket.id));
+    }
+
+    /**
+     * A counter's pick is kept where any instance can take it. A second instance of the
+     * service - another server behind the same address - answers the read the first one
+     * made, and the pick still spends once.
+     */
+    @Test void aPickReadOnOneInstanceIsAnsweredOnAnother(
+            @Autowired com.plink.ticket.repository.PresentationRepository grants,
+            @Autowired com.plink.ticket.live.LiveEvents live) {
+        newSession();
+        Ticket ticket = boundTicket("pick@example.com", null);
+        long booth = booths.insert(sessionId, "커피 스탠드", null);
+        long refill = coupons.defineOffer(sessionId, booth, "리필", null).id;
+        Gate stand = boothGate(booth);
+        coupons.setGateGrants(stand, Map.of(refill, false));
+
+        String pick = String.valueOf(coupons.grantByCode(stand, code(ticket)).get("pick"));
+        CouponService elsewhere = new CouponService(couponRepository, offers, booths, ticketRepository,
+            presentations, grants, live);
+        assertEquals("GRANTED", elsewhere.grantPicked(stand, pick, Map.of(refill, 1)).get("outcome"));
+        assertThrows(ResponseStatusException.class, () -> coupons.grantPicked(stand, pick, Map.of(refill, 1)),
+            "한 번 쓴 선택은 어느 서버에서도 다시 쓸 수 없어요");
+        assertEquals(1, couponRepository.heldBy(refill, ticket.id));
+    }
+
     /** Several coupons at one booth: each has its own code and spends only itself. */
     @Test void eachCouponAtABoothHasItsOwnCode() {
         newSession();

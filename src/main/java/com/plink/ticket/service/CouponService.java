@@ -22,7 +22,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Coupons: what a ticket can collect once it is inside, booth by booth.
@@ -277,34 +276,33 @@ public class CouponService {
 
     /**
      * A read that is waiting for the counter to choose: which ticket, at which terminal,
-     * and whether the choice is what to use up or what to give.
+     * and whether the choice is what to give.
+     *
+     * <p>Kept in the database, not in this instance's memory. The read has already spent
+     * the visitor's code, so a confirm that reached another instance and found nothing
+     * sent them back to open a fresh one; now whichever instance answers can take it.
+     * It is written in the read's own transaction, so a read that is refused leaves no
+     * pick behind.
      */
-    private record Pick(String kind, String counterKey, long ticketId, Instant expires) {}
-
     private String newPick(String kind, Counter counter, long ticketId, Instant now) {
-        picks.values().removeIf(pick -> pick.expires.isBefore(now));
+        coupons.purgePicks(Timestamp.from(now));
         String id = Secrets.randomAlnum(24);
-        picks.put(id, new Pick(kind, counter.key(), ticketId, now.plus(PICK_WINDOW)));
+        coupons.insertPick(id, new CouponRepository.Pick(kind, counter.key(), ticketId,
+            Timestamp.from(now.plus(PICK_WINDOW))));
         return id;
     }
 
-    /** Takes a pick for its own counter only; another terminal naming it does not spend it. */
-    private Pick takePick(Counter counter, String pickId, String kind) {
-        Pick pick = pickId == null ? null : picks.get(pickId);
-        if (pick == null || !pick.counterKey.equals(counter.key()) || !pick.kind.equals(kind)
-                || !picks.remove(pickId, pick) || pick.expires.isBefore(Instant.now())) {
-            throw deny("이미 처리했거나 선택 시간이 지났어요. 입장 QR을 다시 비춰 주세요.");
-        }
-        return pick;
-    }
-
     /**
-     * A choice that was refused - too many asked for, nothing chosen, a database that
-     * gave up - changed nothing, so the counter may answer again with the same pick
-     * rather than ask the visitor for a fresh code.
+     * Takes a pick for its own counter only; another terminal naming it does not spend it.
+     *
+     * <p>A choice that is then refused - too many asked for, nothing chosen, a database
+     * that gave up - rolls the take back with everything else, so the counter may answer
+     * again with the same pick rather than ask the visitor for a fresh code.
      */
-    private void giveBack(String pickId, Pick pick) {
-        if (pick.expires.isAfter(Instant.now())) picks.putIfAbsent(pickId, pick);
+    private CouponRepository.Pick takePick(Counter counter, String pickId, String kind) {
+        return (pickId == null ? java.util.Optional.<CouponRepository.Pick>empty()
+            : coupons.takePick(pickId, counter.key(), kind, Timestamp.from(Instant.now())))
+            .orElseThrow(() -> deny("이미 처리했거나 선택 시간이 지났어요. 입장 QR을 다시 비춰 주세요."));
     }
 
     /** Each count on its own: at least one, at most what one ticket may ever hold. */
@@ -316,8 +314,6 @@ public class CouponService {
             }
         }
     }
-
-    private final Map<String, Pick> picks = new ConcurrentHashMap<>();
 
     /**
      * The holder opens one coupon's own code to show at its booth. Only an unused coupon
@@ -359,6 +355,8 @@ public class CouponService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이 단말에는 부스가 지정되어 있지 않아요.");
         }
         Booth booth = requireBooth(counter.sessionId(), counter.boothId());
+        // Ticket before grant, the order every path takes (see ticketNamedBy).
+        presentations.ticketNamedBy(code).ifPresent(tickets::lockById);
         PresentationService.Verified verified = presentations.verify(code);
         if (!verified.grant.forCoupon()) {
             throw deny("입장 QR이에요. 관람객 화면의 쿠폰에서 쓸 쿠폰의 QR을 열어 달라고 해 주세요.");
@@ -460,6 +458,8 @@ public class CouponService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, counter.gate() != null
                 ? "이 단말에서 줄 수 있는 쿠폰이 없어요." : "지금 줄 수 있는 쿠폰이 없어요. 쿠폰 종류를 켜 주세요.");
         }
+        // Ticket before grant, the order every path takes (see ticketNamedBy).
+        presentations.ticketNamedBy(code).ifPresent(tickets::lockById);
         PresentationService.Verified verified = presentations.verify(code);
         if (verified.grant.forCoupon()) throw deny("쿠폰 QR이에요. 쿠폰을 받을 때는 입장권 화면의 QR을 보여 주세요.");
         Ticket ticket = tickets.lockById(verified.grant.ticketId)
@@ -500,18 +500,13 @@ public class CouponService {
     /** {@link #grantPicked(Gate, String, Map)}, for whichever counter read the code. */
     @Transactional
     public Map<String, Object> grantPicked(Counter counter, String pickId, Map<Long, Integer> wanted) {
-        Pick pick = takePick(counter, pickId, "GRANT");
-        try {
-            return grantChosen(counter, pick, wanted);
-        } catch (RuntimeException refused) {
-            giveBack(pickId, pick);
-            throw refused;
-        }
+        CouponRepository.Pick pick = takePick(counter, pickId, "GRANT");
+        return grantChosen(counter, pick, wanted);
     }
 
-    private Map<String, Object> grantChosen(Counter counter, Pick pick, Map<Long, Integer> wanted) {
+    private Map<String, Object> grantChosen(Counter counter, CouponRepository.Pick pick, Map<Long, Integer> wanted) {
         checkCounts(wanted.values());
-        Ticket ticket = tickets.lockById(pick.ticketId).orElseThrow(() -> deny("입장권을 찾을 수 없어요."));
+        Ticket ticket = tickets.lockById(pick.ticketId()).orElseThrow(() -> deny("입장권을 찾을 수 없어요."));
         if (ticket.revoked()) throw deny("사용할 수 없는 입장권이에요.");
         // The ticket may have been recovered while the counter was choosing.
         if (!ticket.bound()) throw deny("등록을 마치지 않은 입장권에는 쿠폰을 줄 수 없어요.");
@@ -746,17 +741,43 @@ public class CouponService {
     @Transactional
     public Map<String, Object> setStatuses(long sessionId, Long boothId, List<Long> ids, String status) {
         Timestamp now = Timestamp.from(Instant.now());
+        List<Coupon> found = new ArrayList<>();
         int changed = 0, skipped = 0;
         for (Long id : ids) {
             Coupon coupon = id == null ? null : coupons.findById(id)
                 .filter(c -> c.sessionId == sessionId && (boothId == null || c.boothId == boothId)).orElse(null);
-            boolean moved = coupon != null && switch (status) {
+            if (coupon == null) skipped++; else found.add(coupon);
+        }
+        // Giving one back adds a live coupon, and every path that adds coupons holds the
+        // ticket rows first (see issue): a top-up for the same ticket waits for this, or
+        // this for it, and the count below cannot change under the restore.
+        if (!"REDEEMED".equals(status) && !"VOID".equals(status) && !found.isEmpty()) {
+            tickets.lockAll(found.stream().map(c -> c.ticketId).distinct().toList());
+        }
+        for (Coupon coupon : found) {
+            boolean moved = switch (status) {
                 case "REDEEMED" -> coupons.redeemByStaff(coupon.id, now);
                 case "VOID" -> coupons.voidCoupon(coupon.id);
-                default -> coupons.restore(coupon.id);
+                default -> restorable(coupon) && coupons.restore(coupon.id);
             };
             if (moved) changed++; else skipped++;
         }
         return Map.of("changed", changed, "skipped", skipped, "status", status);
+    }
+
+    /**
+     * Whether a void coupon can be given back without handing its holder more than the
+     * offer lets them hold. Restoring is an undo, and it stops being one once something
+     * has taken the coupon's place: a batch top-up and a door's welcome drink both count
+     * what a ticket holds without the void ones, so after either the holder already has
+     * their one, and restoring the old one made it two. Those are skipped, as is one
+     * that would take the ticket past {@link #MAX_PER_TICKET}. A coupon whose offer has
+     * been deleted has nothing to be measured against and is given back as before.
+     */
+    private boolean restorable(Coupon coupon) {
+        Long offerId = coupons.offerOf(coupon.id);
+        if (offerId == null) return true;
+        if (coupons.replacedSinceVoid(coupon.id)) return false;
+        return coupons.heldBy(offerId, coupon.ticketId) < MAX_PER_TICKET;
     }
 }

@@ -27,7 +27,7 @@ class ArtworkPriceMigrationTest {
         String[] prices = {"$5,000.25", "가격 문의", "", "1,234", "€3,000.50", "$1,23", "9999999999999999.99"};
         for (int i = 0; i < prices.length; i++) jdbc.update(
             "INSERT INTO artwork(owner_sub,source_content_id,position,title,price_text,sale_status) VALUES ('user',1,?,'Work',?,'sold')", i, prices[i]);
-        var current = Flyway.configure().dataSource(source).locations("classpath:db/migration").load();
+        var current = Flyway.configure().dataSource(source).locations("classpath:db/migration").target("63").load();
         assertThat(current.migrate().migrationsExecuted).isEqualTo(63 - previousVersion);
         current.validate();
         assertThat(jdbc.queryForObject("SELECT price_amount FROM artwork WHERE position=0", java.math.BigDecimal.class)).isEqualByComparingTo("5000.25");
