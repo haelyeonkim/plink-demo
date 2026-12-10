@@ -81,11 +81,18 @@ public class DataQueryService {
 
     public Map<String, Object> overview(Range range) {
         Map<String, Object> kpis = new LinkedHashMap<>();
+        // Within a range each step of the funnel is counted by when that step happened: issued
+        // by when the ticket was made, registered by when it was first registered, opened and
+        // admitted by when that happened. A ticket issued last week and registered today is
+        // registered today. Registration is the first one, which recovery never clears.
         List<Object> args = new ArrayList<>();
         String tickets = range.where("session_id", "created_at", args);
         kpis.put("issued", count("SELECT COUNT(*) FROM ticket" + tickets, args));
         kpis.put("invited", count("SELECT COUNT(*) FROM ticket" + tickets + " AND invited_by IS NOT NULL", args));
-        kpis.put("bound", count("SELECT COUNT(*) FROM ticket" + tickets + " AND bound_at IS NOT NULL", args));
+        args = new ArrayList<>();
+        kpis.put("bound", count("SELECT COUNT(*) FROM ticket"
+            + range.where("session_id", "COALESCE(first_bound_at, bound_at)", args)
+            + " AND COALESCE(first_bound_at, bound_at) IS NOT NULL", args));
         args = new ArrayList<>();
         kpis.put("opened", count("SELECT COUNT(DISTINCT ticket_id) FROM activity_log"
             + range.where("session_id", "occurred_at", args) + " AND action = 'ticket.page'", args));

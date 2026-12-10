@@ -114,6 +114,7 @@ public class ContentImportService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                 "이 페이지에서 작품을 구분하지 못했어요. 직접 작성하거나 PDF를 사용해 주세요.");
         }
+        for (Map<String, String> work : works) work.put("image", imageUrl(baseUrl, work.get("image")));
         return result(title, intro, works, List.of(
             "웹페이지 구조에 따라 일부 항목이 빠질 수 있어요. 가져온 작품 정보를 확인해 주세요."));
     }
@@ -487,6 +488,18 @@ public class ContentImportService {
         if (value instanceof List<?> list && !list.isEmpty()) return image(list.get(0));
         if (value instanceof Map<?, ?> map) return text(map.get("url"));
         return text(value);
+    }
+
+    /**
+     * An image address as the page wrote it, made absolute against the page (structured
+     * data often says "/media/w1.jpg" or "//cdn.example/w1.jpg"). Anything that is still
+     * not an HTTP(S) address - a data: URI, an unreadable value - is left out, so that one
+     * work goes without its image rather than the whole import failing.
+     */
+    static String imageUrl(String baseUrl, String value) {
+        if (value == null || value.isBlank()) return "";
+        String resolved = org.jsoup.internal.StringUtil.resolve(baseUrl == null ? "" : baseUrl, value.trim());
+        return resolved.matches("(?i)^https?://.+") ? resolved : "";
     }
 
     private static String offer(Object value) {

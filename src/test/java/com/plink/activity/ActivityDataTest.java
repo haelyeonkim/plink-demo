@@ -47,6 +47,7 @@ class ActivityDataTest {
     @Autowired TicketService tickets;
     @Autowired EventSessionRepository sessions;
     @Autowired RecordingEmail.Mailbox mailbox;
+    @Autowired ExportDatasets datasets;
     private final ObjectMapper json = new ObjectMapper();
 
     @BeforeEach void accounts() {
@@ -111,7 +112,7 @@ class ActivityDataTest {
             .content("{\"type\":\"error\",\"app\":\"ticket\",\"path\":\"/tickets/3/abcdefghijklmnopqrstuvwxyz\","
                 + "\"message\":\"TypeError: x is undefined\",\"stack\":\"at f\"}"))
             .andExpect(status().isNoContent());
-        Map<String, Object> error = rows("action = 'client.error'").get(0);
+        Map<String, Object> error = rows("action = 'client.error' AND summary = 'TypeError: x is undefined'").get(0);
         assertThat(error.get("CATEGORY")).isEqualTo("ERROR");
         assertThat(String.valueOf(error.get("PATH"))).isEqualTo("/tickets/3/abcd…");
     }
@@ -240,6 +241,106 @@ class ActivityDataTest {
             .andExpect(jsonPath("$.rows[0].detail.email").value("b@example.com"));
         mvc.perform(get("/api/admin/data/categories").param("sessionId", String.valueOf(sessionId)).with(admin(true)))
             .andExpect(jsonPath("$[?(@.key == 'TICKET')].count").value(2));
+    }
+
+    /** Under "가린 정보" no phone number leaves in a log's summary, its JSON or the error file. */
+    @Test void maskedLogsCarryNoPhoneNumbers() {
+        long sessionId = newSession();
+        tickets.issue(sessionId, "phone@example.com", null, null, "010-1234-5678", false);
+        ActivityLog.emit(Activity.of(Activity.INVITE, "invite.issued").session(sessionId)
+            .summary("invited@example.com").put("email", "invited@example.com").put("phone", "+821098765432")
+            .put("values", Map.of("연락처", "02-345-6789")));
+        // As HttpMessageSender records a text.
+        ActivityLog.emit(Activity.of(Activity.DELIVERY, "sms.send").session(sessionId).ok(false).result("failed")
+            .summary("01055556666").put("to", "01055556666").put("length", 42)
+            .put("error", "rejected 010-5555-6666 by carrier"));
+        ActivityLog.emit(Activity.of(Activity.ERROR, "client.error").session(sessionId).ok(false)
+            .summary("전화 +82 10-2222-3333 으로 실패").put("stack", "at call(01077778888)"));
+        activity.flush();
+
+        String[] raw = { "01012345678", "010-1234-5678", "821098765432", "02-345-6789", "01055556666", "010-5555-6666",
+            "10-2222-3333", "01077778888" };
+        for (String key : new String[] { "ACTIVITY", "ERRORS" }) {
+            List<String> all = ExportDatasets.require(key).columns().stream().map(ExportDatasets.Column::key).toList();
+            String csv = datasets.build(key, all, ExportDatasets.MASKED, DataQueryService.Range.of(sessionId, null, null), null)
+                .get(0).content();
+            assertThat(csv).as(key).doesNotContain(raw);
+            if (key.equals("ACTIVITY")) {
+                assertThat(csv).contains("010****78").contains("p***@example.com").contains("\"\"length\"\":42");
+            } else {
+                assertThat(csv).contains("+82****33");
+            }
+        }
+        // The raw file still has them, for whoever is allowed it.
+        List<String> all = ExportDatasets.require("ACTIVITY").columns().stream().map(ExportDatasets.Column::key).toList();
+        assertThat(datasets.build("ACTIVITY", all, ExportDatasets.RAW, DataQueryService.Range.of(sessionId, null, null), null)
+            .get(0).content()).contains("01012345678").contains("01055556666");
+        // A date, a count or a ticket number is not a phone number.
+        assertThat(ExportDatasets.mask("summary", "2026-12-10 18:00 · 3장")).isEqualTo("2026-12-10 18:00 · 3장");
+        assertThat(ExportDatasets.mask("detail", "{\"to\":\"2026-12-10T18:00:00+09:00\",\"n\":123456789012}"))
+            .isEqualTo("{\"to\":\"2026-12-10T18:00:00+09:00\",\"n\":123456789012}");
+    }
+
+    /**
+     * NUL is refused by PostgreSQL text, and its escape by jsonb: it is taken out of every
+     * field. A row the database refuses anyway costs only itself, not the rows written with it.
+     */
+    @Test void oneUnwritableRowLosesOnlyItself() throws Exception {
+        long sessionId = newSession();
+        mvc.perform(post("/api/log/client").contentType("application/json")
+                .content("{\"kind\":\"error\",\"message\":\"x\\u0000y\",\"path\":\"/a\\u0000b\",\"stack\":\"s\\u0000t\"}"))
+            .andExpect(status().isNoContent());
+        ActivityLog.emit(Activity.of(Activity.ADMIN, "before.bad").session(sessionId));
+        // No category: the database refuses this one.
+        ActivityLog.emit(Activity.of(null, "unwritable").session(sessionId));
+        ActivityLog.emit(Activity.of(Activity.ADMIN, "after.bad").session(sessionId)
+            .summary("a\u0000b").put("k\u0000ey", List.of("v\u0000w")));
+        activity.flush();
+
+        assertThat(rows("session_id = ? AND action IN ('before.bad', 'after.bad')", sessionId)).hasSize(2);
+        assertThat(rows("action = 'unwritable'")).isEmpty();
+        Map<String, Object> after = rows("action = 'after.bad' AND session_id = ?", sessionId).get(0);
+        assertThat(after.get("SUMMARY")).isEqualTo("ab");
+        assertThat(String.valueOf(after.get("DETAIL"))).isEqualTo("{\"key\":[\"vw\"]}");
+        Map<String, Object> client = rows("action = 'client.error' AND summary = 'xy'").get(0);
+        assertThat(client.get("PATH")).isEqualTo("/ab");
+        assertThat(String.valueOf(client.get("DETAIL"))).doesNotContain("\\u0000").doesNotContain("\u0000").contains("st");
+    }
+
+    /**
+     * With a range, each step counts what happened in it: a ticket issued the week before
+     * and registered and admitted on the day is registered and admitted on the day.
+     */
+    @Test void aRangeCountsEachStepByWhenItHappened() throws Exception {
+        long sessionId = newSession();
+        Instant day = Instant.parse("2030-05-01T00:00:00Z");
+        long early = ((Number) tickets.issue(sessionId, "early@example.com", null, null, null, false).get("ticketId")).longValue();
+        long late = ((Number) tickets.issue(sessionId, "late@example.com", null, null, null, false).get("ticketId")).longValue();
+        long never = ((Number) tickets.issue(sessionId, "never@example.com", null, null, null, false).get("ticketId")).longValue();
+        String set = "UPDATE ticket SET created_at = ?, bound_at = ?, first_bound_at = ? WHERE id = ?";
+        Timestamp weekBefore = Timestamp.from(day.minus(7, ChronoUnit.DAYS));
+        Timestamp onTheDay = Timestamp.from(day.plus(2, ChronoUnit.HOURS));
+        // Issued and registered a week before, then recovered: no bound time now, first registration kept.
+        jdbc.update(set, weekBefore, null, Timestamp.from(day.minus(6, ChronoUnit.DAYS)), early);
+        // Issued a week before, registered on the day.
+        jdbc.update(set, weekBefore, onTheDay, onTheDay, late);
+        // Issued on the day, registered the day after.
+        jdbc.update(set, onTheDay, Timestamp.from(day.plus(30, ChronoUnit.HOURS)), Timestamp.from(day.plus(30, ChronoUnit.HOURS)), never);
+        jdbc.update("INSERT INTO admission_event (ticket_id, session_id, direction, method, result, occurred_at) "
+            + "VALUES (?, ?, 'IN', 'QR', 'ADMITTED', ?)", late, sessionId, Timestamp.from(day.plus(3, ChronoUnit.HOURS)));
+
+        mvc.perform(get("/api/admin/data/overview").param("sessionId", String.valueOf(sessionId))
+                .param("from", day.toString()).param("to", day.plus(1, ChronoUnit.DAYS).toString()).with(admin(true)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.kpis.issued").value(1))
+            .andExpect(jsonPath("$.kpis.bound").value(1))
+            .andExpect(jsonPath("$.kpis.admittedPeople").value(1));
+        mvc.perform(get("/api/admin/data/overview").param("sessionId", String.valueOf(sessionId)).with(admin(true)))
+            .andExpect(jsonPath("$.kpis.issued").value(3))
+            .andExpect(jsonPath("$.kpis.bound").value(3));
+        String summary = datasets.build("SUMMARY", List.of(), ExportDatasets.AGGREGATE,
+            DataQueryService.Range.of(sessionId, day.toString(), day.plus(1, ChronoUnit.DAYS).toString()), null).get(0).content();
+        assertThat(summary).contains("발급,1\r\n").contains("등록,1\r\n").contains("입장한 사람,1\r\n").contains("기준,");
     }
 
     @Test void savedViewsComeBack() throws Exception {
