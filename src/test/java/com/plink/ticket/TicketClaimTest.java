@@ -268,8 +268,9 @@ class TicketClaimTest {
 
     /**
      * A person accumulates tickets, not passkeys. Once something sent to their email or
-     * phone has been claimed, their next ticket's page offers "existing" first, and a new
-     * registration excludes that passkey - so their phone refuses a second one.
+     * phone has been claimed, their next ticket's page offers "existing" first. A new
+     * registration does not list that passkey: whoever holds the link may not be them,
+     * and must not be handed the credential ids of whoever is.
      */
     @Test void aContactThatClaimedBeforeIsOfferedItsPasskeyFirst() throws Exception {
         long phoneEvent = sessions.insert("휴대폰 회차", null, Timestamp.from(Instant.now().plus(3, ChronoUnit.HOURS)), null);
@@ -296,7 +297,8 @@ class TicketClaimTest {
         mvc.perform(post(base + "/passkey/options").session(new MockHttpSession()).with(csrf())
                 .header("User-Agent", PHONE).contentType("application/json").content("{}"))
             .andExpect(jsonPath("$.mode").value("register"))
-            .andExpect(jsonPath("$.options.publicKey.excludeCredentials[0].id").value(credential));
+            .andExpect(jsonPath("$.options.publicKey.excludeCredentials").isEmpty())
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(credential))));
     }
 
     /** Somebody new to Passlink is offered a new passkey, excluding nobody's. */

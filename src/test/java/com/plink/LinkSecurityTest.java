@@ -144,7 +144,8 @@ class LinkSecurityTest {
 
     /**
      * Somebody whose address has claimed before - here a holder from when an email named the
-     * person - is offered that passkey first, asked only for it, and excluded from making another.
+     * person - is offered that passkey first and asked only for it. A new registration
+     * names nobody's passkeys: whoever holds the link is not shown who else has claimed.
      */
     @Test void anAddressThatClaimedBeforeIsOfferedItsPasskey() throws Exception {
         String email = "known@example.com";
@@ -163,7 +164,8 @@ class LinkSecurityTest {
             .andExpect(jsonPath("$.options.publicKey.allowCredentials").doesNotExist());
         options(code, null, new MockHttpSession())
             .andExpect(jsonPath("$.mode").value("register"))
-            .andExpect(jsonPath("$.options.publicKey.excludeCredentials[0].id").value(credential));
+            .andExpect(jsonPath("$.options.publicKey.excludeCredentials").isEmpty())
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(credential))));
     }
 
     /** A link claimed when an email named the person still asks that person's passkey, by its handle. */
