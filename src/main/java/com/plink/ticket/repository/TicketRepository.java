@@ -32,6 +32,7 @@ public class TicketRepository {
         t.issuedToEmail = rs.getString("issued_to_email");
         t.holderEmail = rs.getString("holder_email");
         t.boundAt = rs.getTimestamp("bound_at");
+        t.firstBoundAt = rs.getTimestamp("first_bound_at");
         t.claimExpiresAt = rs.getTimestamp("claim_expires_at");
         t.createdAt = rs.getTimestamp("created_at");
         t.reissueCount = rs.getInt("reissue_count");
@@ -363,9 +364,11 @@ public class TicketRepository {
         return counts;
     }
 
+    /** Registers the ticket to a person; the first time it ever was is kept for good. */
     public void bind(long id, long holderId, String holderEmail) {
         jdbc.update("UPDATE ticket SET status = 'BOUND', holder_id = ?, holder_email = ?, "
-            + "bound_at = CURRENT_TIMESTAMP, claim_expires_at = NULL WHERE id = ?",
+            + "bound_at = CURRENT_TIMESTAMP, first_bound_at = COALESCE(first_bound_at, CURRENT_TIMESTAMP), "
+            + "claim_expires_at = NULL WHERE id = ?",
             holderId, holderEmail, id);
     }
 

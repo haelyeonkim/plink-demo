@@ -11,6 +11,8 @@ public class Ticket {
     /** The organiser's own fields, as JSON. Seat and tier keep their own columns. */
     public String attributes;
     public Timestamp boundAt, claimExpiresAt, createdAt, deliveredAt;
+    /** When the ticket was first registered; kept through recovery, which clears the rest. */
+    public Timestamp firstBoundAt;
     public int reissueCount;
     /** The ticket whose holder invited this one; null once that ticket is deleted. */
     public Long invitedBy;

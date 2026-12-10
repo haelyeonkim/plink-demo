@@ -442,7 +442,10 @@ public class InviteService {
         }
     }
 
-    /** Takes back an invite nobody has registered yet; its ticket is deleted and the slot is free again. */
+    /**
+     * Takes back an invite nobody has ever registered; its ticket is deleted and the slot
+     * is free again.
+     */
     @Transactional
     public Map<String, Object> cancel(TicketService.Resolved resolved, HttpSession session, long ticketId) {
         Ticket holder = holder(resolved, session);
@@ -452,7 +455,10 @@ public class InviteService {
         Ticket invited = ticketRows.lockById(ticketId)
             .filter(found -> found.invitedBy != null && found.invitedBy == ticket.id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "초대를 찾을 수 없어요."));
-        if (invited.claimed()) {
+        // Registered once is registered: recovery clears the holder so a new phone can
+        // claim it, and that must not turn the invitee's ticket back into one the inviter
+        // can delete.
+        if (invited.claimed() || invited.firstBoundAt != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록을 마친 초대는 취소할 수 없어요.");
         }
         if (invited.revoked()) {
