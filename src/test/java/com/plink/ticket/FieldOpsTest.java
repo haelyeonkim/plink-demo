@@ -212,6 +212,47 @@ class FieldOpsTest {
         assertFalse(ledger.find(ticket.id).orElseThrow().inside());
     }
 
+    /**
+     * A conflict whose code was genuinely signed names the ticket it belongs to, so the
+     * flag can be chased; a code that never verified names nobody.
+     */
+    @Test void aFlaggedConflictKeepsTheTicketItsCodeWasSignedFor() {
+        long sessionId = newSession();
+        sessions.updateFacePolicy(sessionId, true, false, "PASSIVE", "LOW_SCORE_ONLY", 7);
+        Ticket ticket = boundTicket(sessionId);
+        Gate entry = gate(sessionId, "IN");
+        Map<String, Object> grant = presentations.issue(ticket, "IN", true);
+
+        Map<String, Object> replayed = offline.replay(entry, List.of(
+            Map.of("code", TicketCodes.code(grant, 1), "capturedAt", "2026-09-11T10:00:00Z"),
+            Map.of("code", "not-a-ticket-code", "capturedAt", "2026-09-11T10:01:00Z")));
+        assertEquals(2, replayed.get("flagged"));
+        List<Long> named = jdbc.queryForList("SELECT ticket_id FROM admission_event WHERE gate_id = ? "
+            + "AND flagged = TRUE ORDER BY id", Long.class, entry.id);
+        assertEquals(java.util.Arrays.asList(ticket.id, null), named);
+    }
+
+    /**
+     * A booth terminal is BIDIRECTIONAL only because a stand has no way in or out: a
+     * queue sent from one would turn entry codes into admissions. It is refused whole.
+     */
+    @Test void aBoothTerminalCannotReplayEntries() {
+        long sessionId = newSession();
+        Ticket ticket = boundTicket(sessionId);
+        String id = "g" + Secrets.randomAlnum(10);
+        gates.insert(id, sessionId, "커피 카운터", "부스", "BIDIRECTIONAL", gateAuth.hash("t"), null, null,
+            "BOOTH", null);
+        Gate booth = gates.findById(id).orElseThrow();
+        Map<String, Object> grant = presentations.issue(ticket, "IN", true);
+
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class, () -> offline.replay(booth,
+            List.of(Map.of("code", TicketCodes.code(grant, 1), "capturedAt", "2026-09-11T10:00:00Z"))));
+        assertEquals(403, refused.getStatusCode().value());
+        assertFalse(ledger.find(ticket.id).map(presence -> presence.inside()).orElse(false));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM admission_event WHERE gate_id = ?",
+            Integer.class, id));
+    }
+
     @Test void oneRefusedEventDoesNotTakeTheOthersWithIt() {
         long sessionId = newSession();
         sessions.updatePolicy(sessionId, "UNLIMITED", 0, 45, 0, true, "LENIENT");

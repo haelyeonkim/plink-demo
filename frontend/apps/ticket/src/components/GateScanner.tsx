@@ -94,17 +94,33 @@ interface Picking {
 const STORAGE = 'plink.gate.credentials';
 const CAMERA = 'plink.gate.camera';
 const FACE_MODE = 'plink.gate.face';
+// The offline queue is kept per gate. One shared key let a tablet enrolled as another
+// terminal - a booth, say - send the entries the previous gate had queued as its own.
 const QUEUE = 'plink.gate.queue';
+const queueKey = (gateId: string) => `${QUEUE}:${gateId}`;
 
 interface Queued { code: string; method: string; capturedAt: string }
 
-function readQueue(): Queued[] {
-  try { return JSON.parse(localStorage.getItem(QUEUE) || '[]') as Queued[]; }
+function readQueue(gateId: string): Queued[] {
+  if (!gateId) return [];
+  try { return JSON.parse(localStorage.getItem(queueKey(gateId)) || '[]') as Queued[]; }
   catch { return []; }
 }
 
-function writeQueue(events: Queued[]) {
-  localStorage.setItem(QUEUE, JSON.stringify(events));
+function writeQueue(gateId: string, events: Queued[]) {
+  if (!gateId) return;
+  try {
+    if (events.length === 0) localStorage.removeItem(queueKey(gateId));
+    else localStorage.setItem(queueKey(gateId), JSON.stringify(events));
+  } catch { /* storage full or blocked: the scan was still answered */ }
+}
+
+/**
+ * Drops what a tablet kept under the old shared key: nothing says which gate recorded
+ * it, so it cannot be replayed as this one's.
+ */
+function dropUnownedQueue() {
+  try { localStorage.removeItem(QUEUE); } catch { /* unreadable storage holds nothing to drop */ }
 }
 
 /**
@@ -135,7 +151,7 @@ export default function GateScanner() {
   const [scanning, setScanning] = useState(true);
   const [faceMode, setFaceMode] = useState(
     () => localStorage.getItem(FACE_MODE) !== 'off');
-  const [queued, setQueued] = useState(readQueue().length);
+  const [queued, setQueued] = useState(0);
   // What this terminal has handled since it was opened. Staff read it as proof the
   // lane is moving, and it costs nothing to keep.
   const [handled, setHandled] = useState(0);
@@ -310,8 +326,8 @@ export default function GateScanner() {
           ledger: ledgerLine('보류 안 함'),
         });
       } else if (err instanceof TypeError) {
-        const events = [...readQueue(), { code, method: 'QR', capturedAt: new Date().toISOString() }];
-        writeQueue(events);
+        const events = [...readQueue(gateId.trim()), { code, method: 'QR', capturedAt: new Date().toISOString() }];
+        writeQueue(gateId.trim(), events);
         setQueued(events.length);
         announce({
           tone: 'repeat', headline: '오프라인 기록',
@@ -535,15 +551,20 @@ export default function GateScanner() {
   const flushing = useRef(false);
   const flush = useCallback(async () => {
     if (flushing.current || !gate) return;
-    const events = readQueue();
+    const id = gateId.trim();
+    // A booth admits nobody, and the server refuses entries from one: whatever sits
+    // under its key did not come from its own screen.
+    if (gate.role === 'BOOTH') { writeQueue(id, []); setQueued(0); return; }
+    const events = readQueue(id);
+    setQueued(events.length);
     if (events.length === 0) return;
     flushing.current = true;
     try {
       const result = await gateSync(gateId.trim(), gateToken.trim(), events);
       // Only what was sent leaves the queue: a scan queued while this was on its way is
       // appended behind it and waits for the next round.
-      const left = readQueue().slice(events.length);
-      writeQueue(left);
+      const left = readQueue(id).slice(events.length);
+      writeQueue(id, left);
       setQueued(left.length);
       if (result.flagged > 0) {
         setError(`오프라인 기록 ${result.flagged}건이 장내 상태와 어긋나 조사 큐로 넘어갔어요.`);
@@ -554,6 +575,7 @@ export default function GateScanner() {
 
   useEffect(() => {
     if (!gate) return;
+    dropUnownedQueue();
     void flush();
     const timer = window.setInterval(() => { void flush(); }, 15000);
     window.addEventListener('online', flush);

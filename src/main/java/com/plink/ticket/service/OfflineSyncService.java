@@ -48,6 +48,13 @@ public class OfflineSyncService {
     }
 
     public Map<String, Object> replay(Gate gate, List<Map<String, Object>> events) {
+        // A booth terminal admits nobody. It is BIDIRECTIONAL only because a stand has no
+        // way in or out, and a replay through it would turn entry codes into admissions
+        // and exits. Its own screen never queues one; a request carrying one is refused.
+        if (gate.booth()) {
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                "부스 단말은 입장 기록을 보낼 수 없어요.");
+        }
         List<Map<String, Object>> ordered = new ArrayList<>(events);
         ordered.sort(Comparator.comparing(event -> String.valueOf(event.getOrDefault("capturedAt", ""))));
 
@@ -59,9 +66,13 @@ public class OfflineSyncService {
             // otherwise. Faces are matched by the server, online, or not at all.
             String method = "QR";
             String capturedAt = String.valueOf(event.getOrDefault("capturedAt", ""));
+            // Whose code it was, once its signature checked out: a conflict is a real
+            // person's movement that did not fit, and is chased by their ticket.
+            Long[] signedBy = { null };
             try {
                 perEvent.executeWithoutResult(status -> {
                     PresentationService.Verified verified = presentations.verify(code, true);
+                    signedBy[0] = verified.grant.ticketId;
                     if (verified.grant.forCoupon()) {
                         throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
                             "쿠폰 QR은 입장 기록이 될 수 없어요.");
@@ -75,7 +86,11 @@ public class OfflineSyncService {
             } catch (RuntimeException refused) {
                 String reason = refused instanceof ResponseStatusException status
                     ? status.getReason() : "오프라인 기록을 확인할 수 없어요.";
-                perEvent.executeWithoutResult(status -> ledger.appendDetailed(null, gate.sessionId, null,
+                // Only a ticket of this event is named, as a live refusal does: a terminal
+                // must not write into the record of an event it has nothing to do with.
+                Long ticketId = signedBy[0] == null ? null : tickets.findById(signedBy[0])
+                    .filter(found -> found.sessionId == gate.sessionId).map(found -> found.id).orElse(null);
+                perEvent.executeWithoutResult(status -> ledger.appendDetailed(ticketId, gate.sessionId, null,
                     gate.id, method, "DENIED", "오프라인 동기화 충돌: " + reason, null, null, true, true));
                 conflicts.add(Map.of("capturedAt", capturedAt, "reason", String.valueOf(reason)));
                 flagged++;
