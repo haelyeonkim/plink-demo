@@ -10,6 +10,11 @@ public class BoothManager {
     public Long holderId;
     /** The booth terminal this person answers for and acts as; null when none was chosen. */
     public String gateId;
+    /**
+     * The keyed hash of the terminal token this person's own device was handed, while it
+     * may still be the terminal's: taken back when they lose the terminal or the booth.
+     */
+    public String handedTokenHmac;
     public Timestamp invitedAt, claimedAt, lastSeenAt;
 
     public boolean revoked() { return "REVOKED".equals(status); }

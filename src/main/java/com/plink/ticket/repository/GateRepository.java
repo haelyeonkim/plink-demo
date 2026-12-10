@@ -110,6 +110,18 @@ public class GateRepository {
     }
 
     /**
+     * Replaces the token only while it is still the one given, and frees the device, in
+     * the statement that checks: a token the console has rotated since is somebody
+     * else's now, and the tablet holding it is left alone. The end date stays as set.
+     *
+     * @return false when the gate no longer carries that token
+     */
+    public boolean replaceTokenIf(String id, String expectedHmac, String tokenHmac, String tokenCipher) {
+        return jdbc.update("UPDATE gate SET token_hmac = ?, token_cipher = ?, bound_device = NULL, bound_at = NULL "
+            + "WHERE id = ? AND token_hmac = ?", tokenHmac, tokenCipher, id, expectedHmac) == 1;
+    }
+
+    /**
      * Pushes the end date out without touching the token, so the tablet that is holding
      * the gate carries on: renewing is a decision about time, not about credentials.
      */

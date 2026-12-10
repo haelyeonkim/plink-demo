@@ -786,6 +786,80 @@ class BoothManagerTest {
         json(post(path).session(browser), "{\"deviceId\":\"tablet-2\"}").andExpect(status().isGone());
     }
 
+    /** Connects this phone as the manager's terminal and returns the terminal token it was handed. */
+    private String connect(String token, MockHttpSession browser, String device) throws Exception {
+        String body = json(post(base(token) + "/terminal").session(browser), "{\"deviceId\":\"" + device + "\"}")
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.gateToken");
+    }
+
+    private ResultActions asTerminal(String gateId, String gateToken, String device) throws Exception {
+        return mvc.perform(get("/api/gates/" + gateId + "/booth/dashboard")
+            .header("X-Gate-Token", gateToken).header("X-Gate-Device", device));
+    }
+
+    /**
+     * The terminal token a manager's phone was handed outlives their sign-in. Revoked,
+     * reissued or moved off the terminal, the phone is refused on its next request - from
+     * its own device id, and from any other once the gate has gone quiet, which would
+     * otherwise let the copy take the gate over.
+     */
+    @Test void losingTheBoothTakesTheTerminalFromTheirPhone() throws Exception {
+        String counter = terminal(boothId, "커피 카운터");
+        Timestamp quiet = Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS));
+
+        // Revoked.
+        String first = email();
+        Invite revoked = inviteAt(boothId, first, counter);
+        String handed = connect(revoked.token(), signedIn(revoked.token(), first, new FakePasskey(ORIGIN)), "phone-1");
+        asTerminal(counter, handed, "phone-1").andExpect(status().isOk());
+        mvc.perform(delete("/api/admin/booth-managers/" + revoked.managerId()).with(admin(true)).with(csrf()))
+            .andExpect(status().isOk());
+        asTerminal(counter, handed, "phone-1").andExpect(status().isUnauthorized());
+        jdbc.update("UPDATE gate SET last_seen_at = ? WHERE id = ?", quiet, counter);
+        asTerminal(counter, handed, "phone-9").andExpect(status().isUnauthorized());
+        assertNull(jdbc.queryForObject("SELECT bound_device FROM gate WHERE id = ?", String.class, counter));
+
+        // Reissued: the next manager's phone gets the terminal's new token, and loses it the same way.
+        String second = email();
+        Invite reissued = inviteAt(boothId, second, counter);
+        handed = connect(reissued.token(), signedIn(reissued.token(), second, new FakePasskey(ORIGIN)), "phone-2");
+        asTerminal(counter, handed, "phone-2").andExpect(status().isOk());
+        json(post("/api/admin/booth-managers/" + reissued.managerId() + "/reissue").with(admin(true)), "{}")
+            .andExpect(status().isOk());
+        asTerminal(counter, handed, "phone-2").andExpect(status().isUnauthorized());
+
+        // Moved to another terminal.
+        String spare = terminal(boothId, "커피 카운터 2");
+        String third = email();
+        Invite moved = inviteAt(boothId, third, counter);
+        handed = connect(moved.token(), signedIn(moved.token(), third, new FakePasskey(ORIGIN)), "phone-3");
+        json(put("/api/admin/booth-managers/" + moved.managerId()).with(admin(true)), "{\"gateId\":\"" + spare + "\"}")
+            .andExpect(status().isOk());
+        asTerminal(counter, handed, "phone-3").andExpect(status().isUnauthorized());
+        assertNull(jdbc.queryForObject("SELECT handed_token_hmac FROM booth_manager WHERE id = ?", String.class,
+            moved.managerId()));
+    }
+
+    /** A manager who never connected a phone leaves the tablet on the stand alone when revoked. */
+    @Test void revokingAManagerWhoNeverConnectedLeavesTheTabletWorking() throws Exception {
+        String counter = terminal(boothId, "커피 카운터");
+        String email = email();
+        Invite invite = inviteAt(boothId, email, counter);
+        signedIn(invite.token(), email, new FakePasskey(ORIGIN));
+        String setup = mvc.perform(post("/api/admin/gates/" + counter + "/setup").with(admin(true)).with(csrf()))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String setupUrl = JsonPath.read(setup, "$.setupUrl");
+        String enrolled = json(post("/api/gates/setup/" + setupUrl.substring(setupUrl.lastIndexOf('/') + 1)),
+                "{\"code\":\"" + JsonPath.read(setup, "$.setupCode") + "\",\"deviceId\":\"tablet-1\"}")
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String tabletToken = JsonPath.read(enrolled, "$.gateToken");
+
+        mvc.perform(delete("/api/admin/booth-managers/" + invite.managerId()).with(admin(true)).with(csrf()))
+            .andExpect(status().isOk());
+        asTerminal(counter, tabletToken, "tablet-1").andExpect(status().isOk());
+    }
+
     @Test void onlyTheTicketConsoleCanManageManagers() throws Exception {
         String invitePath = "/api/admin/booths/" + boothId + "/managers";
         mvc.perform(get(invitePath)).andExpect(status().isUnauthorized());
