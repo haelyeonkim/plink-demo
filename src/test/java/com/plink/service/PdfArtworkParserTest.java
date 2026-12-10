@@ -148,4 +148,23 @@ class PdfArtworkParserTest {
             Cover Image: 임노식, 풍경, 2026, 캔버스에 유채, 100 x 70 cm
             """)).isEmpty();
     }
+    @Test
+    void readsAThousandsSeparatorAsGroupingAndADecimalCommaAsDecimal() {
+        var works = parser.parse("""
+            Artist: Jane Artist
+            Title: Wide Field
+            Year: 2024
+            Medium: Oil on canvas
+            Dimensions: 1,200 x 800 mm
+            \f
+            Artist: Jane Artist
+            Title: Small Field
+            Year: 2023
+            Medium: Ink on paper
+            Dimensions: 12,5 x 10 cm
+            """);
+        assertThat(works).hasSize(2);
+        assertThat(works.get(0)).containsEntry("height", "120").containsEntry("width", "80").containsEntry("unit", "cm");
+        assertThat(works.get(1)).containsEntry("height", "12.5").containsEntry("width", "10").containsEntry("unit", "cm");
+    }
 }

@@ -52,6 +52,7 @@ class LinkSecurityTest {
     @Autowired HolderRepository holders;
     @Autowired com.plink.repository.LinkRecipientRepository recipients;
     @Autowired TicketService tickets;
+    @Autowired com.plink.repository.LinkViewRepository views;
 
     private static final String EMAIL = "linksec@example.com";
     private static final String PASSWORD = "a-long-enough-password";
@@ -284,5 +285,56 @@ class LinkSecurityTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.title").value("새 제목"))
             .andExpect(jsonPath("$.expiresAt").isEmpty());
+    }
+
+    @Test void aRefusedEditChangesNothing() throws Exception {
+        long id = createLink("{\"originalUrl\":\"https://example.com/j\",\"title\":\"그대로\","
+            + "\"password\":\"keep-me\",\"maxViews\":5}").get("id").asLong();
+        String before = jdbc.queryForObject("SELECT password_hash FROM protected_link WHERE id = ?", String.class, id);
+        mvc.perform(put("/api/links/" + id).session(admin).with(csrf()).contentType("application/json")
+                .content("{\"password\":\"\",\"title\":\"바뀐 제목\",\"maxViews\":0,\"originalUrl\":\"bad\"}"))
+            .andExpect(status().isBadRequest());
+        assertEquals(before, jdbc.queryForObject("SELECT password_hash FROM protected_link WHERE id = ?", String.class, id),
+            "거절된 수정이 비밀번호를 지우면 안 됩니다");
+        assertEquals("그대로", jdbc.queryForObject("SELECT title FROM protected_link WHERE id = ?", String.class, id));
+        assertEquals(5, jdbc.queryForObject("SELECT max_views FROM protected_link WHERE id = ?", Integer.class, id));
+        assertEquals("https://example.com/j", jdbc.queryForObject(
+            "SELECT original_url FROM protected_link WHERE id = ?", String.class, id));
+        // The same edit with a good destination applies all of it.
+        mvc.perform(put("/api/links/" + id).session(admin).with(csrf()).contentType("application/json")
+                .content("{\"password\":\"\",\"title\":\"바뀐 제목\",\"originalUrl\":\"https://example.com/k\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.title").value("바뀐 제목"))
+            .andExpect(jsonPath("$.originalUrl").value("https://example.com/k"));
+        assertNull(jdbc.queryForObject("SELECT password_hash FROM protected_link WHERE id = ?", String.class, id));
+    }
+
+    @Test void aRevokedAddressIsNotBoundBackByAFinishingCeremony() throws Exception {
+        long linkId = createLink("{\"originalUrl\":\"https://example.com/l\"}").get("id").asLong();
+        String code = issue(linkId, "revoked-mid-ceremony@example.com");
+        long recipientId = recipients.findByCode(code).orElseThrow().id;
+        String email = "binder-" + CLIENTS.get() + "@example.com";
+        long holderId = holders.create(email, tickets.userHandleFor(email));
+        jdbc.update("UPDATE link_recipient SET status = 'REVOKED' WHERE id = ?", recipientId);
+        assertEquals(0, recipients.bindIfUnclaimed(recipientId, holderId));
+        var row = recipients.findById(recipientId).orElseThrow();
+        assertEquals("REVOKED", row.status);
+        assertNull(row.holderId);
+        // Back on, it can be bound as before.
+        jdbc.update("UPDATE link_recipient SET status = 'ISSUED' WHERE id = ?", recipientId);
+        assertEquals(1, recipients.bindIfUnclaimed(recipientId, holderId));
+        assertEquals("BOUND", recipients.findById(recipientId).orElseThrow().status);
+    }
+
+    @Test void aLongMaskedAddressStillRecordsTheView() throws Exception {
+        long linkId = createLink("{\"originalUrl\":\"https://example.com/m\"}").get("id").asLong();
+        String code = issue(linkId, "long-domain@example.com");
+        long recipientId = recipients.findByCode(code).orElseThrow().id;
+        String masked = "l***@" + "sub.".repeat(40) + "example.com";
+        views.save(linkId, recipientId, masked);
+        String stored = jdbc.queryForObject("SELECT viewer_name FROM link_view WHERE recipient_id = ? AND event_type = 'PASSKEY_AUTHENTICATED'",
+            String.class, recipientId);
+        assertEquals(100, stored.length());
+        assertTrue(masked.startsWith(stored));
     }
 }

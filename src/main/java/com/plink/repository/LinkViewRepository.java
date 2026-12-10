@@ -33,11 +33,16 @@ public class LinkViewRepository {
                 ROW_MAPPER, linkId);
     }
 
+    static final int MAX_VIEWER_NAME = 100;
+
     public void save(Long linkId, Long recipientId, String viewerName) {
         save(linkId, recipientId, viewerName, "PASSKEY_AUTHENTICATED");
     }
 
     public void save(Long linkId, Long recipientId, String viewerName, String eventType) {
+        // viewer_name is VARCHAR(100); a masked address on a long domain must not fail the
+        // passkey finish it is recorded in, and with it the recipient's way in.
+        viewerName = com.plink.service.ArtworkFields.truncate(viewerName, MAX_VIEWER_NAME);
         jdbc.update("INSERT INTO link_view (link_id, recipient_id, viewer_name, event_type) "
                 + "VALUES (?, ?, ?, ?)", linkId, recipientId, viewerName, eventType);
         ActivityLog.emit(Activity.of(Activity.LINK, "link." + String.valueOf(eventType).toLowerCase())

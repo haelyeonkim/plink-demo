@@ -293,7 +293,10 @@ public class ArtworkRequestService {
         events.publishEvent(new ArtworkStatusService.Changed());
     }
     private void closeOthers(State selected, String reason, boolean sold) {
-        for (State other : jdbc.query("SELECT * FROM artwork_request WHERE artwork_id=? AND id<>? AND (hold_state='PENDING' OR purchase_intent=TRUE)", row, selected.artworkId(), selected.id())) {
+        // A hold approval closes pending holds only; purchase intents stand until a sale, so
+        // a request with nothing to close is neither touched nor told it was closed.
+        String closable = sold ? "(hold_state='PENDING' OR purchase_intent=TRUE)" : "hold_state='PENDING'";
+        for (State other : jdbc.query("SELECT * FROM artwork_request WHERE artwork_id=? AND id<>? AND " + closable, row, selected.artworkId(), selected.id())) {
             jdbc.update("UPDATE artwork_request SET hold_state=CASE WHEN hold_state='PENDING' THEN 'CLOSED' ELSE hold_state END, "
                 + "purchase_intent=CASE WHEN ? THEN FALSE ELSE purchase_intent END, version=version+1, updated_at=CURRENT_TIMESTAMP WHERE id=?", sold, other.id());
             record(other, get(other.id()), "SYSTEM", "system", "CLOSED", reason, null, null);

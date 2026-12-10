@@ -15,7 +15,8 @@ import java.util.regex.Pattern;
 /** Caption parsing deliberately excludes prose that merely mentions a year or size. */
 final class PdfArtworkParser {
     private static final String YEAR = "(?:18|19|20)\\d{2}(?:\\s*[-\u2013]\\s*(?:(?:18|19|20)\\d{2}|\\d{2}))?";
-    private static final String NUMBER = "\\d+(?:[.,]\\d+)?";
+    // Grouped thousands first ("1,200"), so the comma is not taken for a decimal point.
+    private static final String NUMBER = "(?:\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:[.,]\\d+)?)";
     private static final String DIMENSIONS = "(" + NUMBER + ")\\s*[x×X]\\s*(" + NUMBER
         + ")(?:\\s*[x×X]\\s*(" + NUMBER + "))?\\s*(inches|inch|cm|mm|in)\\b";
     private static final Pattern SIZE = Pattern.compile(DIMENSIONS, Pattern.CASE_INSENSITIVE);
@@ -210,7 +211,7 @@ final class PdfArtworkParser {
 
     private static String dimension(String value, String unit) {
         if (value == null) return "";
-        BigDecimal number = new BigDecimal(value.replace(',', '.'));
+        BigDecimal number = new BigDecimal(ArtworkFields.plainNumber(value));
         if (unit.equals("mm")) number = number.movePointLeft(1);
         return number.stripTrailingZeros().toPlainString();
     }
