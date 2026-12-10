@@ -50,17 +50,21 @@ public class SecurityConfig {
      */
     private static AuthorizationManager<RequestAuthorizationContext> scope(String authority,
             boolean allowTenancyUsers) {
-        return (authentication, context) -> {
-            Authentication current = authentication.get();
-            if (current == null) return new AuthorizationDecision(false);
-            if (allowTenancyUsers && current.getPrincipal() instanceof OidcUser) {
-                return new AuthorizationDecision(true);
-            }
-            boolean granted = current.getPrincipal() instanceof AdminPrincipal
-                && current.getAuthorities().stream()
-                    .anyMatch(held -> authority.equals(held.getAuthority()));
-            return new AuthorizationDecision(granted);
-        };
+        return (authentication, context) ->
+            new AuthorizationDecision(grants(authentication.get(), authority, allowTenancyUsers));
+    }
+
+    /**
+     * The rule {@link #scope} applies, for what authorises itself outside the filter chain:
+     * the console's live channel asks it at the handshake, so a socket opens for exactly
+     * the sign-ins the console's routes do.
+     */
+    public static boolean grants(Authentication current, String authority, boolean allowTenancyUsers) {
+        if (current == null || !current.isAuthenticated()) return false;
+        if (allowTenancyUsers && current.getPrincipal() instanceof OidcUser) return true;
+        return current.getPrincipal() instanceof AdminPrincipal
+            && current.getAuthorities().stream()
+                .anyMatch(held -> authority.equals(held.getAuthority()));
     }
 
     /** Administrator passwords are stored only as BCrypt hashes. */

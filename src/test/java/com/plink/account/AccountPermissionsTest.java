@@ -7,7 +7,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -29,6 +35,7 @@ class AccountPermissionsTest {
     @Autowired MockMvc mvc;
     @Autowired AdminAccountService accounts;
     @Autowired AdminAccountRepository repository;
+    @Autowired PlatformTransactionManager transactions;
 
     private static final String PASSWORD = "a-long-enough-password";
 
@@ -92,6 +99,35 @@ class AccountPermissionsTest {
         assertTrue(assertThrows(ResponseStatusException.class,
             () -> accounts.delete(other, owner)).getReason().contains("마지막 소유자"));
         assertTrue(repository.findById(owner).orElseThrow().owner, "소유자 권한이 유지되어야 합니다");
+    }
+
+    /**
+     * Two owners demoting each other at the same moment. The first holds its transaction
+     * open after its check; the second has to wait for it, and then finds itself the last
+     * owner. Counted without the lock, both saw two owners and both went through.
+     */
+    @Test void twoOwnersDemotingEachOtherAtOnceLeaveOne() throws Exception {
+        long owner = ensure("owner@example.com", true, true, true);
+        long second = ensure("second-owner@example.com", true, true, true);
+        CountDownLatch firstChecked = new CountDownLatch(1);
+        try {
+            CompletableFuture<Void> first = CompletableFuture.runAsync(() ->
+                new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                    accounts.updatePermissions(owner, second, true, true, false);
+                    firstChecked.countDown();
+                    try { Thread.sleep(500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                }));
+            assertTrue(firstChecked.await(5, TimeUnit.SECONDS));
+            Exception refused = assertThrows(Exception.class,
+                () -> accounts.updatePermissions(second, owner, true, true, false));
+            first.get(5, TimeUnit.SECONDS);
+            assertTrue(refused instanceof ResponseStatusException conflict
+                && conflict.getReason().contains("마지막 소유자"), String.valueOf(refused));
+            assertEquals(1, repository.countOwners());
+            assertTrue(repository.findById(owner).orElseThrow().owner);
+        } finally {
+            repository.updatePermissions(second, true, true, false);
+        }
     }
 
     @Test void nobodyEditsTheirOwnPermissions() {

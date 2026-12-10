@@ -212,6 +212,91 @@ class FieldOpsTest {
         assertFalse(ledger.find(ticket.id).orElseThrow().inside());
     }
 
+    /**
+     * A conflict whose code was genuinely signed names the ticket it belongs to, so the
+     * flag can be chased; a code that never verified names nobody.
+     */
+    @Test void aFlaggedConflictKeepsTheTicketItsCodeWasSignedFor() {
+        long sessionId = newSession();
+        sessions.updateFacePolicy(sessionId, true, false, "PASSIVE", "LOW_SCORE_ONLY", 7);
+        Ticket ticket = boundTicket(sessionId);
+        Gate entry = gate(sessionId, "IN");
+        Map<String, Object> grant = presentations.issue(ticket, "IN", true);
+
+        Map<String, Object> replayed = offline.replay(entry, List.of(
+            Map.of("code", TicketCodes.code(grant, 1), "capturedAt", "2026-09-11T10:00:00Z"),
+            Map.of("code", "not-a-ticket-code", "capturedAt", "2026-09-11T10:01:00Z")));
+        assertEquals(2, replayed.get("flagged"));
+        List<Long> named = jdbc.queryForList("SELECT ticket_id FROM admission_event WHERE gate_id = ? "
+            + "AND flagged = TRUE ORDER BY id", Long.class, entry.id);
+        assertEquals(java.util.Arrays.asList(ticket.id, null), named);
+    }
+
+    /**
+     * A booth terminal is BIDIRECTIONAL only because a stand has no way in or out: a
+     * queue sent from one would turn entry codes into admissions. It is refused whole.
+     */
+    @Test void aBoothTerminalCannotReplayEntries() {
+        long sessionId = newSession();
+        Ticket ticket = boundTicket(sessionId);
+        String id = "g" + Secrets.randomAlnum(10);
+        gates.insert(id, sessionId, "커피 카운터", "부스", "BIDIRECTIONAL", gateAuth.hash("t"), null, null,
+            "BOOTH", null);
+        Gate booth = gates.findById(id).orElseThrow();
+        Map<String, Object> grant = presentations.issue(ticket, "IN", true);
+
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class, () -> offline.replay(booth,
+            List.of(Map.of("code", TicketCodes.code(grant, 1), "capturedAt", "2026-09-11T10:00:00Z"))));
+        assertEquals(403, refused.getStatusCode().value());
+        assertFalse(ledger.find(ticket.id).map(presence -> presence.inside()).orElse(false));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM admission_event WHERE gate_id = ?",
+            Integer.class, id));
+    }
+
+    /** Authenticates from many devices at once and returns how many came away holding the gate. */
+    private long connectAtOnce(String gateId, int devices) throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(devices);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            List<java.util.concurrent.Future<Boolean>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < devices; i++) {
+                String device = "tablet-" + i;
+                results.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        gateAuth.authenticate(gateId, "t", device);
+                        return true;
+                    } catch (ResponseStatusException refused) {
+                        assertEquals(409, refused.getStatusCode().value());
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+            long held = 0;
+            for (java.util.concurrent.Future<Boolean> result : results) if (result.get()) held++;
+            return held;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * Tablets connecting to a new gate at once, or taking over one that went quiet: one
+     * comes away holding it. The binding used to be written without looking, so each
+     * believed it held the gate and the last write decided which one did.
+     */
+    @Test void oneDeviceHoldsAGateHoweverManyAskAtOnce() throws Exception {
+        Gate fresh = gate(newSession(), "IN");
+        assertEquals(1, connectAtOnce(fresh.id, 12));
+
+        Gate quiet = gate(newSession(), "IN");
+        jdbc.update("UPDATE gate SET bound_device = 'old-tablet', last_seen_at = ? WHERE id = ?",
+            Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS)), quiet.id);
+        assertEquals(1, connectAtOnce(quiet.id, 12));
+        assertNotEquals("old-tablet", gates.findById(quiet.id).orElseThrow().boundDevice);
+    }
+
     @Test void oneRefusedEventDoesNotTakeTheOthersWithIt() {
         long sessionId = newSession();
         sessions.updatePolicy(sessionId, "UNLIMITED", 0, 45, 0, true, "LENIENT");

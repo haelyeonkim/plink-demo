@@ -1,7 +1,7 @@
 package com.plink.ticket.live;
 
 import com.plink.account.AdminPrincipal;
-import org.springframework.security.core.Authentication;
+import com.plink.config.SecurityConfig;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Component;
@@ -13,8 +13,9 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
  * The console's live channel: /ws/admin/sessions/{id}.
  *
  * <p>Authorised from the signed-in HTTP session copied onto the handshake, so the same
- * account that may open the ticket console may watch it. A socket is not a way around
- * the permission the filter chain enforces on every other ticket route.
+ * account that may open the ticket console may watch it - by the same rule
+ * ({@link SecurityConfig#grants}). A socket is not a way around the permission the filter
+ * chain enforces on every other ticket route, nor narrower than it.
  */
 @Component
 public class ConsoleSocketHandler extends TextWebSocketHandler {
@@ -45,10 +46,9 @@ public class ConsoleSocketHandler extends TextWebSocketHandler {
         Object context = socket.getAttributes()
             .get(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
         if (!(context instanceof SecurityContext security)) return false;
-        Authentication authentication = security.getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) return false;
-        return authentication.getAuthorities().stream()
-            .anyMatch(granted -> AdminPrincipal.TICKETS.equals(granted.getAuthority()));
+        // The very rule /api/admin/** is held to, Google sign-ins included: the channel
+        // only shows what those routes already do.
+        return SecurityConfig.grants(security.getAuthentication(), AdminPrincipal.TICKETS, true);
     }
 
     @Override

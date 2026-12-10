@@ -47,6 +47,41 @@ public class AttemptLimiter {
         synchronized (current) { current.failures++; }
     }
 
+    /**
+     * Spends one attempt in the step that checks one is left, before the caller compares
+     * anything. Checking {@link #blocked} first and counting the failure after the
+     * comparison let parallel guesses all read the same count and all get compared; here
+     * they queue on the window, and only as many as are allowed get through. A try that
+     * turns out right gives its attempt back with {@link #refund} or {@link #clear}.
+     *
+     * @return false when the attempts for this window are already used up
+     */
+    public boolean take(String key, int maxAttempts, Duration window) {
+        long now = System.currentTimeMillis();
+        if (windows.size() > PRUNE_AT) prune(now);
+        boolean[] taken = { false };
+        windows.compute(key, (ignored, existing) -> {
+            Window current = existing == null || existing.resetsAt <= now
+                ? new Window(now + window.toMillis()) : existing;
+            synchronized (current) {
+                if (current.failures < maxAttempts) {
+                    current.failures++;
+                    taken[0] = true;
+                }
+            }
+            return current;
+        });
+        return taken[0];
+    }
+
+    /** Gives back an attempt {@link #take} spent on a try that was not a failure after all. */
+    public void refund(String key) {
+        windows.computeIfPresent(key, (ignored, current) -> {
+            synchronized (current) { if (current.failures > 0) current.failures--; }
+            return current;
+        });
+    }
+
     /** Forgets a key, after a success that proves the earlier failures were mistakes. */
     public void clear(String key) {
         windows.remove(key);

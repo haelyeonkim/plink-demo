@@ -223,6 +223,9 @@ public class BoothManagerService {
         Booth booth = requireBooth(manager.boothId);
         String token = Secrets.randomToken(32);
         managers.reopen(manager.id, tokenHash(token), Timestamp.from(Instant.now()));
+        // The lost phone may also be the booth's terminal; the new link must not leave
+        // it the counter.
+        takeBackTerminal(manager);
         String link = linkFor(token);
         if (notify) sendInvite(booth, manager.email, link, true);
         ActivityLog.emit(Activity.of(Activity.BOOTH, "booth.manager_reissued").session(booth.sessionId).booth(booth.id)
@@ -238,13 +241,15 @@ public class BoothManagerService {
     /**
      * Shuts a manager out. The row stays so the console can say who used to run the
      * booth; the status is read on every request, so a phone already signed in loses the
-     * booth on its next tap rather than when its sign-in runs out.
+     * booth on its next tap rather than when its sign-in runs out. A phone they made the
+     * booth's terminal loses that too: the terminal's token is taken back.
      */
     @Transactional
     public Map<String, Object> revoke(long managerId) {
-        BoothManager manager = managers.findById(managerId)
+        BoothManager manager = managers.lockById(managerId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "부스 관리자를 찾을 수 없어요."));
         managers.revoke(manager.id);
+        takeBackTerminal(manager);
         ActivityLog.emit(Activity.of(Activity.BOOTH, "booth.manager_revoked").session(manager.sessionId)
             .booth(manager.boothId).gate(manager.gateId).summary(manager.email).put("manager", manager.id)
             .put("email", manager.email));
@@ -265,6 +270,8 @@ public class BoothManagerService {
         Booth booth = requireBooth(manager.boothId);
         Gate gate = gateId == null || gateId.isBlank() ? null : ownTerminal(booth, gateId);
         if (gate != null && !gate.id.equals(manager.gateId)) refuseIfStaffed(gate, manager.id);
+        // Moved off a terminal their phone was connected as, the phone stops being it.
+        if (gate == null || !gate.id.equals(manager.gateId)) takeBackTerminal(manager);
         managers.setGate(manager.id, gate == null ? null : gate.id);
         ActivityLog.emit(Activity.of(Activity.BOOTH, "booth.manager_assigned").session(manager.sessionId)
             .booth(manager.boothId).gate(gate == null ? null : gate.id).summary(manager.email)
@@ -280,7 +287,13 @@ public class BoothManagerService {
      * because a gate shared by two devices splits its record.
      */
     @Transactional
-    public Map<String, Object> useAsTerminal(BoothManager manager, String deviceId) {
+    public Map<String, Object> useAsTerminal(BoothManager resolved, String deviceId) {
+        // Read again under the lock a revoke or reissue takes: one landing while this runs
+        // would otherwise take back nothing, and the token would go out after it.
+        BoothManager manager = managers.lockById(resolved.id)
+            .filter(current -> !current.revoked() && current.tokenHash.equals(resolved.tokenHash))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.GONE,
+                "관리자 권한이 해지된 링크예요. 주최 측에 문의해 주세요."));
         if (!manager.claimed()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "패스키 등록을 마친 관리자만 단말을 연결할 수 있어요.");
         }
@@ -291,9 +304,27 @@ public class BoothManagerService {
         Map<String, Object> result = new LinkedHashMap<>(gateSetup.handTo(gate, deviceId,
             "이 단말은 다른 기기에서 사용 중이에요. 주최 측에 연결 해제를 요청해 주세요."));
         result.remove("direction");
+        // Remembered so it can be taken back: the token outlives the person's sign-in, and
+        // revoking them has to reach this phone as well as the booth link.
+        managers.setHandedToken(manager.id, gateSetup.tokenHmac((String) result.get("gateToken")));
         ActivityLog.emit(Activity.of(Activity.BOOTH, "booth.terminal_connected").session(manager.sessionId)
             .booth(manager.boothId).gate(gate.id).summary(manager.email).put("device", deviceId));
         return result;
+    }
+
+    /**
+     * Takes the terminal token back from a manager's own device, if it was handed one
+     * (see {@link GateSetupService#takeBack}). The terminal gets a new token and is free
+     * for the next device; the old phone is refused on its next request.
+     */
+    private void takeBackTerminal(BoothManager manager) {
+        if (manager.handedTokenHmac == null) return;
+        if (gateSetup.takeBack(manager.gateId, manager.handedTokenHmac)) {
+            ActivityLog.emit(Activity.of(Activity.BOOTH, "booth.terminal_taken_back").session(manager.sessionId)
+                .booth(manager.boothId).gate(manager.gateId).summary(manager.email).put("manager", manager.id));
+        }
+        managers.setHandedToken(manager.id, null);
+        manager.handedTokenHmac = null;
     }
 
     /** Mailed once the invitation is committed, so a rollback never leaves a live-looking link in an inbox. */

@@ -242,6 +242,27 @@ class InviteTest {
         assertEquals(HttpStatus.OK, outcome(() -> invite(inviter, "pending@example.com")));
     }
 
+    /**
+     * Recovery drops the holder so a new phone can register, which made a registered
+     * invitee look unregistered again: the inviter could then cancel - delete - a ticket
+     * somebody had taken up. Registered once stays registered for cancelling.
+     */
+    @Test void anInviteeWhoRegisteredThenRecoveredCannotBeCancelled() {
+        long sessionId = newSession(Map.of("", 2));
+        Holder inviter = holder(sessionId, "recover-host@example.com", null);
+        invite(inviter, "recovering@example.com");
+        Holder joined = accept(sessionId, "recovering@example.com");
+
+        tickets.reissue(ticketRows.findById(joined.ticketId()).orElseThrow());
+        Ticket recovered = ticketRows.findById(joined.ticketId()).orElseThrow();
+        assertFalse(recovered.claimed(), "recovery leaves the ticket for the new phone to claim");
+        assertNotNull(recovered.firstBoundAt);
+
+        assertEquals(HttpStatus.CONFLICT,
+            outcome(() -> invites.cancel(inviter.resolved(), inviter.session(), joined.ticketId())));
+        assertTrue(ticketRows.findById(joined.ticketId()).isPresent());
+    }
+
     @Test void cancellingIsCappedSoInvitingCannotLoopMail() {
         long sessionId = newSession(Map.of("", 1));
         Holder inviter = holder(sessionId, "looper@example.com", null);

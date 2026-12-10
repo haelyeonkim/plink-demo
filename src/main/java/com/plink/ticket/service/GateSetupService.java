@@ -161,6 +161,31 @@ public class GateSetupService {
         return result;
     }
 
+    /** The keyed hash of a terminal token, as the gate row keeps it. */
+    String tokenHmac(String terminalToken) {
+        return auth.hash(terminalToken);
+    }
+
+    /**
+     * Takes a terminal token back from a device it was handed to outside the setup code -
+     * a booth manager's phone - by giving the terminal a new one, and frees the gate.
+     *
+     * <p>The token is the terminal's, not the device's: any copy of it opens the
+     * terminal's routes, and once the gate has been quiet a while it lets another device
+     * take the gate over. Releasing the device alone would leave that copy working, so
+     * the token itself changes. Nothing happens when the terminal has moved on to another
+     * token since; the tablet holding that one is not the one being shut out. A tablet
+     * that shared the old token is set up again from the console, as after a rotation.
+     *
+     * @return whether the token was still the terminal's, and is not any more
+     */
+    @Transactional
+    public boolean takeBack(String gateId, String handedTokenHmac) {
+        if (gateId == null || handedTokenHmac == null) return false;
+        String token = Secrets.randomToken(24);
+        return gates.replaceTokenIf(gateId, handedTokenHmac, auth.hash(token), cipher.seal(token));
+    }
+
     /**
      * Registers a terminal and opens its setup at once, so it can be enrolled from the
      * answer. A blank id is made up: it is a name for the log, not something to invent.

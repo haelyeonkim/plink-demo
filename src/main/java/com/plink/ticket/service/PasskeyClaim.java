@@ -50,9 +50,14 @@ public class PasskeyClaim {
     public record NewPasskey(PublicKeyCredentialCreationOptions options, String userHandle) {}
 
     /**
-     * Registration options for a new person. The passkeys of whoever has claimed something
-     * sent to this contact are excluded, so a phone that already holds one refuses to make
-     * a second and the page answers the existing one instead.
+     * Registration options for a new person, excluding nobody's passkeys.
+     *
+     * <p>They used to exclude the passkeys of whoever had claimed something sent to this
+     * contact, so a phone already holding one refused a second. But nothing on a claim
+     * page proves who is reading it - a forwarded link is claimed by whoever opens it -
+     * and that list handed the credential ids of everyone found by the contact to whoever
+     * held the link. Steering somebody who already has a passkey is left to
+     * {@link #suggestion}, which says only "existing", and to the page offering that first.
      */
     public NewPasskey startNew(String email, String phone, boolean platformOnly, long timeoutMs) {
         byte[] bytes = new byte[32];
@@ -69,8 +74,6 @@ public class PasskeyClaim {
             .user(UserIdentity.builder().name(label).displayName(label).id(handle).build())
             .authenticatorSelection(selection.build())
             .timeout(timeoutMs).build());
-        options = options.toBuilder()
-            .excludeCredentials(holders.descriptors(holders.claimedByContact(email, phone))).build();
         return new NewPasskey(options, handle.getBase64Url());
     }
 

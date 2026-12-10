@@ -202,8 +202,7 @@ public class BoothManagerPasskeyService {
                     pending = new Pending(manager.id, null, true, null, request);
                     options = request.toCredentialsGetJson();
                 } else {
-                    long holderId = holder != null ? holder.id
-                        : holders.create(email, ticketService.userHandleFor(email));
+                    long holderId = holder != null ? holder.id : holderFor(email);
                     HolderRepository.Holder created = holders.findById(holderId).orElseThrow();
                     AuthenticatorSelectionCriteria selection = AuthenticatorSelectionCriteria.builder()
                         .residentKey(ResidentKeyRequirement.REQUIRED)
@@ -234,6 +233,22 @@ public class BoothManagerPasskeyService {
             return result;
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Cannot encode passkey options", e);
+        }
+    }
+
+    /**
+     * The person a new passkey is made for, made now if nobody has this address yet.
+     * Options are asked outside any transaction, so a double tap reaches here twice: the
+     * second insert meets the first one's row on the unique address and handle, and takes
+     * that row rather than failing the request.
+     */
+    private long holderFor(String email) {
+        String handle = ticketService.userHandleFor(email);
+        try {
+            return holders.create(email, handle);
+        } catch (org.springframework.dao.DataIntegrityViolationException twin) {
+            return holders.findByEmail(email).or(() -> holders.findByHandle(handle))
+                .map(found -> found.id).orElseThrow(() -> twin);
         }
     }
 

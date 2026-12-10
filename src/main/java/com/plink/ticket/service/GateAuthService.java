@@ -91,7 +91,9 @@ public class GateAuthService {
             return gate;
         }
         if (gate.boundDevice == null) {
-            gates.bindDevice(gateId, deviceId);
+            // Claimed in the statement that checks it is free: of two tablets connecting
+            // to a new gate at once, the second finds it taken rather than overwriting.
+            if (!gates.bindDeviceIfFree(gateId, deviceId)) throw inUse();
             gate.boundDevice = deviceId;
             ActivityLog.emit(Activity.of(Activity.BOOTH, "gate.device_bound").session(gate.sessionId).gate(gateId)
                 .put("device", deviceId));
@@ -103,15 +105,22 @@ public class GateAuthService {
         }
         boolean stale = gate.lastSeenAt == null
             || gate.lastSeenAt.toInstant().isBefore(Instant.now().minus(TAKEOVER_AFTER));
-        if (!stale) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "이 게이트는 다른 단말에서 사용 중이에요. 관리 화면에서 연결을 해제한 뒤 다시 시도해 주세요.");
+        if (!stale) throw inUse();
+        // Only from the device that went quiet, and only while it still is: two tablets
+        // taking over at once, or the old one waking up meanwhile, leave one holder.
+        if (!gates.takeOverDevice(gateId, deviceId, gate.boundDevice,
+                java.sql.Timestamp.from(Instant.now().minus(TAKEOVER_AFTER)))) {
+            throw inUse();
         }
         ActivityLog.emit(Activity.of(Activity.BOOTH, "gate.device_taken_over").session(gate.sessionId).gate(gateId)
             .put("device", deviceId).put("previous", gate.boundDevice));
-        gates.bindDevice(gateId, deviceId);
         gate.boundDevice = deviceId;
         return gate;
+    }
+
+    private static ResponseStatusException inUse() {
+        return new ResponseStatusException(HttpStatus.CONFLICT,
+            "이 게이트는 다른 단말에서 사용 중이에요. 관리 화면에서 연결을 해제한 뒤 다시 시도해 주세요.");
     }
 
     public static String direction(String raw) {

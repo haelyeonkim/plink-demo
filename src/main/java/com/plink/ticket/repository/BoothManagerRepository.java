@@ -32,6 +32,7 @@ public class BoothManagerRepository {
         m.holderId = rs.wasNull() ? null : holder;
         m.status = rs.getString("status");
         m.gateId = rs.getString("gate_id");
+        m.handedTokenHmac = rs.getString("handed_token_hmac");
         m.invitedAt = rs.getTimestamp("invited_at");
         m.claimedAt = rs.getTimestamp("claimed_at");
         m.lastSeenAt = rs.getTimestamp("last_seen_at");
@@ -103,6 +104,11 @@ public class BoothManagerRepository {
     /** Which booth terminal the manager answers for; null takes it away. */
     public void setGate(long id, String gateId) {
         jdbc.update("UPDATE booth_manager SET gate_id = ? WHERE id = ?", gateId, id);
+    }
+
+    /** Notes which terminal token this manager's device now carries; null once it is taken back. */
+    public void setHandedToken(long id, String tokenHmac) {
+        jdbc.update("UPDATE booth_manager SET handed_token_hmac = ? WHERE id = ?", tokenHmac, id);
     }
 
     /** A manager as a terminal card lists them. */

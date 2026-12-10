@@ -71,12 +71,6 @@ public class GateRepository {
             id, sessionId, label, zone, direction, tokenHmac, tokenCipher, tokenExpiresAt, role, boothId);
     }
 
-    /** Claims the gate for one terminal. */
-    public void bindDevice(String id, String deviceId) {
-        jdbc.update("UPDATE gate SET bound_device = ?, bound_at = CURRENT_TIMESTAMP, "
-            + "last_seen_at = CURRENT_TIMESTAMP WHERE id = ?", deviceId, id);
-    }
-
     /**
      * Claims the gate for one terminal unless another already holds it, in the statement
      * that checks: two devices asking at once cannot both come away with it.
@@ -87,6 +81,18 @@ public class GateRepository {
         return jdbc.update("UPDATE gate SET bound_device = ?, bound_at = CURRENT_TIMESTAMP, "
             + "last_seen_at = CURRENT_TIMESTAMP WHERE id = ? AND (bound_device IS NULL OR bound_device = ?)",
             deviceId, id, deviceId) == 1;
+    }
+
+    /**
+     * Hands the gate from a device that has gone quiet to another, in the statement that
+     * checks it: only while the quiet one still holds it and is still quiet.
+     *
+     * @return false when another device got there first, or the old one came back
+     */
+    public boolean takeOverDevice(String id, String deviceId, String previous, java.sql.Timestamp quietSince) {
+        return jdbc.update("UPDATE gate SET bound_device = ?, bound_at = CURRENT_TIMESTAMP, "
+            + "last_seen_at = CURRENT_TIMESTAMP WHERE id = ? AND bound_device = ? "
+            + "AND (last_seen_at IS NULL OR last_seen_at < ?)", deviceId, id, previous, quietSince) == 1;
     }
 
     /**
@@ -107,6 +113,18 @@ public class GateRepository {
         jdbc.update("UPDATE gate SET token_hmac = ?, token_cipher = ?, token_expires_at = ?, "
             + "bound_device = NULL, bound_at = NULL WHERE id = ?",
             tokenHmac, tokenCipher, tokenExpiresAt, id);
+    }
+
+    /**
+     * Replaces the token only while it is still the one given, and frees the device, in
+     * the statement that checks: a token the console has rotated since is somebody
+     * else's now, and the tablet holding it is left alone. The end date stays as set.
+     *
+     * @return false when the gate no longer carries that token
+     */
+    public boolean replaceTokenIf(String id, String expectedHmac, String tokenHmac, String tokenCipher) {
+        return jdbc.update("UPDATE gate SET token_hmac = ?, token_cipher = ?, bound_device = NULL, bound_at = NULL "
+            + "WHERE id = ? AND token_hmac = ?", tokenHmac, tokenCipher, id, expectedHmac) == 1;
     }
 
     /**
