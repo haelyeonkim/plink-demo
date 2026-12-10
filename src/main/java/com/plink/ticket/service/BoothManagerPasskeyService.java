@@ -106,7 +106,13 @@ public class BoothManagerPasskeyService {
             "부스 관리자 등록을 위한 인증번호예요.");
     }
 
-    public void verifyCode(BoothManager manager, String rawEmail, String code, HttpSession session) {
+    /**
+     * Checks the code and remembers the proven mailbox in this browser.
+     *
+     * @return which way to offer first, as a link or ticket page does: "existing" when
+     *     somebody has already claimed something sent to this address, otherwise "new"
+     */
+    public String verifyCode(BoothManager manager, String rawEmail, String code, HttpSession session) {
         if (manager.claimed()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록을 마친 초대예요. 패스키로 로그인해 주세요.");
         }
@@ -116,6 +122,7 @@ public class BoothManagerPasskeyService {
         }
         otp.verify(manager.email, purpose(manager), code);
         session.setAttribute(OTP_PREFIX + manager.id, manager.email);
+        return claim.suggestion(manager.email, null);
     }
 
     private boolean emailProven(HttpSession session, BoothManager manager) {
@@ -218,10 +225,11 @@ public class BoothManagerPasskeyService {
                                 .id(HolderRepository.decode(created.userHandle)).build())
                             .authenticatorSelection(selection)
                             .timeout(TIMEOUT_MS).build());
-                    // A phone holding the passkey of somebody who claimed something sent to
-                    // this address refuses a second one; the page then answers that one.
-                    request = request.toBuilder()
-                        .excludeCredentials(holders.descriptors(holders.claimedByContact(email, null))).build();
+                    // Excluding nobody's passkeys, as on a link or a ticket: proving the
+                    // mailbox does not make the reader everyone who claimed something sent
+                    // to it, and the list would hand them those people's credential ids.
+                    // Somebody who already has a passkey is steered by the suggestion the
+                    // code check answers with instead (see verifyCode).
                     pending = new Pending(manager.id, holderId, true, request, null);
                     options = request.toCredentialsCreateJson();
                 }
