@@ -70,7 +70,7 @@ PR #33–#38에서 의도적으로 정한 동작이다.
 
 | 브랜치 | 항목 | PR | 상태 |
 |---|---|---|---|
-| fix/audit-auth | auth-4(=links-2), auth-5, auth-6, auth-7, auth-8 | | 진행 중 |
+| fix/audit-auth | auth-4(=links-2), auth-5, auth-6, auth-7, auth-8 | #40 (V68) | 머지됨 |
 | fix/audit-ticket | ticket-1 ~ ticket-7 | | 진행 중 |
 | fix/audit-onsite | onsite-1(=auth-1), onsite-2, onsite-3(=auth-2), auth-3 | | 진행 중 |
 | fix/audit-links | links-1, links-3, links-4, links-5, links-6, links-7 | | 진행 중 |

@@ -14,7 +14,7 @@
 - 위치: src/main/java/com/plink/service/PasskeyService.java:111-123, 135-147
 - 시나리오: 비밀번호가 걸린 수신자 주소(코드)를 가진 사람이 `/api/links/s/{code}/passkey/options`에 서로 다른 비밀번호로 수백 건을 동시에 보낸다 → 모든 요청이 `limiter.blocked(...)`에서 실패 0회를 읽고 통과한 뒤 BCrypt 비교(수십 ms)를 거쳐서야 `countFailure`가 기록된다 → 코드당 10회/15분, 클라이언트당 50회 한도가 동시성만큼 무력화된다.
 - 근거: `AttemptLimiter.take()`의 주석이 바로 이 문제("Checking blocked first and counting the failure after the comparison let parallel guesses all read the same count")를 설명하고 관리자 로그인(AdminAccountService:90)은 `take/refund`로 고쳤지만(cd8d7fe), 링크 경로는 여전히 `checkAttempts()`=`blocked()` → `passwordMatches()` → `countFailure()`=`fail()` 순서다. 코드도 24자 비밀값이라 실제 위험은 주소를 이미 받은 사람(전달받은 제3자 등)으로 한정된다.
-- 상태: 중복 → auth-4
+- 상태: 중복 → auth-4, 수정됨 (#40)
 
 ### links-3. '가린 정보'(MASKED) 내보내기의 활동 로그·오류 CSV에 휴대폰 번호가 원본 그대로 나간다
 - 심각도: important
