@@ -5,10 +5,29 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.IntFunction;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -27,6 +46,7 @@ class AdminLoginTest {
     @Autowired MockMvc mvc;
     @Autowired AdminAccountService accounts;
     @Autowired AdminAccountRepository repository;
+    @MockitoSpyBean PasswordEncoder encoder;
 
     private static final String EMAIL = "owner@example.com";
     private static final String PASSWORD = "a-long-enough-password";
@@ -118,5 +138,68 @@ class AdminLoginTest {
         mvc.perform(get("/api/links").session(session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].title").value("내 링크"));
+    }
+
+    /**
+     * Signs in from many threads at once, each try with its own client address and email
+     * as given, and returns the status each one ended in.
+     */
+    private List<Integer> race(int tries, IntFunction<String> email, IntFunction<String> client) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(tries);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < tries; i++) {
+                int n = i;
+                results.add(pool.submit(() -> {
+                    MockHttpServletRequest request = new MockHttpServletRequest();
+                    request.setRemoteAddr(client.apply(n));
+                    start.await();
+                    try {
+                        accounts.signIn(email.apply(n), "not-the-password", request, new MockHttpServletResponse());
+                        return 200;
+                    } catch (ResponseStatusException refused) {
+                        HttpStatusCode status = refused.getStatusCode();
+                        return status.value();
+                    }
+                }));
+            }
+            start.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> result : results) statuses.add(result.get());
+            return statuses;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * Forty wrong passwords sent at once: only as many as the lockout allows reach the
+     * comparison, the rest are turned away before it. Counting after the comparison let
+     * all forty read "no failures yet".
+     */
+    @Test void parallelGuessesStopAtTheLockout() throws Exception {
+        String email = "parallel@example.com";
+        accounts.create(email, PASSWORD, null);
+        List<Integer> statuses = race(40, n -> email, n -> "10.1.0.1");
+        assertEquals(AdminAccountService.MAX_FAILURES, statuses.stream().filter(s -> s == 401).count(), statuses.toString());
+        assertEquals(40 - AdminAccountService.MAX_FAILURES, statuses.stream().filter(s -> s == 429).count());
+    }
+
+    /** The same for the cap a client has across every account, guessing a different address each time. */
+    @Test void parallelGuessesAcrossAccountsStopAtTheClientCap() throws Exception {
+        List<Integer> statuses = race(40, n -> "sweep" + n + "@example.com", n -> "10.1.0.2");
+        assertEquals(AdminAccountService.MAX_CLIENT_FAILURES, statuses.stream().filter(s -> s == 401).count(),
+            statuses.toString());
+        assertEquals(40 - AdminAccountService.MAX_CLIENT_FAILURES, statuses.stream().filter(s -> s == 429).count());
+    }
+
+    /** An address with no account is still put through BCrypt, so the time taken does not tell. */
+    @Test void anUnknownAddressCostsAPasswordComparison() throws Exception {
+        clearInvocations(encoder);
+        mvc.perform(post("/api/auth/login").with(csrf())
+                .contentType("application/json").content(body("nobody-timed@example.com", "some-password")))
+            .andExpect(status().isUnauthorized());
+        verify(encoder, atLeastOnce()).matches(eq("some-password"), any());
     }
 }

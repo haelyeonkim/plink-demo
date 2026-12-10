@@ -52,6 +52,8 @@ public class AdminAccountService {
      * lock everyone out.
      */
     private final int maxClientFailures;
+    /** What an unknown address is compared against, so it costs what a wrong password does. */
+    private final String unknownAccountHash;
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
     private final HttpSessionCsrfTokenRepository csrfTokens = new HttpSessionCsrfTokenRepository();
 
@@ -62,6 +64,7 @@ public class AdminAccountService {
         this.encoder = encoder;
         this.limiter = limiter;
         this.maxClientFailures = maxClientFailures;
+        this.unknownAccountHash = encoder.encode(java.util.UUID.randomUUID().toString());
     }
 
     public static String normalize(String email) {
@@ -81,18 +84,28 @@ public class AdminAccountService {
         String client = request.getRemoteAddr();
         String pair = "admin:" + email + "|" + client;
         String anyAccount = "admin-client:" + client;
-        if (limiter.blocked(pair, MAX_FAILURES)
-                || (maxClientFailures > 0 && limiter.blocked(anyAccount, maxClientFailures))) {
+        // Each try spends its attempt before the password is compared, as the email code
+        // and the gate setup code do. Checked first and counted after, forty guesses sent
+        // at once all read "none so far" and all reached the comparison.
+        boolean allowed = limiter.take(pair, MAX_FAILURES, LOCKOUT);
+        if (allowed && maxClientFailures > 0 && !limiter.take(anyAccount, maxClientFailures, LOCKOUT)) {
+            limiter.refund(pair);
+            allowed = false;
+        }
+        if (!allowed) {
             ActivityLog.emit(Activity.of(Activity.AUTH, "admin.login").failed("locked").summary(email)
                 .actor("ANON", null, email).put("email", email).always());
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                 "로그인 시도가 많아 잠시 잠겼어요. 15분 후에 다시 시도해 주세요.");
         }
         AdminAccount account = accounts.findByEmail(email).orElse(null);
-        if (account == null || password == null || password.isEmpty()
-                || !encoder.matches(password, account.passwordHash)) {
-            limiter.fail(pair, LOCKOUT);
-            if (maxClientFailures > 0) limiter.fail(anyAccount, LOCKOUT);
+        // An address with no account is still compared, against a hash no password
+        // matches, so the answer takes as long as a wrong password's and its timing does
+        // not say which addresses exist.
+        boolean matches = password != null && !password.isEmpty()
+            && encoder.matches(password, account == null ? unknownAccountHash : account.passwordHash);
+        if (account == null || !matches) {
+            // The attempts spent above are the count; a failure has nothing more to add.
             // Still counted on the row, for the record, but no longer a lock on it.
             if (account != null) accounts.recordFailure(account.id, null);
             ActivityLog.emit(Activity.of(Activity.AUTH, "admin.login")
@@ -100,6 +113,8 @@ public class AdminAccountService {
                 .actor("ANON", account == null ? null : String.valueOf(account.id), email).put("email", email).always());
             throw refuse();
         }
+        // A success was never a failure: the client's count does not keep it either.
+        if (maxClientFailures > 0) limiter.refund(anyAccount);
         limiter.clear(pair);
         accounts.recordSuccess(account.id);
         ActivityLog.emit(Activity.of(Activity.AUTH, "admin.login").summary(email)
@@ -171,6 +186,9 @@ public class AdminAccountService {
     @Transactional
     public void updatePermissions(long actorId, long id, boolean canLinks, boolean canTickets,
             boolean owner) {
+        // Owners locked before anything is read: two owners demoting each other at once
+        // would otherwise each count two and leave none.
+        accounts.lockOwners();
         AdminAccount account = accounts.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "계정을 찾을 수 없어요."));
         if (actorId == id) {
@@ -186,6 +204,8 @@ public class AdminAccountService {
 
     @Transactional
     public void delete(long actorId, long id) {
+        // As above: deleting each other at once must not leave nobody.
+        accounts.lockOwners();
         AdminAccount account = accounts.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "계정을 찾을 수 없어요."));
         if (actorId == id) {
