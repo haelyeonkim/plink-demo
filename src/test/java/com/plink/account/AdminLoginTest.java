@@ -39,7 +39,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
     "spring.datasource.url=jdbc:h2:mem:adminlogintest;DB_CLOSE_DELAY=-1",
     "spring.datasource.username=sa", "spring.datasource.password=",
-    "spring.config.import=", "plink.admin.email=", "plink.admin.password=", "plink.auth.base-url=http://localhost:3000"})
+    "spring.config.import=", "plink.admin.email=", "plink.admin.password=", "plink.auth.base-url=http://localhost:3000",
+    // Stated, not inherited: a developer's .env may turn the per-client cap off (0), and the
+    // parallel sweep below is about that cap.
+    "plink.admin.max-failures-per-client=20"})
 @AutoConfigureMockMvc
 class AdminLoginTest {
 
