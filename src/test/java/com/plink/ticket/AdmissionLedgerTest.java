@@ -666,4 +666,122 @@ class AdmissionLedgerTest {
         assertEquals("holder@example.com", mailbox.sent.get(mailbox.sent.size() - 1)[0],
             "이메일은 정규화되어 저장·발송됩니다");
     }
+
+    // --- audit 2026-12-10 ------------------------------------------------------
+
+    @Autowired com.plink.ticket.controller.GateController gateController;
+
+    /**
+     * A QR code is spent by its first scan, so a second entry code for a ticket already
+     * inside was opened afresh - the shape a shared ticket takes. Seconds after the
+     * entry, at the same door, it used to be shown as "중복 스캔" and kept out of the
+     * refusals; it is a refusal, and the grant it brought is left unspent.
+     */
+    @Test void aFreshEntryCodeForATicketInsideIsRefusedEvenAtTheSameDoor() {
+        Fixture f = new Fixture("UNLIMITED", 0, 45, 60, "LENIENT");
+        assertEquals("ADMITTED", f.scan(f.entry, "IN").get("outcome"));
+
+        Map<String, Object> second = presentations.issue(f.ticket, "IN", true);
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class,
+            () -> gateController.scan(f.entry.id, "t-" + f.entry.id, null,
+                Map.of("code", TicketCodes.code(second, 1))));
+        assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, refused.getStatusCode());
+        assertTrue(refused.getReason().contains("이미 장내에 있는"), refused.getReason());
+
+        Map<String, Object> last = ledger.recentEvents(f.sessionId, 1).get(0);
+        assertEquals("DENIED", last.get("result"), "중복 스캔이 아니라 거부로 남습니다");
+        assertEquals(f.ticket.id, ((Number) last.get("ticket_id")).longValue());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM admission_event WHERE session_id = ? "
+            + "AND result = 'DUPLICATE'", Integer.class, f.sessionId));
+        assertEquals(1, ledger.repeatedRefusals(f.sessionId, 1).size(), "반복 거부 이상 징후에 잡힙니다");
+        assertTrue(ledger.find(f.ticket.id).orElseThrow().inside());
+    }
+
+    /**
+     * A face read at a two-way door says nothing about which way its owner is going.
+     * Someone inside who stays by the camera, or passes it again, is not leaving.
+     */
+    @Test void aFaceAtATwoWayDoorNeverSignsSomeoneOut() {
+        // No cooldown, so nothing but the rule itself stands between a read and an exit.
+        Fixture f = new Fixture("UNLIMITED", 0, 45, 0, "LENIENT");
+        assertEquals("ADMITTED", f.infer(f.both).get("outcome"));
+
+        Map<String, Object> again = f.infer(f.both);
+        assertEquals("DUPLICATE", again.get("outcome"), "장내인 사람의 얼굴은 퇴장이 아닙니다");
+        assertEquals("IN", again.get("direction"));
+        assertEquals(Boolean.TRUE, again.get("inside"));
+        assertTrue(ledger.find(f.ticket.id).orElseThrow().inside());
+        assertEquals(1, ledger.find(f.ticket.id).orElseThrow().entryCount, "재입장도 소모하지 않습니다");
+
+        // Out is by QR, where the holder says so; then a face brings them back in.
+        assertEquals("EXITED", f.scan(f.both, "OUT").get("outcome"));
+        assertEquals("ADMITTED", f.infer(f.both).get("outcome"));
+
+        // A missed exit from yesterday is still forgiven by a face, as an arrival.
+        ledger.backdateInside(f.ticket.id, Timestamp.from(Instant.now().minus(30, ChronoUnit.HOURS)));
+        assertEquals("ADMITTED", f.infer(f.both).get("outcome"));
+    }
+
+    /**
+     * A gate's id can be used again once the gate is deleted, and the ledger keeps the
+     * old gate's rows. Another event's door of the same name must not inherit them.
+     */
+    @Test void aGateIdUsedAgainByAnotherEventStartsWithAnEmptyRecord() {
+        Fixture before = new Fixture("UNLIMITED", 0, 45, 0, "LENIENT");
+        String id = "g" + Secrets.randomAlnum(10);
+        gates.insert(id, before.sessionId, "정문", "메인홀", "IN", gateAuth.hash("t-" + id), null, null);
+        Gate old = gates.findById(id).orElseThrow();
+        assertEquals("ADMITTED", before.scan(old, "IN").get("outcome"));
+        ResponseStatusException refused = before.refuse(old, "IN");
+        admissions.recordDenied(old, null, "QR", refused.getReason());
+        gates.delete(id);
+
+        Fixture after = new Fixture("UNLIMITED", 0, 45, 0, "LENIENT");
+        gates.insert(id, after.sessionId, "정문", "메인홀", "IN", gateAuth.hash("t-" + id), null, null);
+        Map<String, Object> hall = ledger.byZone(after.sessionId).stream()
+            .filter(row -> "메인홀".equals(row.get("zone"))).findFirst().orElseThrow();
+        assertEquals(0, ((Number) hall.get("admitted")).intValue(), "다른 이벤트의 입장이 섞이지 않습니다");
+        assertEquals(0, ((Number) hall.get("denied")).intValue(), "다른 이벤트의 거부도 섞이지 않습니다");
+
+        // The new event's own traffic still counts there.
+        Gate reused = gates.findById(id).orElseThrow();
+        assertEquals("ADMITTED", after.scan(reused, "IN").get("outcome"));
+        assertEquals(1, insideByZone(after.sessionId).get("메인홀"));
+    }
+
+    /**
+     * The day close takes the ticket before the presence, as a gate does. The other way
+     * round, PostgreSQL's share lock for the ledger row's reference to the ticket could
+     * meet a scan holding the ticket and waiting for the presence: a deadlock.
+     */
+    @Test void theDayCloseQueuesBehindAScanOfTheSameTicket(
+            @Autowired com.plink.ticket.service.TicketMaintenance maintenance) throws Exception {
+        Fixture f = new Fixture("UNLIMITED", 0, 45, 0, "STRICT");
+        sessions.updateDayClose(f.sessionId, true, 0);
+        f.scan(f.entry, "IN");
+        ledger.backdateInside(f.ticket.id, Timestamp.from(Instant.now().minus(30, ChronoUnit.HOURS)));
+
+        org.springframework.transaction.support.TransactionTemplate tx =
+            new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        Thread scan = new Thread(() -> tx.executeWithoutResult(status -> {
+            ticketRepository.lockById(f.ticket.id);
+            locked.countDown();
+            try { release.await(5, java.util.concurrent.TimeUnit.SECONDS); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }));
+        scan.start();
+        assertTrue(locked.await(5, java.util.concurrent.TimeUnit.SECONDS));
+
+        java.util.concurrent.CompletableFuture<Void> sweep =
+            java.util.concurrent.CompletableFuture.runAsync(maintenance::closeYesterday);
+        Thread.sleep(300);
+        assertFalse(sweep.isDone(), "마감 작업은 입장권 잠금을 먼저 기다립니다");
+        assertTrue(ledger.find(f.ticket.id).orElseThrow().inside(), "기다리는 동안 상태를 건드리지 않습니다");
+        release.countDown();
+        scan.join();
+        sweep.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        assertFalse(ledger.find(f.ticket.id).orElseThrow().inside());
+    }
 }

@@ -5,7 +5,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
 import java.sql.Timestamp;
 import java.time.ZoneId;
@@ -14,6 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -30,6 +35,17 @@ public class ExportDatasets {
     private static final DateTimeFormatter CSV_TIME =
         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(DataQueryService.ZONE);
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}");
+    /**
+     * A phone number inside text: a Korean one (010-1234-5678, 02 123 4567, 01012345678)
+     * or one with a country code (+82 10-1234-5678), not a piece of a longer number or word.
+     */
+    private static final Pattern PHONE = Pattern.compile("(?<![\\w.+-])(?:"
+        + "\\+\\d{1,3}[-. ]?\\(?\\d{1,4}\\)?[-. ]?\\d{3,4}[-. ]?\\d{4}"
+        + "|\\(?0\\d{1,2}\\)?[-. ]?\\d{3,4}[-. ]?\\d{4})(?![\\w.-])");
+    /** A value that is a number and nothing else, as a ticket stores a phone (digits, maybe a +). */
+    private static final Pattern PHONE_ONLY = Pattern.compile("\\s*\\+?\\d[\\d\\- ().]*\\d\\s*");
+    /** A JSON field that holds a phone number by its name. */
+    private static final Pattern PHONE_KEY = Pattern.compile("(?i).*(phone|mobile|^tel$|휴대폰|전화|연락처).*");
     private static final ObjectMapper JSON = new ObjectMapper();
 
     public record Column(String key, String label, boolean pii, boolean defaultOn) { }
@@ -163,7 +179,7 @@ public class ExportDatasets {
         String where = range.where("a.session_id", "a.occurred_at", args) + tierFilter("t", tier, args);
         jdbc.query("SELECT a.*, t.ticket_ref, t.tier, t.seat, COALESCE(t.holder_email, t.issued_to_email) AS email, "
             + "g.label AS gate_label FROM admission_event a LEFT JOIN ticket t ON t.id = a.ticket_id "
-            + "LEFT JOIN gate g ON g.id = a.gate_id" + where + " ORDER BY a.occurred_at, a.id", rs -> {
+            + "LEFT JOIN gate g ON g.id = a.gate_id AND g.session_id = a.session_id" + where + " ORDER BY a.occurred_at, a.id", rs -> {
                 csv.add(Map.ofEntries(
                     entry("at", time(rs.getTimestamp("occurred_at"))), entry("ticketRef", rs.getString("ticket_ref")),
                     entry("email", rs.getString("email")), entry("tier", rs.getString("tier")),
@@ -282,6 +298,11 @@ public class ExportDatasets {
             numbers.add(Map.of("name", l[1], "value", value == null ? "" : l[0].equals("peakAt")
                 ? time(DataQueryService.time(String.valueOf(value))) : String.valueOf(value)));
         }
+        if (range.from() != null || range.to() != null) {
+            // The same numbers as the console's, counted the same way: by when each step happened.
+            numbers.add(Map.of("name", "기간", "value", time(range.from()) + " ~ " + time(range.to())));
+            numbers.add(Map.of("name", "기준", "value", "발급은 발급 시각, 등록은 처음 등록한 시각, 화면 열기와 입장은 그 일이 있었던 시각으로 셌어요"));
+        }
         Csv hourly = new Csv(List.of(col("at", "시간"), col("entries", "입장"), col("exits", "퇴장")), false);
         for (Object o : (List<?>) overview.get("hourly")) {
             Map<?, ?> h = (Map<?, ?>) o;
@@ -329,7 +350,14 @@ public class ExportDatasets {
 
     static String time(Timestamp at) { return at == null ? "" : CSV_TIME.format(at.toInstant()); }
 
-    /** Masks every address in a cell, and the last part of an IP. */
+    /**
+     * Masks every address and phone number in a cell, and the last part of an IP.
+     *
+     * <p>A log's JSON is read as JSON: a field named for a phone is masked whatever its
+     * form, and every other text in it is masked like free text. Free text loses what
+     * reads as a phone number (a Korean number, or one written with a country code), and
+     * a cell or JSON value that is nothing but a number long enough to be one.
+     */
     static String mask(String key, String value) {
         if (value == null || value.isEmpty()) return value;
         if ("ip".equals(key)) {
@@ -338,10 +366,56 @@ public class ExportDatasets {
             int cut = Math.max(dot, colon);
             return cut > 0 ? value.substring(0, cut + 1) + "*" : "*";
         }
-        if ("phone".equals(key)) {
-            return value.length() < 5 ? "***" : value.substring(0, 3) + "****" + value.substring(value.length() - 2);
+        if ("phone".equals(key)) return maskPhone(value);
+        if ("detail".equals(key) || "attributes".equals(key)) {
+            String trimmed = value.trim();
+            if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+                try {
+                    return JSON.writeValueAsString(maskTree(null, JSON.readTree(trimmed)));
+                } catch (RuntimeException unreadable) {
+                    // Not JSON after all: masked as text below.
+                }
+            }
         }
-        return EMAIL.matcher(value).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(TicketService.mask(m.group())));
+        return maskText(value);
+    }
+
+    /** Emails, phone numbers in running text, and a value that is a phone number on its own. */
+    static String maskText(String value) {
+        if (value == null || value.isEmpty()) return value;
+        if (wholePhone(value)) return maskPhone(value.strip());
+        String masked = EMAIL.matcher(value).replaceAll(m -> Matcher.quoteReplacement(TicketService.mask(m.group())));
+        return PHONE.matcher(masked).replaceAll(m -> Matcher.quoteReplacement(maskPhone(m.group())));
+    }
+
+    static String maskPhone(String value) {
+        return value.length() < 5 ? "***" : value.substring(0, 3) + "****" + value.substring(value.length() - 2);
+    }
+
+    private static boolean wholePhone(String value) {
+        if (!PHONE_ONLY.matcher(value).matches()) return false;
+        long digits = value.chars().filter(Character::isDigit).count();
+        return digits >= 9 && digits <= 20;
+    }
+
+    private static JsonNode maskTree(String key, JsonNode node) {
+        if (node instanceof ObjectNode object) {
+            for (String field : new ArrayList<>(object.propertyNames())) {
+                object.set(field, maskTree(field, object.get(field)));
+            }
+            return object;
+        }
+        if (node instanceof ArrayNode array) {
+            for (int i = 0; i < array.size(); i++) array.set(i, maskTree(key, array.get(i)));
+            return array;
+        }
+        boolean phoneKey = key != null && PHONE_KEY.matcher(key).matches();
+        if (node.isString()) {
+            String text = node.asString();
+            return StringNode.valueOf(phoneKey && text.indexOf('@') < 0 ? maskPhone(text) : maskText(text));
+        }
+        if (phoneKey && node.isNumber()) return StringNode.valueOf(maskPhone(node.asString()));
+        return node;
     }
 
     /** One CSV under construction: Excel-readable (BOM, CRLF), formulas defused. */
@@ -361,10 +435,9 @@ public class ExportDatasets {
             List<String> cells = new ArrayList<>(columns.size());
             for (Column c : columns) {
                 String value = row.getOrDefault(c.key(), "");
-                // Masking reaches into free text too: an address inside a log's JSON is still an address.
-                if (masked && (c.pii() || "detail".equals(c.key()) || "summary".equals(c.key()) || "body".equals(c.key()))) {
-                    value = mask(c.key(), value);
-                }
+                // Masking reaches into every cell: an address or a number inside a log's JSON, a
+                // summary, an invite's name or an organiser's own field is still personal.
+                if (masked) value = mask(c.key(), value);
                 cells.add(cell(value == null ? "" : value));
             }
             out.append(String.join(",", cells)).append("\r\n");

@@ -159,6 +159,8 @@ class FieldOpsTest {
         long anHourAgo = Instant.now().getEpochSecond() - 3600;
         openedAt(grant, anHourAgo);
         String code = TicketCodes.code(grant, 1, anHourAgo + 5, Secrets.randomAlnum(12));
+        // The doors were open then: the replay is judged at the time of the read.
+        gatesOpenedHoursAgo(sessionId, 2);
 
         assertThrows(ResponseStatusException.class, () -> admissions.admit(entry, code, "QR"),
             "온라인 경로는 여전히 신선도를 요구합니다");
@@ -319,6 +321,79 @@ class FieldOpsTest {
         jdbc.update("UPDATE presentation_session SET issued_at = ?, expires_at = ? WHERE id = ?",
             Timestamp.from(Instant.ofEpochSecond(epochSeconds)),
             Timestamp.from(Instant.ofEpochSecond(epochSeconds + 90)), grant.get("grantId"));
+    }
+
+    private void gatesOpenedHoursAgo(long sessionId, int hours) {
+        jdbc.update("UPDATE event_session SET gate_opens_at = ? WHERE id = ?",
+            Timestamp.from(Instant.now().minus(hours, ChronoUnit.HOURS)), sessionId);
+    }
+
+    /** In live, out live, back in through a terminal that had lost the network. */
+    private Ticket leftFortyMinutesAgo(long sessionId, Gate entry, Gate exit) {
+        Ticket ticket = boundTicket(sessionId);
+        admissions.admit(entry, TicketCodes.code(presentations.issue(ticket, "IN", true), 1), "QR");
+        admissions.admit(exit, TicketCodes.code(presentations.issue(ticket, "OUT", true), 1), "QR");
+        Timestamp left = Timestamp.from(Instant.now().minus(40, ChronoUnit.MINUTES));
+        jdbc.update("UPDATE ticket_presence SET last_exit_at = ?, last_event_at = ? WHERE ticket_id = ?",
+            left, left, ticket.id);
+        return ticket;
+    }
+
+    /**
+     * Out at 10:00 with a 30-minute re-entry window, back in at 10:20 through a terminal
+     * that had lost the network, synced at 10:40. The re-entry happened inside its
+     * window; judged at the sync it was refused as late, and the person was left
+     * "outside" while standing in the hall.
+     */
+    @Test void aReplayedReentryIsJudgedWhenItHappenedNotWhenItSynced() {
+        long sessionId = newSession();
+        gatesOpenedHoursAgo(sessionId, 2);
+        sessions.updatePolicy(sessionId, "UNLIMITED", 0, 30, 0, true, "LENIENT");
+        Gate entry = gate(sessionId, "IN");
+        Gate exit = gate(sessionId, "OUT");
+        Ticket ticket = leftFortyMinutesAgo(sessionId, entry, exit);
+
+        Map<String, Object> grant = presentations.issue(ticket, "IN", true);
+        long twentyMinutesAgo = Instant.now().getEpochSecond() - 20 * 60;
+        openedAt(grant, twentyMinutesAgo - 10);
+        String code = TicketCodes.code(grant, 1, twentyMinutesAgo, Secrets.randomAlnum(12));
+
+        Map<String, Object> replayed = offline.replay(entry, List.of(Map.of("code", code,
+            "capturedAt", Instant.ofEpochSecond(twentyMinutesAgo + 2).toString())));
+        assertEquals(1, replayed.get("applied"), String.valueOf(replayed.get("conflicts")));
+        assertEquals(0, replayed.get("flagged"));
+
+        com.plink.ticket.model.Presence presence = ledger.find(ticket.id).orElseThrow();
+        assertTrue(presence.inside(), "실제로 장내입니다");
+        long sinceSeconds = Instant.now().getEpochSecond() - presence.insideSince.toInstant().getEpochSecond();
+        assertTrue(sinceSeconds > 19 * 60 && sinceSeconds < 21 * 60,
+            "입장 시각은 읽힌 때로 남습니다: " + sinceSeconds + "초 전");
+        Map<String, Object> row = jdbc.queryForMap("SELECT offline, occurred_at FROM admission_event "
+            + "WHERE ticket_id = ? AND result = 'ADMITTED' ORDER BY id DESC LIMIT 1", ticket.id);
+        assertEquals(Boolean.TRUE, row.get("OFFLINE"), "오프라인 기록으로 표시됩니다");
+        long rowAgo = Instant.now().getEpochSecond() - ((Timestamp) row.get("OCCURRED_AT")).toInstant().getEpochSecond();
+        assertTrue(rowAgo > 19 * 60, "원장도 읽힌 때로 남습니다: " + rowAgo + "초 전");
+    }
+
+    /**
+     * The terminal's word on when it read a code is held to the code's own signed time:
+     * a capture time claimed from before the code existed cannot stretch a window.
+     */
+    @Test void aClaimedCaptureTimeCannotReachBeforeTheCode() {
+        long sessionId = newSession();
+        gatesOpenedHoursAgo(sessionId, 2);
+        sessions.updatePolicy(sessionId, "UNLIMITED", 0, 30, 0, true, "LENIENT");
+        Gate entry = gate(sessionId, "IN");
+        Gate exit = gate(sessionId, "OUT");
+        Ticket ticket = leftFortyMinutesAgo(sessionId, entry, exit);
+
+        // Signed just now, claimed to have been read half an hour ago.
+        Map<String, Object> grant = presentations.issue(ticket, "IN", true);
+        Map<String, Object> replayed = offline.replay(entry, List.of(Map.of("code", TicketCodes.code(grant, 1),
+            "capturedAt", Instant.now().minus(35, ChronoUnit.MINUTES).toString())));
+        assertEquals(0, replayed.get("applied"));
+        assertEquals(1, replayed.get("flagged"));
+        assertFalse(ledger.find(ticket.id).orElseThrow().inside());
     }
 
     @Test void contradictionsAreFlaggedNotForcedIntoTheState() {

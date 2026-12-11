@@ -39,6 +39,34 @@ class ContentImportServiceTest {
         });
     }
 
+    /** Structured data often names images by path; each is made absolute, or left out alone. */
+    @Test
+    void resolvesRelativeImageAddressesAgainstThePage() {
+        String html = """
+            <html><head><script type="application/ld+json">
+              [{"@type":"VisualArtwork","name":"Rooted","image":"/media/w1.jpg"},
+               {"@type":"VisualArtwork","name":"Protocol","image":"//cdn.gallery.example/w2.jpg"},
+               {"@type":"VisualArtwork","name":"Sibling","image":{"url":"w3.jpg"}},
+               {"@type":"VisualArtwork","name":"Inline","image":"data:image/png;base64,AAAA"},
+               {"@type":"VisualArtwork","name":"Absolute","image":"http://other.example/w5.jpg"}]
+            </script></head></html>
+            """;
+        List<Map<String, String>> works = castWorks(castMap(
+            importer.fromHtml(html, "https://gallery.example/rooms/autumn").get("body")).get("artworks"));
+        assertThat(works).extracting(work -> work.get("image")).containsExactly(
+            "https://gallery.example/media/w1.jpg", "https://cdn.gallery.example/w2.jpg",
+            "https://gallery.example/rooms/w3.jpg", "", "http://other.example/w5.jpg");
+
+        String artlogic = """
+            <html><body><script>
+              window.pv_data = {"rows":[{"artist":"A","title":"Paper","img_url_medium":"//cdn.artlogic.example/p.jpg"}]};
+            </script></body></html>
+            """;
+        assertThat(castWorks(castMap(importer.fromHtml(artlogic, "https://privateviews.artlogic.net/example")
+            .get("body")).get("artworks")).get(0).get("image")).isEqualTo("https://cdn.artlogic.example/p.jpg");
+        assertThat(ContentImportService.imageUrl("https://gallery.example/", "javascript:alert(1)")).isEmpty();
+    }
+
     @Test
     void blocksLoopbackUrlBeforeRequestingIt() {
         assertThatThrownBy(() -> importer.fromUrl("http://127.0.0.1/admin"))
