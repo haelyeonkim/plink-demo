@@ -864,6 +864,59 @@ class ConsoleOperationsTest {
         assertThrows(ResponseStatusException.class, () -> otp.verify(email, "TEST", right));
     }
 
+    /** Moves every code sent to this address back past the resend interval. */
+    private void resendLater(String email) {
+        jdbc.update("UPDATE email_otp SET created_at = ? WHERE email = ?",
+            java.sql.Timestamp.from(java.time.Instant.now().minus(java.time.Duration.ofMinutes(2))), email);
+    }
+
+    private HttpStatus guess(String email, String code) {
+        try {
+            otp.verify(email, "TEST", code);
+            return HttpStatus.OK;
+        } catch (ResponseStatusException refused) {
+            return HttpStatus.valueOf(refused.getStatusCode().value());
+        }
+    }
+
+    /**
+     * A new code every minute must not start the guessing over: across the codes sent in
+     * a day the tries are capped, and once they are spent no further code is sent.
+     */
+    @Test void freshCodesDoNotStartTheGuessingOver() {
+        String email = "resend-" + Secrets.randomAlnum(6).toLowerCase(java.util.Locale.ROOT) + "@example.com";
+        int perCode = 5;
+        for (int round = 0; round < 20 / perCode; round++) {
+            otp.issue(email, "TEST", "인증번호", "테스트");
+            String right = mailbox.lastCode().orElseThrow();
+            String wrong = right.equals("000000") ? "111111" : "000000";
+            for (int i = 0; i < perCode; i++) assertEquals(HttpStatus.BAD_REQUEST, guess(email, wrong));
+            assertEquals(HttpStatus.TOO_MANY_REQUESTS, guess(email, wrong));
+            resendLater(email);
+        }
+        int sent = mailbox.sent.size();
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class,
+            () -> otp.issue(email, "TEST", "인증번호", "테스트"));
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, refused.getStatusCode());
+        assertEquals(sent, mailbox.sent.size(), "더 이상 인증번호를 보내지 않습니다");
+        // Another purpose for the same address keeps its own count.
+        otp.issue(email, "OTHER", "인증번호", "테스트");
+    }
+
+    /** Asking again a few times and mistyping now and then still ends in a proven mailbox. */
+    @Test void aFewResendsAndTyposStillVerify() {
+        String email = "typo-" + Secrets.randomAlnum(6).toLowerCase(java.util.Locale.ROOT) + "@example.com";
+        for (int round = 0; round < 3; round++) {
+            otp.issue(email, "TEST", "인증번호", "테스트");
+            String right = mailbox.lastCode().orElseThrow();
+            assertEquals(HttpStatus.BAD_REQUEST, guess(email, right.equals("000000") ? "111111" : "000000"));
+            assertEquals(HttpStatus.BAD_REQUEST, guess(email, right.equals("222222") ? "333333" : "222222"));
+            resendLater(email);
+        }
+        otp.issue(email, "TEST", "인증번호", "테스트");
+        assertEquals(HttpStatus.OK, guess(email, mailbox.lastCode().orElseThrow()));
+    }
+
     // --- event policy ---------------------------------------------------------------
 
     /** A save with one bad value saves nothing, not the fields that came before it. */

@@ -230,6 +230,77 @@ class LinkSecurityTest {
             .andExpect(status().isOk());
     }
 
+    @Autowired com.plink.service.PasskeyService passkeys;
+
+    /**
+     * Asks for options from many threads at once, each with the code and client given,
+     * and returns the status each one ended in.
+     */
+    private java.util.List<Integer> race(int tries, java.util.function.IntFunction<String> code, String client)
+            throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(tries);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            java.util.List<java.util.concurrent.Future<Integer>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < tries; i++) {
+                int n = i;
+                results.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        passkeys.start(code.apply(n), "guess-" + n, null, client, new MockHttpSession());
+                        return 200;
+                    } catch (org.springframework.web.server.ResponseStatusException refused) {
+                        return refused.getStatusCode().value();
+                    }
+                }));
+            }
+            start.countDown();
+            java.util.List<Integer> statuses = new java.util.ArrayList<>();
+            for (var result : results) statuses.add(result.get(30, java.util.concurrent.TimeUnit.SECONDS));
+            return statuses;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * Twenty wrong passwords sent at once at one address: only as many as the cap allows
+     * reach the comparison. Counting after the comparison let all of them read "none yet".
+     */
+    @Test void parallelGuessesAtOneAddressStopAtTheCap() throws Exception {
+        long linkId = createLink("{\"originalUrl\":\"https://example.com/p\",\"password\":\"right-one\"}")
+            .get("id").asLong();
+        String code = issue(linkId, "parallel@example.com");
+        java.util.List<Integer> statuses = race(20, n -> code, "10.40.0.1");
+        assertEquals(3, statuses.stream().filter(s -> s == 403).count(), statuses.toString());
+        assertEquals(17, statuses.stream().filter(s -> s == 429).count(), statuses.toString());
+    }
+
+    /** The same for the cap one client has across addresses, guessing at a different one each time. */
+    @Test void parallelGuessesAcrossAddressesStopAtTheClientCap() throws Exception {
+        long linkId = createLink("{\"originalUrl\":\"https://example.com/q\",\"password\":\"right-one\"}")
+            .get("id").asLong();
+        java.util.List<String> codes = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) codes.add(issue(linkId, "parallel-sweep" + i + "@example.com"));
+        java.util.List<Integer> statuses = race(20, codes::get, "10.40.0.2");
+        assertEquals(6, statuses.stream().filter(s -> s == 403).count(), statuses.toString());
+        assertEquals(14, statuses.stream().filter(s -> s == 429).count(), statuses.toString());
+    }
+
+    /** The right password gives back what it spent: a person who gets in is not counted against. */
+    @Test void openingWithTheRightPasswordIsNotCounted() throws Exception {
+        long linkId = createLink("{\"originalUrl\":\"https://example.com/r\",\"password\":\"right-one\"}")
+            .get("id").asLong();
+        String code = issue(linkId, "returning@example.com");
+        for (int i = 0; i < 5; i++) {
+            options(code, "right-one", new MockHttpSession()).andExpect(status().isOk());
+        }
+        for (int i = 0; i < 2; i++) {
+            options(code, "wrong-" + i, new MockHttpSession()).andExpect(status().isForbidden());
+        }
+        options(code, "right-one", new MockHttpSession()).andExpect(status().isOk());
+    }
+
     @Test void aWallClockDeadlineIsReadInTheVenueZone() throws Exception {
         long bare = createLink("{\"originalUrl\":\"https://example.com/g\",\"expiresAt\":\"2026-05-01 18:00:00\"}")
             .get("id").asLong();

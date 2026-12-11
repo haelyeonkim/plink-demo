@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import Toast from '@shared/components/Toast';
 import { ApiError } from '../ticket/api';
 import { passkeyError, supportsPasskeys, type CeremonyStage } from '../ticket/passkey';
+import { preferredChoice, type ClaimChoice } from '@shared/passkeyClaim';
 import {
   boothPasskey, fetchInvite, managerClient, requestBoothOtp, verifyBoothOtp, type BoothInvite,
 } from '../booth/api';
@@ -115,6 +116,9 @@ function BoothSignIn({ token, invite, claim, onSignedIn, onError, onNotice, onLo
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<CeremonyStage | null>(null);
+  // Which way the passkey step offers first, from the code check's answer: somebody who
+  // already has a Passlink passkey answers it rather than making a second.
+  const [preferred, setPreferred] = useState<ClaimChoice>('new');
   const passkeys = supportsPasskeys();
 
   async function guard(action: () => Promise<void>) {
@@ -133,14 +137,21 @@ function BoothSignIn({ token, invite, claim, onSignedIn, onError, onNotice, onLo
     onNotice('인증번호를 보냈어요. 메일함을 확인해 주세요.');
   });
   const checkCode = () => guard(async () => {
-    await verifyBoothOtp(token, email.trim(), code);
+    const checked = await verifyBoothOtp(token, email.trim(), code);
+    const choice = preferredChoice(checked.suggest);
+    setPreferred(choice);
     setStep('passkey');
-    onNotice('이메일 확인이 끝났어요. 이제 이 기기에 패스키를 등록해 주세요.');
+    onNotice(choice === 'existing'
+      ? '이메일 확인이 끝났어요. 이제 가지고 있는 패스키로 확인해 주세요.'
+      : '이메일 확인이 끝났어요. 이제 이 기기에 패스키를 등록해 주세요.');
   });
-  const ceremony = () => guard(async () => {
-    await boothPasskey(token, setStage);
+  const ceremony = (choice: ClaimChoice = 'new') => guard(async () => {
+    await boothPasskey(token, setStage, choice);
     onSignedIn();
   });
+  const other: ClaimChoice = preferred === 'new' ? 'existing' : 'new';
+  const choiceLabel = (choice: ClaimChoice) =>
+    choice === 'new' ? '이 휴대폰에 패스키 등록하기' : '내 패스키로 확인하기';
 
   return (
     <section className="page-section page-tight ticket-page booth-manager">
@@ -182,11 +193,14 @@ function BoothSignIn({ token, invite, claim, onSignedIn, onError, onNotice, onLo
                 onClick={() => { setStep('email'); setCode(''); }}>이메일 다시 입력</button>
             </form>
           )}
-          {step === 'passkey' && (
-            <button className="btn-primary" type="button" onClick={() => void ceremony()} disabled={busy || !passkeys}>
-              {stage ? STAGE_TEXT[stage] : '이 휴대폰에 패스키 등록하기'}
+          {step === 'passkey' && (<>
+            <button className="btn-primary" type="button" onClick={() => void ceremony(preferred)} disabled={busy || !passkeys}>
+              {stage ? STAGE_TEXT[stage] : choiceLabel(preferred)}
             </button>
-          )}
+            <button className="claim-other" type="button" onClick={() => void ceremony(other)} disabled={busy || !passkeys}>
+              {other === 'existing' ? '이미 패스링크 패스키가 있어요' : '처음이에요 · 새로 만들기'}
+            </button>
+          </>)}
         </>) : (<>
           <p className="hint-text">이 부스를 관리하려면 등록한 패스키로 로그인해 주세요.</p>
           <button className="btn-primary" type="button" onClick={() => void ceremony()} disabled={busy || !passkeys}>

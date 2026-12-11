@@ -107,19 +107,30 @@ public class PasskeyService {
     /**
      * Guessing is limited twice: per address issued, so one link cannot be worked at from
      * many places, and per client, so one client cannot work through many links.
+     *
+     * <p>Each try spends its attempts here, before the password is compared, as the
+     * administrator sign-in does. Checked first and counted after, guesses sent at once all
+     * read "none so far" and all reached the comparison. A try that turns out not to be a
+     * failure gives them back with {@link #refundAttempts}.
      */
-    private void checkAttempts(String code, String client) {
+    private void takeAttempts(String code, String client) {
+        String perCode = "link-code:" + code;
+        boolean allowed = limiter.take(perCode, maxFailuresPerCode, ATTEMPT_WINDOW);
         // 0 turns the per-client cap off: behind a proxy that does not pass the visitor's
         // address on, every visitor is one client and the cap would shut them all out.
-        if (limiter.blocked("link-code:" + code, maxFailuresPerCode)
-                || (maxFailuresPerClient > 0 && limiter.blocked("link-client:" + client, maxFailuresPerClient))) {
+        if (allowed && maxFailuresPerClient > 0
+                && !limiter.take("link-client:" + client, maxFailuresPerClient, ATTEMPT_WINDOW)) {
+            limiter.refund(perCode);
+            allowed = false;
+        }
+        if (!allowed) {
             throw fail(HttpStatus.TOO_MANY_REQUESTS, "시도가 너무 많아요. 15분 뒤에 다시 시도해 주세요.");
         }
     }
 
-    private void countFailure(String code, String client) {
-        limiter.fail("link-code:" + code, ATTEMPT_WINDOW);
-        if (maxFailuresPerClient > 0) limiter.fail("link-client:" + client, ATTEMPT_WINDOW);
+    private void refundAttempts(String code, String client) {
+        limiter.refund("link-code:" + code);
+        if (maxFailuresPerClient > 0) limiter.refund("link-client:" + client);
     }
 
     /**
@@ -132,18 +143,26 @@ public class PasskeyService {
             HttpSession session) {
         // Only one outstanding ceremony per browser session. Starting again replaces the old challenge.
         synchronized (session) { session.removeAttribute(PENDING); }
-        checkAttempts(code, client);
-        LinkRecipient recipient = recipients.findByCode(code).orElse(null);
-        if (recipient == null) {
-            countFailure(code, client);
-            throw fail(HttpStatus.NOT_FOUND, "링크를 찾을 수 없어요.");
-        }
-        ProtectedLink link = links.findById(recipient.linkId)
-            .orElseThrow(() -> fail(HttpStatus.NOT_FOUND, "링크를 찾을 수 없어요."));
-        checkAvailable(link, recipient);
-        if (!linkService.passwordMatches(link, password)) {
-            countFailure(code, client);
-            throw fail(HttpStatus.FORBIDDEN, "비밀번호를 확인해 주세요.");
+        takeAttempts(code, client);
+        // An unknown address and a wrong password keep the attempts they spent; anything
+        // else (a link that is gone, the right password) gives them back.
+        boolean failed = false;
+        LinkRecipient recipient;
+        try {
+            recipient = recipients.findByCode(code).orElse(null);
+            if (recipient == null) {
+                failed = true;
+                throw fail(HttpStatus.NOT_FOUND, "링크를 찾을 수 없어요.");
+            }
+            ProtectedLink link = links.findById(recipient.linkId)
+                .orElseThrow(() -> fail(HttpStatus.NOT_FOUND, "링크를 찾을 수 없어요."));
+            checkAvailable(link, recipient);
+            if (!linkService.passwordMatches(link, password)) {
+                failed = true;
+                throw fail(HttpStatus.FORBIDDEN, "비밀번호를 확인해 주세요.");
+            }
+        } finally {
+            if (!failed) refundAttempts(code, client);
         }
         Pending pending;
         String options;
