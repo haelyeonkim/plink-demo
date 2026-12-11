@@ -94,3 +94,9 @@ PR #33–#38에서 의도적으로 정한 동작이다.
 
 - 2026-12-10: P0 완료. P1(에이전트 5개)과 P2(기능 점검 에이전트)를 동시에 시작했다. 에이전트가 중간에 끊기면 findings 파일의 `진행:` 줄을 보고, 남은 범위만 새 에이전트에 맡긴다.
 - 2026-12-10: P1 완료 (auth 8, ticket 7, onsite 3, links 7, frontend 5; 중복 3). P4 수정 에이전트 5개 시작. P2 진행 중.
+- 2026-12-11: 사용량 한도(5시간)로 에이전트 4개가 중단됐다. 작업은 각 worktree에 남아 있다.
+  - links: `.claude/worktrees/agent-a40b53960c88e3eed` (fix/audit-links, 커밋 775405d, push 안 됨)
+  - ticket: `.claude/worktrees/agent-a77e66ada61388b17` (fix/audit-ticket, 커밋 297328a, 전체 테스트 전)
+  - onsite: `.claude/worktrees/agent-ae1362c5ae95e8803` (fix/audit-onsite, 커밋되지 않은 변경 + V70)
+  - P2: scratchpad `func/`, 백엔드 18080과 프런트 18091이 아직 떠 있음, 시나리오 4부터
+  세션도 끊겼다면 각 worktree에서 diff를 보고 남은 일만 새 에이전트에 맡긴다.
