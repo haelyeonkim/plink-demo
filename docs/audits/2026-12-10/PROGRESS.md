@@ -49,8 +49,8 @@ PR #33–#38에서 의도적으로 정한 동작이다.
 
 - [x] P0 준비: 이 문서, 작업 폴더, 메모리 포인터
 - [x] P1 정적 리뷰: 영역별 에이전트 5개 (아래 표)
-- [ ] P2 기능 점검: 로컬 H2 백엔드와 프런트를 Playwright로 실제 흐름대로 돌려 본다 → `findings/functional.md`
-- [ ] P3 검증·분류: 각 항목을 직접 확인한다. `상태: 확인됨 / 오탐 / 보류`로 표시한다.
+- [x] P2 기능 점검: 로컬 H2 백엔드와 프런트를 Playwright로 실제 흐름대로 돌려 본다 → `findings/functional.md`
+- [x] P3 검증·분류: 각 항목을 직접 확인한다. `상태: 확인됨 / 오탐 / 보류`로 표시한다.
 - [ ] P4 수정: 영역별 브랜치 → PR → 머지. `상태: 수정됨 (#PR)`로 표시한다.
 - [ ] P5 최종 검증: 전체 테스트와 프런트 빌드를 돌린다.
 - [ ] P6 사용자 보고: 배포 여부를 묻는다.
@@ -64,18 +64,18 @@ PR #33–#38에서 의도적으로 정한 동작이다.
 | findings/onsite.md | 부스, 부스 매니저, 쿠폰(발급·사용·무효·복원·선택), 라이브 소켓, 현장 단말 | 완료 |
 | findings/links.md | 보호 링크, 작품 요청, 데이터 콘솔, 활동 로그, 통계, 마이그레이션 V1–V67 | 완료 |
 | findings/frontend.md | frontend/apps/link, frontend/apps/ticket, frontend/shared | 완료 |
-| findings/functional.md | P2 기능 점검 결과 | 대기 |
+| findings/functional.md | P2 기능 점검 결과 | 완료 (8/8 통과, minor 3) |
 
 ### P4 수정 배정 (에이전트별 worktree 브랜치 → PR, 머지는 조정자가 순서대로)
 
 | 브랜치 | 항목 | PR | 상태 |
 |---|---|---|---|
 | fix/audit-auth | auth-4(=links-2), auth-5, auth-6, auth-7, auth-8 | #40 (V68) | 머지됨 |
-| fix/audit-ticket | ticket-1 ~ ticket-7 | | 진행 중 |
-| fix/audit-onsite | onsite-1(=auth-1), onsite-2, onsite-3(=auth-2), auth-3 | | 진행 중 |
-| fix/audit-links | links-1, links-3, links-4, links-5, links-6, links-7 | | 진행 중 |
+| fix/audit-ticket | ticket-1 ~ ticket-7 | #42 | 머지됨 |
+| fix/audit-onsite | onsite-1(=auth-1), onsite-2, onsite-3(=auth-2), auth-3 | #43 (V69) | 머지됨 |
+| fix/audit-links | links-1, links-3, links-4, links-5, links-6, links-7 | #41 | 머지됨 |
 | fix/audit-frontend | frontend-1 ~ frontend-5 | #39 | 머지됨 |
-| (P2 결과에 따라 추가) | functional-* | | 대기 |
+| fix/audit-functional | functional-1, functional-3 (functional-2 = ticket-2) | | 진행 중 |
 
 에이전트가 끊기면: 원격 브랜치에 push된 커밋과 findings 상태를 보고 남은 항목만 새 에이전트에 맡긴다.
 
@@ -100,3 +100,4 @@ PR #33–#38에서 의도적으로 정한 동작이다.
   - onsite: `.claude/worktrees/agent-ae1362c5ae95e8803` (fix/audit-onsite, 커밋되지 않은 변경 + V70)
   - P2: scratchpad `func/`, 백엔드 18080과 프런트 18091이 아직 떠 있음, 시나리오 4부터
   세션도 끊겼다면 각 worktree에서 diff를 보고 남은 일만 새 에이전트에 맡긴다.
+- 2026-12-11: 재개 후 #41(links, 기간 없을 때 등록 수는 현재 기준으로 조정), #42(ticket), #43(onsite, V70→V69로 번호 변경) 머지. P2 완료. functional-1·3 수정 중.

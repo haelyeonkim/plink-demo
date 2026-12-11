@@ -7,21 +7,21 @@
 - 위치: src/main/java/com/plink/ticket/service/AdmissionService.java:90, src/main/java/com/plink/ticket/live/LiveSnapshots.java:98, src/main/java/com/plink/ticket/live/LiveEvents.java:140
 - 시나리오: 입장권 링크(미등록 입장권이면 패스키 없이, 등록 입장권이면 본인 패스키 확인 후)로 `/ws/tickets/{sessionId}/{token}` 소켓을 연다 → 같은 행사에서 누가 게이트를 통과할 때마다 `OCCUPANCY` 메시지가 이 소켓에도 오고, 그 안의 `recent`에 최근 30건의 `ticket_id, ticket_ref, seat, direction, gate_id, gate_label, method, result, reason, occurred_at`가 들어 있다. 관람객 한 명이 다른 관람객들의 좌석·입퇴장 시각·거절 사유를 실시간으로 받는다.
 - 근거: `AdmissionService.announce()`가 `live.publish(session.id, "OCCUPANCY", snapshots.occupancy(session.id))`를 부르고, `LiveSnapshots.occupancy()`는 `result.put("recent", admissions.recentEvents(sessionId, 30))`를 넣는다(`AdmissionRepository.recentEvents`는 위 컬럼을 SELECT). `LiveEvents.publish()`는 `fanOut(sessionId, text, everyone())`로 보내는데, 보유자 소켓(`TicketSocketHandler`)과 콘솔 소켓(`ConsoleSocketHandler`)이 같은 `listeners.get(sessionId)` 집합에 `events.join(sessionId, socket)`으로 들어가 있어 필터가 없다. `TicketMaintenance`(123, 141행)의 자동 퇴장도 같은 방송을 한다. `publishForTicket`의 주석("the phone in the next queue ... never learns that seat B-12 just walked in")이 의도한 격리가 OCCUPANCY 경로에서 깨진다. 프런트(`TicketPage.tsx`)가 OCCUPANCY를 무시해도 데이터는 이미 전송된다. 콘솔 전용 이벤트(OCCUPANCY)는 TICKET_KEY가 없는 소켓에만 보내야 한다.
-- 상태: 중복 → onsite-1
+- 상태: 중복 → onsite-1, 수정됨 (#43)
 
 ### auth-2. 미등록 상태에서 열어 둔 입장권 소켓이, 다른 사람이 등록한 뒤에도 그 입장권의 이동·쿠폰 이벤트를 계속 받는다
 - 심각도: minor
 - 위치: src/main/java/com/plink/ticket/live/TicketSocketHandler.java:56-66, src/main/java/com/plink/ticket/service/TicketPasskeyService.java:281-301
 - 시나리오: 전달된 입장권 링크를 가진 A가 입장권이 미등록일 때 소켓을 연다(`ticket.claimed()`가 false라 VIEW_UNTIL 없이 TICKET_KEY만 붙음). 이후 원래 받을 사람 B가 같은 링크로 패스키를 등록한다. A의 소켓은 닫히지 않고, B의 입장권에 대한 `MOVEMENT`(좌석·게이트·시각), `PRESENCE`, `COUPON`을 무기한 계속 받는다. 등록된 입장권은 "패스키를 확인한 브라우저에만 보인다"는 규칙을 소켓이 우회한다.
 - 근거: 핸드셰이크 때만 `ticket.claimed()`를 보고 VIEW_UNTIL_KEY를 붙인다. `LiveEvents.fanOut`은 VIEW_UNTIL_KEY가 있을 때만 만료를 검사하므로 키가 없는 소켓은 영원히 통과한다. 등록(`TicketPasskeyService.attach` → `tickets.bind`)은 `live.dropTicket`을 부르지 않는다(`dropTicket` 호출은 `TicketService.rotate` 한 곳뿐). Origin 검사는 브라우저 밖의 클라이언트에는 의미가 없어 링크만 있으면 수동으로 열 수 있다. 등록 시 해당 입장권의 기존 소켓을 `dropTicket`으로 닫거나, 미등록 소켓에는 per-ticket 이벤트를 보내지 않아야 한다.
-- 상태: 중복 → onsite-3
+- 상태: 중복 → onsite-3, 수정됨 (#43)
 
 ### auth-3. 콘솔 실시간 소켓은 로그아웃·권한 회수·계정 삭제 뒤에도 열린 채로 계속 이벤트를 받는다
 - 심각도: minor
 - 위치: src/main/java/com/plink/ticket/live/ConsoleSocketHandler.java:33-56
 - 시나리오: TICKETS 권한이 있는 관리자가 콘솔을 열어 둔 상태에서 소유자가 그 계정의 TICKETS 권한을 빼거나 계정을 삭제(또는 비밀번호 재설정)한다. 다음 HTTP 요청은 `AdminSessionCheck`로 막히지만, 이미 열린 `/ws/admin/sessions/{id}` 소켓은 닫히지 않아 모든 입장권의 MOVEMENT(좌석·게이트·시각)와 OCCUPANCY를 계속 받는다. 로그아웃해도 마찬가지다.
 - 근거: 권한 검사는 `afterConnectionEstablished`의 `allowed(socket)` 한 번뿐이고, `LiveEvents.fanOut`은 콘솔 소켓(TICKET_KEY 없음)을 재검증하지 않는다. 로그아웃 핸들러나 `AdminSessionCheck`, `AdminAccountService.updatePermissions/delete/resetPassword` 어디에도 콘솔 소켓을 닫는 코드가 없다. auth-1의 TICKET_KEY 문제와 달리 이것은 연결 후 권한 변경의 문제다.
-- 상태: 확인됨, fix/audit-onsite에 배정
+- 상태: 수정됨 (#43)
 
 ### auth-4. 링크 비밀번호 시도 제한은 여전히 "검사 후 계수" 방식이라 병렬 요청으로 한도를 넘는다
 - 심각도: minor
