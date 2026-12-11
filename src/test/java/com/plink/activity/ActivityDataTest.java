@@ -335,9 +335,10 @@ class ActivityDataTest {
             .andExpect(jsonPath("$.kpis.issued").value(1))
             .andExpect(jsonPath("$.kpis.bound").value(1))
             .andExpect(jsonPath("$.kpis.admittedPeople").value(1));
+        // Without a range it is who holds a registration now: the recovered ticket is one to chase.
         mvc.perform(get("/api/admin/data/overview").param("sessionId", String.valueOf(sessionId)).with(admin(true)))
             .andExpect(jsonPath("$.kpis.issued").value(3))
-            .andExpect(jsonPath("$.kpis.bound").value(3));
+            .andExpect(jsonPath("$.kpis.bound").value(2));
         String summary = datasets.build("SUMMARY", List.of(), ExportDatasets.AGGREGATE,
             DataQueryService.Range.of(sessionId, day.toString(), day.plus(1, ChronoUnit.DAYS).toString()), null).get(0).content();
         assertThat(summary).contains("발급,1\r\n").contains("등록,1\r\n").contains("입장한 사람,1\r\n").contains("기준,");
