@@ -59,21 +59,28 @@ export interface TicketRow {
   inviteQuotaEffective?: number;
 }
 
-/** Whether an event is still ahead, is today, or has been, by the calendar day. */
 /**
  * Where an event stands. One that runs over days is on from its start until its last day
  * closes; one without days is on the day it starts.
+ *
+ * Days are the venue's (Seoul), turning over at the event's closing hour as the gates do -
+ * not the browser's: a console in another zone, or one open at 1 a.m. before a 2 a.m.
+ * close, would otherwise call an event that is still admitting people over.
  */
-export function eventWhen(startsAt: string, endsAt?: string | null): 'upcoming' | 'today' | 'past' {
-  const start = new Date(startsAt);
-  const day = (d: Date) => d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate();
-  const today = day(new Date());
+export function eventWhen(startsAt: string, endsAt?: string | null, dayCloseHour = 0): 'upcoming' | 'today' | 'past' {
+  const HOUR = 3_600_000;
+  const day = (ms: number) => Math.floor((ms + VENUE_OFFSET - dayCloseHour * HOUR) / (24 * HOUR));
+  const start = day(Date.parse(startsAt));
+  const today = day(Date.now());
   if (endsAt) {
-    if (Date.now() >= new Date(endsAt).getTime()) return 'past';
-    return day(start) <= today ? 'today' : 'upcoming';
+    if (Date.now() >= Date.parse(endsAt)) return 'past';
+    return start <= today ? 'today' : 'upcoming';
   }
-  return day(start) === today ? 'today' : day(start) < today ? 'past' : 'upcoming';
+  return start === today ? 'today' : start < today ? 'past' : 'upcoming';
 }
+
+/** The venue's offset from UTC: Seoul, which keeps no summer time. */
+const VENUE_OFFSET = 9 * 3_600_000;
 
 /** What the ticket itself is: issued, claimed by a person, or switched off. */
 export function ticketState(row: TicketRow): { label: string; tone: string } {

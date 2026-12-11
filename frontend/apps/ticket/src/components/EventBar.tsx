@@ -19,7 +19,7 @@ export default function EventBar({ session, sessions, tab, issued, inside, gates
   session: SessionRow; sessions: SessionRow[]; tab: ConsoleTab;
   issued: number; inside: number; gatesUp: number; gatesAll: number; liveState: LiveState;
 }) {
-  const when = eventWhen(session.startsAt, session.scheduleEndsAt);
+  const when = eventWhen(session.startsAt, session.scheduleEndsAt, session.dayCloseHour);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { setOpen(false); }, [session.id, tab]);
