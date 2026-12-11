@@ -353,6 +353,44 @@ class FaceTrackTest {
         assertEquals(other.id, faces.identify(session, capture("kappa"), null, "g1").ticketId);
     }
 
+    /**
+     * Re-issuing a link is how a ticket someone else registered first is taken back. The
+     * face that person enrolled goes with their binding: left behind, it would still walk
+     * them in at a camera once the rightful holder registered again.
+     */
+    @Test void reissuingFromTheConsoleForgetsTheFaceOfThePreviousRegistration() {
+        long sessionId = newSession();
+        Ticket ticket = boundTicket(sessionId, "first-come@example.com");
+        faces.consent(ticket, "first-come@example.com", true);
+        faces.enrol(ticket, capture("first-come"));
+        EventSession session = tickets.requireSession(sessionId);
+        assertEquals(ticket.id, faces.identify(session, capture("first-come"), null, "g1").ticketId);
+
+        tickets.reissueForConsole(ticket.id, false);
+
+        assertTrue(faceRepository.findByTicket(ticket.id).isEmpty(), "이전 등록의 얼굴은 삭제됩니다");
+        assertTrue(faceRepository.activeConsent(ticket.id).isEmpty(), "동의도 철회됩니다");
+        // The rightful holder registers again; the old face must not match any more.
+        ticketRepository.bind(ticket.id, holderFor("rightful@example.com"), "rightful@example.com");
+        assertThrows(ResponseStatusException.class,
+            () -> faces.identify(session, capture("first-come"), null, "g1"));
+        assertTrue(faceRepository.recentAttempts(sessionId, 5).stream()
+            .anyMatch(row -> "REISSUE".equals(row.get("stage"))), "삭제한 일은 기록에 남습니다");
+    }
+
+    @Test void theHoldersOwnRecoveryForgetsTheFaceToo() {
+        long sessionId = newSession();
+        Ticket ticket = boundTicket(sessionId, "recovering@example.com");
+        faces.consent(ticket, "recovering@example.com", true);
+        faces.enrol(ticket, capture("recovering"));
+
+        tickets.reissue(ticket);
+
+        assertTrue(faceRepository.findByTicket(ticket.id).isEmpty());
+        assertTrue(faceRepository.activeConsent(ticket.id).isEmpty());
+        assertEquals(0, faceRepository.countEnrolled(sessionId));
+    }
+
     @Test void anUnboundTicketCannotEnrolAFace() {
         long sessionId = newSession();
         Map<String, Object> issued = tickets.issue(sessionId, "nobody@example.com", "B-1", null);

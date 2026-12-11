@@ -179,7 +179,7 @@ public class ExportDatasets {
         String where = range.where("a.session_id", "a.occurred_at", args) + tierFilter("t", tier, args);
         jdbc.query("SELECT a.*, t.ticket_ref, t.tier, t.seat, COALESCE(t.holder_email, t.issued_to_email) AS email, "
             + "g.label AS gate_label FROM admission_event a LEFT JOIN ticket t ON t.id = a.ticket_id "
-            + "LEFT JOIN gate g ON g.id = a.gate_id" + where + " ORDER BY a.occurred_at, a.id", rs -> {
+            + "LEFT JOIN gate g ON g.id = a.gate_id AND g.session_id = a.session_id" + where + " ORDER BY a.occurred_at, a.id", rs -> {
                 csv.add(Map.ofEntries(
                     entry("at", time(rs.getTimestamp("occurred_at"))), entry("ticketRef", rs.getString("ticket_ref")),
                     entry("email", rs.getString("email")), entry("tier", rs.getString("tier")),

@@ -54,6 +54,18 @@ public class AdmissionRepository {
         record(ticketId, sessionId, direction, gateId, method, result, reason, grantId, operator, offline, flagged);
     }
 
+    /**
+     * A movement a terminal recorded offline and the server has now replayed: marked as
+     * offline, and dated to when it happened rather than when the terminal reconnected.
+     */
+    public void appendCaptured(Long ticketId, Long sessionId, String direction, String gateId, String method,
+            String result, String reason, String grantId, Timestamp occurredAt) {
+        jdbc.update("INSERT INTO admission_event (ticket_id, session_id, direction, gate_id, method, result, "
+            + "reason, presentation_session_id, offline, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?)",
+            ticketId, sessionId, direction, gateId, method, result, reason, grantId, occurredAt);
+        record(ticketId, sessionId, direction, gateId, method, result, reason, grantId, null, true, false);
+    }
+
     /** The same movement on the service's one time line. */
     private static void record(Long ticketId, Long sessionId, String direction, String gateId, String method,
             String result, String reason, String grantId, String operator, boolean offline, boolean flagged) {
@@ -124,9 +136,17 @@ public class AdmissionRepository {
     }
 
     public void markInside(long ticketId, int entryCount, int reentryCount, String gateId) {
-        jdbc.update("UPDATE ticket_presence SET state = 'INSIDE', entry_count = ?, reentry_count = ?, "
-            + "inside_since = CURRENT_TIMESTAMP, last_event_at = CURRENT_TIMESTAMP, last_gate_id = ?, "
-            + "updated_at = CURRENT_TIMESTAMP WHERE ticket_id = ?", entryCount, reentryCount, gateId, ticketId);
+        markInside(ticketId, entryCount, reentryCount, gateId, null);
+    }
+
+    /** @param at when the entry happened, or null for now: a replayed offline entry is dated to its capture. */
+    public void markInside(long ticketId, int entryCount, int reentryCount, String gateId, Timestamp at) {
+        String when = at == null ? "CURRENT_TIMESTAMP" : "?";
+        String sql = "UPDATE ticket_presence SET state = 'INSIDE', entry_count = ?, reentry_count = ?, "
+            + "inside_since = " + when + ", last_event_at = " + when + ", last_gate_id = ?, "
+            + "updated_at = CURRENT_TIMESTAMP WHERE ticket_id = ?";
+        if (at == null) jdbc.update(sql, entryCount, reentryCount, gateId, ticketId);
+        else jdbc.update(sql, entryCount, reentryCount, at, at, gateId, ticketId);
     }
 
     /**
@@ -161,9 +181,17 @@ public class AdmissionRepository {
     }
 
     public void markOutside(long ticketId, String gateId) {
-        jdbc.update("UPDATE ticket_presence SET state = 'OUTSIDE', inside_since = NULL, "
-            + "last_exit_at = CURRENT_TIMESTAMP, last_event_at = CURRENT_TIMESTAMP, last_gate_id = ?, "
-            + "updated_at = CURRENT_TIMESTAMP WHERE ticket_id = ?", gateId, ticketId);
+        markOutside(ticketId, gateId, null);
+    }
+
+    /** @param at when the exit happened, or null for now: a replayed offline exit is dated to its capture. */
+    public void markOutside(long ticketId, String gateId, Timestamp at) {
+        String when = at == null ? "CURRENT_TIMESTAMP" : "?";
+        String sql = "UPDATE ticket_presence SET state = 'OUTSIDE', inside_since = NULL, "
+            + "last_exit_at = " + when + ", last_event_at = " + when + ", last_gate_id = ?, "
+            + "updated_at = CURRENT_TIMESTAMP WHERE ticket_id = ?";
+        if (at == null) jdbc.update(sql, gateId, ticketId);
+        else jdbc.update(sql, at, at, gateId, ticketId);
     }
 
     /**
@@ -201,7 +229,7 @@ public class AdmissionRepository {
     public List<Map<String, Object>> ticketEvents(long ticketId, int limit) {
         return jdbc.query(
             "SELECT e.direction, e.gate_id, g.label AS gate_label, e.method, e.result, e.reason, e.occurred_at "
-            + "FROM admission_event e LEFT JOIN gate g ON g.id = e.gate_id "
+            + "FROM admission_event e LEFT JOIN gate g ON g.id = e.gate_id AND g.session_id = e.session_id "
             + "WHERE e.ticket_id = ? ORDER BY e.id DESC LIMIT ?",
             (rs, n) -> {
                 // Named here rather than left to the driver, which spells column labels
@@ -225,7 +253,7 @@ public class AdmissionRepository {
             "SELECT e.ticket_id, t.ticket_ref, t.seat, e.direction, e.gate_id, g.label AS gate_label, "
             + "e.method, e.result, e.reason, e.occurred_at "
             + "FROM admission_event e "
-            + "LEFT JOIN gate g ON g.id = e.gate_id "
+            + "LEFT JOIN gate g ON g.id = e.gate_id AND g.session_id = e.session_id "
             + "LEFT JOIN ticket t ON t.id = e.ticket_id "
             + "WHERE e.session_id = ? ORDER BY e.id DESC LIMIT ?", sessionId, limit);
     }
@@ -243,7 +271,7 @@ public class AdmissionRepository {
             + "SUM(CASE WHEN e.result = 'DENIED' THEN 1 ELSE 0 END) AS denied, "
             + "SUM(CASE WHEN e.result = 'DUPLICATE' THEN 1 ELSE 0 END) AS duplicate, "
             + "MAX(e.occurred_at) AS last_at "
-            + "FROM admission_event e LEFT JOIN gate g ON g.id = e.gate_id "
+            + "FROM admission_event e LEFT JOIN gate g ON g.id = e.gate_id AND g.session_id = e.session_id "
             + "WHERE e.session_id = ? AND e.gate_id IS NOT NULL "
             + "GROUP BY e.gate_id ORDER BY COUNT(*) DESC", sessionId);
     }
@@ -270,7 +298,7 @@ public class AdmissionRepository {
             + "SELECT COALESCE(g.zone, '(미지정)') AS zone, g.id AS gate_id, "
             + "CASE WHEN e.result = 'ADMITTED' THEN 1 ELSE 0 END AS admitted, 0 AS exited, "
             + "CASE WHEN e.result = 'DENIED' THEN 1 ELSE 0 END AS denied, e.occurred_at AS happened_at "
-            + "FROM gate g LEFT JOIN admission_event e ON e.gate_id = g.id "
+            + "FROM gate g LEFT JOIN admission_event e ON e.gate_id = g.id AND e.session_id = g.session_id "
             // Booth terminals hand things over rather than move people, so the place
             // they stand is not a place with a crowd in it.
             + "WHERE g.session_id = ? AND g.role = 'ADMISSION' "
@@ -281,7 +309,7 @@ public class AdmissionRepository {
             + "FROM admission_event x "
             + "JOIN admission_event a ON a.id = (SELECT MAX(p.id) FROM admission_event p "
             + "WHERE p.ticket_id = x.ticket_id AND p.result = 'ADMITTED' AND p.id < x.id) "
-            + "JOIN gate g ON g.id = a.gate_id "
+            + "JOIN gate g ON g.id = a.gate_id AND g.session_id = x.session_id "
             + "WHERE x.session_id = ? AND x.result = 'EXITED' AND g.role = 'ADMISSION'"
             + ") movements GROUP BY zone ORDER BY 1", sessionId, sessionId);
     }

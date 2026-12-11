@@ -112,7 +112,39 @@ public class PresentationService {
     public static class Verified {
         public final Grant grant;
         public final long counter;
-        public Verified(Grant grant, long counter) { this.grant = grant; this.counter = counter; }
+        /** The time the phone signed into the code: when it was on the holder's screen. */
+        public final Instant signedAt;
+        public Verified(Grant grant, long counter) { this(grant, counter, null); }
+        public Verified(Grant grant, long counter, Instant signedAt) {
+            this.grant = grant;
+            this.counter = counter;
+            this.signedAt = signedAt;
+        }
+    }
+
+    /**
+     * When a movement a terminal queued offline is to be judged: the time the terminal
+     * says it read the code, held to what the signed code allows. A code is on screen for
+     * one rotation, so the read cannot be before it was minted nor more than a rotation
+     * and a scan after it, and nothing is judged in the future. The code's own time is
+     * already within {@code offline-max-minutes} of now, which bounds how far back this
+     * can reach. Without a readable capture time, the code's time is the answer.
+     */
+    public Instant capturedAt(Verified verified, String claimed) {
+        Instant now = Instant.now();
+        Instant signed = verified.signedAt == null ? now : verified.signedAt;
+        Instant earliest = signed.minusSeconds(properties.getClockSkewSeconds());
+        Instant latest = signed.plusSeconds(properties.getCodePeriodSeconds() + SCAN_GRACE_SECONDS);
+        if (latest.isAfter(now)) latest = now;
+        Instant at;
+        try {
+            at = claimed == null || claimed.isBlank() ? signed : Instant.parse(claimed.trim());
+        } catch (java.time.format.DateTimeParseException unreadable) {
+            at = signed;
+        }
+        if (at.isBefore(earliest)) at = earliest;
+        if (at.isAfter(latest)) at = latest;
+        return at;
     }
 
     /**
@@ -208,7 +240,7 @@ public class PresentationService {
         }
         if (counter <= grant.lastCounter) throw deny("이미 지난 코드예요.");
         if (!nonces.tryUse(nonce)) throw deny("이미 사용한 코드예요.");
-        return new Verified(grant, counter);
+        return new Verified(grant, counter, Instant.ofEpochSecond(seconds));
     }
 
     public void consume(Grant grant, long counter) {

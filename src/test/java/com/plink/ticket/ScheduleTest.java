@@ -255,4 +255,35 @@ class ScheduleTest {
         for (int i = 0; i < 801; i++) tooMany.add(Map.of("date", java.time.LocalDate.parse("2030-01-01").plusDays(i).toString()));
         assertEquals(HttpStatus.BAD_REQUEST, status(() -> schedule.saveDays(id, tooMany)));
     }
+
+    @Autowired com.plink.ticket.service.SessionPolicyService policies;
+
+    /**
+     * 18:00 to 02:00 is a night when the day turns at four; turned at midnight, the same
+     * hours close eight hours before they open and nobody could come in that day. The
+     * new hour is refused, with the day that would break, and nothing is changed.
+     */
+    @Test void aNewTurnOfTheDayThatBreaksAScheduledDayIsRefused() {
+        long id = sessions.insert("밤 공연 " + Secrets.randomAlnum(6), null, Timestamp.from(at("2030-06-01T18:00")), null);
+        sessions.updateDayClose(id, false, 4);
+        schedule.saveDays(id, List.of(
+            Map.of("date", "2030-06-01", "label", "DAY 1", "opensAt", "18:00", "closesAt", "02:00")));
+        Ticket ticket = ticket(id, null);
+        assertEquals(Optional.empty(), schedule.refusal(event(id), ticket, at("2030-06-01T23:00")));
+
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class,
+            () -> policies.update(id, Map.of("dayCloseHour", 0)));
+        assertEquals(HttpStatus.BAD_REQUEST, HttpStatus.valueOf(refused.getStatusCode().value()));
+        assertTrue(refused.getReason().contains("2030-06-01"), refused.getReason());
+        assertTrue(refused.getReason().contains("입장 마감"), refused.getReason());
+        assertEquals(4, event(id).dayCloseHour, "기준 시각은 그대로입니다");
+        assertEquals(Optional.empty(), schedule.refusal(event(id), ticket, at("2030-06-01T23:00")));
+
+        // An hour the day's times still fit is taken as before.
+        policies.update(id, Map.of("dayCloseHour", 5));
+        assertEquals(5, event(id).dayCloseHour);
+        // As is the same hour sent again with the rest of the form.
+        policies.update(id, Map.of("dayCloseHour", 5, "dayCloseExit", true));
+        assertTrue(event(id).dayCloseExit);
+    }
 }
