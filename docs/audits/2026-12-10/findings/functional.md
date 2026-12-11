@@ -32,7 +32,7 @@
 - 재현: 판매 완료된 작품을 담은 작품 링크를 새 수신자가 패스키로 연다 → 작품 카드의 버튼을 본다.
 - 기대 / 실제: 누를 수 없는 버튼은 흐리게 보여야 한다. / `구매 의사 전달`(btn-primary)은 opacity 0.5로 흐려지지만 `홀딩 요청`(btn-secondary)은 `disabled`인데도 opacity 1로 활성 버튼과 똑같이 보여 눌러도 아무 반응이 없다. `.btn-secondary:disabled` 스타일이 없다. 같은 줄에서 `관심 있음`·`홀딩 요청`이 `구매 의사 전달`보다 12px 안쪽에서 시작해 정렬도 어긋난다 (스크린샷 `func/shots/s3c-sold-artwork-buttons.png`, `s3-buyer2-after-sale.png`).
 - 관련 코드(추정): frontend/apps/link/src/components/ArtworkRequests.tsx:128-132, frontend/shared/src/base.css:111 (btn-primary만 :disabled 스타일)
-- 상태: 확인됨, fix/audit-functional
+- 상태: 수정됨 (#44)
 
 ### functional-2. 오프라인으로 쌓인 입장 기록이 스캔 시각이 아니라 동기화 시각으로 저장됨
 - 심각도: minor
@@ -46,4 +46,4 @@
 - 재현: 브라우저 시간대가 UTC인 콘솔에서 시작 시각이 UTC 기준 어제인(= 서울 기준 오늘) 일정 없는 이벤트를 연다. 이 점검에서는 시작 12-10 17:37Z(서울 12-11 02:37) 이벤트를 12-11 00:50Z(서울 09:50)에 열었다.
 - 기대 / 실제: 게이트가 같은 시각에 입장을 받아 주고 있으므로(서버는 `venue-zone` Asia/Seoul과 `dayCloseHour`로 판정) 콘솔도 '오늘'로 봐야 한다. / 상단 바가 '종료'로 표시되고, `EventNav`의 '지금 장내 N명' 배지처럼 `when === 'today'`에 묶인 표시가 사라진다 (`func/shots/s7-stats-after.png`). 서울 시간대 브라우저에서도 `dayCloseHour`(예: 새벽 2시 마감)가 있는 이벤트는 자정부터 마감 시각까지 같은 어긋남이 생긴다.
 - 관련 코드(추정): frontend/apps/ticket/src/console/model.ts:67-76 (`getFullYear/getDate` = 브라우저 로컬 날짜, 이벤트의 시간대·마감 시각 무시)
-- 상태: 확인됨, fix/audit-functional
+- 상태: 수정됨 (#44)
