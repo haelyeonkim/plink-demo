@@ -94,6 +94,14 @@ public class TicketProperties {
     public String getVenueZone() { return venueZone; }
     public void setVenueZone(String v) { this.venueZone = v; }
     public java.time.ZoneId venueZoneId() { return java.time.ZoneId.of(venueZone); }
+    /**
+     * A moment as a mail tells it to a person: on the venue's clock, in words, like
+     * "2026년 5월 1일 (금) 18:00" - never the server's zone, which may be UTC.
+     */
+    public String mailTime(java.time.Instant at) {
+        return java.time.format.DateTimeFormatter.ofPattern("yyyy년 M월 d일 (E) HH:mm", java.util.Locale.KOREAN)
+            .withZone(venueZoneId()).format(at);
+    }
     public int getGateSetupHours() { return gateSetupHours; }
     public void setGateSetupHours(int v) { this.gateSetupHours = v; }
     public int getPresentationTtlSeconds() { return presentationTtlSeconds; }

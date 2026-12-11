@@ -357,6 +357,27 @@ class ArtworkRequestTest {
                 .content(json.writeValueAsString(command("WITHDRAW", s.version()))))
             .andExpect(status().isOk()).andExpect(jsonPath("$.purchaseIntent").value(false));
     }
+    /** A new request puts the row back to UNREAD; a dialog opened before it must not save "done" over it. */
+    @Test void aNewRequestMakesAnOpenProcessingDialogStale() throws Exception {
+        Reader r = ownedReader("local:998");
+        var s = act(r, "INTEREST", 0);
+        String base = "/api/links/artwork-requests/" + s.id() + "/work";
+        mvc.perform(post(base).with(AdminArtworkTest.admin(false)).with(csrf()).contentType("application/json")
+            .content("{\"workVersion\":0,\"processingState\":\"DONE\",\"assignee\":\"\",\"internalNote\":\"\"}"))
+            .andExpect(status().isNoContent());
+        // The operator opens the dialog at workVersion 1; meanwhile the recipient asks to buy.
+        act(r, "PURCHASE", s.version());
+        assertThat(jdbc.queryForObject("SELECT processing_state FROM artwork_request WHERE id=?", String.class, s.id()))
+            .isEqualTo("UNREAD");
+        mvc.perform(post(base).with(AdminArtworkTest.admin(false)).with(csrf()).contentType("application/json")
+            .content("{\"workVersion\":1,\"processingState\":\"DONE\",\"assignee\":\"\",\"internalNote\":\"메모\"}"))
+            .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT processing_state FROM artwork_request WHERE id=?", String.class, s.id()))
+            .isEqualTo("UNREAD");
+        mvc.perform(post(base).with(AdminArtworkTest.admin(false)).with(csrf()).contentType("application/json")
+            .content("{\"workVersion\":2,\"processingState\":\"CONTACTING\",\"assignee\":\"\",\"internalNote\":\"메모\"}"))
+            .andExpect(status().isNoContent());
+    }
     @Test void approvingAHoldLeavesAnotherRecipientsPurchaseIntentUntouched() {
         Reader holder = reader();
         Reader buyer = reader(holder.delivery().link().getOwnerSub(), holder.artwork());

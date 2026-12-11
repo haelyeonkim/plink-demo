@@ -344,8 +344,12 @@ public class ArtworkRequestService {
                 case "PURCHASE" -> "purchase_at";
                 default -> null;
             };
+            // Back to UNREAD is a change to the staff's own fields, so their version moves too: a
+            // processing dialog opened before this request arrived must not save its old state over it.
+            // A request created by this very action has never been on anyone's screen.
             jdbc.update("UPDATE artwork_request SET first_requested_at=COALESCE(first_requested_at,CURRENT_TIMESTAMP), "
                 + "requested_at=CURRENT_TIMESTAMP, processing_state='UNREAD'"
+                + (before.version() > 0 ? ", work_version=work_version+1" : "")
                 + (timeColumn == null ? "" : ", " + timeColumn + "=CURRENT_TIMESTAMP") + " WHERE id=?", before.id());
         }
         // Named, so the shared activity log reads without looking the ids up.

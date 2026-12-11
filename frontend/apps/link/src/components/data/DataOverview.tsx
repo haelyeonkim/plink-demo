@@ -121,7 +121,11 @@ export default function DataOverview() {
     ['부스 쿠폰 사용', k.couponsRedeemed, true],
   ] : [];
   const funnelMax = Math.max(1, ...funnel.map(([, value]) => value));
-  const unbound = k ? Math.max(0, k.issued - k.bound) : 0;
+  // With a range every step is counted by when it happened, so the steps are not one group
+  // of tickets narrowing down: a ticket issued earlier can register or come in during it.
+  const ranged = Boolean(period.from || period.to);
+  const funnelEmpty = ranged ? funnel.every(([, value]) => value === 0) : k?.issued === 0;
+  const unbound = k && !ranged ? Math.max(0, k.issued - k.bound) : 0;
 
   return (
     <>
@@ -168,7 +172,8 @@ export default function DataOverview() {
         <div className={`data-overview${loading ? ' is-loading' : ''}`} aria-busy={loading}>
           <section aria-label="핵심 지표" className="kpi-grid">
             <div className="kpi"><span>발급</span><b>{num(k.issued)}</b><small>초대로 발급 {num(k.invited)}</small></div>
-            <div className="kpi"><span>등록</span><b>{num(k.bound)}</b><small>발급의 {percent(k.bound, k.issued)}</small></div>
+            <div className="kpi"><span>등록</span><b>{num(k.bound)}</b>
+              <small>{ranged ? '이 기간에 처음 등록' : `발급의 ${percent(k.bound, k.issued)}`}</small></div>
             <div className="kpi"><span>입장한 사람</span><b>{num(k.admittedPeople)}</b><small>재입장 {num(k.reentries)}회</small></div>
             <div className="kpi"><span>최대 동시 체류</span><b>{num(k.peakInside)}</b>
               <small>{k.peakAt ? `${clock(k.peakAt)} 무렵` : '아직 기록이 없어요'}</small></div>
@@ -190,8 +195,8 @@ export default function DataOverview() {
             </section>
 
             <section aria-labelledby="overview-funnel" className="data-card">
-              <h3 id="overview-funnel">발급에서 입장까지</h3>
-              {k.issued === 0 ? <p className="data-empty">아직 발급한 입장권이 없어요.</p> : (
+              <h3 id="overview-funnel">{ranged ? '이 기간의 발급 · 등록 · 입장' : '발급에서 입장까지'}</h3>
+              {funnelEmpty ? <p className="data-empty">{ranged ? '이 기간에는 기록이 없어요.' : '아직 발급한 입장권이 없어요.'}</p> : (
                 <>
                   <ol className="funnel">
                     {funnel.map(([label, value, soft]) => (
@@ -201,6 +206,7 @@ export default function DataOverview() {
                       </li>
                     ))}
                   </ol>
+                  {ranged && <p className="data-note">단계마다 그 일이 이 기간에 있었던 수예요. 앞서 발급한 입장권도 이 기간에 등록 · 입장했으면 세요.</p>}
                   {(k.mailFailed > 0 || unbound > 0) && (
                     <p className="data-note">
                       {[k.mailFailed > 0 && `메일을 못 받은 ${num(k.mailFailed)}명`, unbound > 0 && `등록 안 한 ${num(unbound)}명`]
