@@ -24,6 +24,14 @@ public class EmailOtpService {
     static final Duration TTL = Duration.ofMinutes(10);
     static final Duration RESEND_INTERVAL = Duration.ofSeconds(60);
     static final int MAX_ATTEMPTS = 5;
+    /**
+     * Attempts across every code sent to one address for one purpose in {@link #ATTEMPT_WINDOW}.
+     * Each code allows {@link #MAX_ATTEMPTS}, but a new one every minute would otherwise
+     * start the count again, without end; a person who mistypes now and then, or asks for
+     * a code a few times, stays far below it.
+     */
+    static final int MAX_ATTEMPTS_PER_WINDOW = 20;
+    static final Duration ATTEMPT_WINDOW = Duration.ofHours(24);
 
     private final EmailOtpRepository repository;
     private final EmailSender mail;
@@ -52,6 +60,15 @@ public class EmailOtpService {
         if (previous.isPresent()
                 && previous.get().createdAt.toInstant().isAfter(Instant.now().minus(RESEND_INTERVAL))) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "잠시 후에 다시 요청해 주세요.");
+        }
+        // No new code once the recent ones have used up the allowance: the code still
+        // outstanding keeps only the tries it has left, so the total stays bounded.
+        if (repository.attemptsSince(email, purpose, Timestamp.from(Instant.now().minus(ATTEMPT_WINDOW)))
+                >= MAX_ATTEMPTS_PER_WINDOW) {
+            ActivityLog.emit(Activity.of(Activity.AUTH, "otp.sent").failed("locked").summary(email)
+                .put("email", email).put("purpose", purpose).always());
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                "인증번호를 너무 여러 번 시도했어요. 24시간 뒤에 다시 요청해 주세요.");
         }
         repository.consumeAll(email, purpose);
         String code = String.format("%06d", random.nextInt(1_000_000));

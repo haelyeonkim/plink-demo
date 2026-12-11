@@ -3,7 +3,7 @@ import jsQR from 'jsqr';
 import Toast from '@shared/components/Toast';
 import {
   ApiError, gateFaceChallenge, gateFaceScan, gateGrantConfirm, gateGrantScan, gateInfo,
-  gateRenew, gateScan, gateSync,
+  gateRenew, gateScan, gateSync, unreachable,
 } from '../ticket/api';
 import { captureFrames } from '../ticket/camera';
 import { terminalClient } from '../booth/api';
@@ -263,8 +263,8 @@ export default function GateScanner() {
     return `${kind} ${clockText()} · ${where}${round}`;
   }, [gate]);
 
-  const submit = useCallback(async (code: string) => {
-    if (inFlight.current || Date.now() < restUntil.current) return;
+  /** Sends one read code and puts the answer on screen. Only {@link submit} calls it. */
+  const send = useCallback(async (code: string) => {
     inFlight.current = true;
     // An answer that arrives after the operator switched modes belongs to the old mode.
     const generation = modeGeneration.current;
@@ -319,13 +319,16 @@ export default function GateScanner() {
       // A transport failure is not a refusal: the visitor is in front of us and the
       // read was real, so it is queued and replayed when the network returns. Only an
       // entry can be replayed later; giving or using a coupon needs the counter's choice.
-      if (err instanceof TypeError && (giving || gate?.role === 'BOOTH')) {
+      // A 5xx is the same thing seen through the proxy - the backend restarting or
+      // down - and not the server saying no.
+      const offline = unreachable(err);
+      if (offline && (giving || gate?.role === 'BOOTH')) {
         announce({
           tone: 'deny', headline: '연결 안 됨',
           detail: '서버에 연결되지 않아 쿠폰을 처리하지 못했어요. 연결을 확인하고 다시 비춰 주세요.',
           ledger: ledgerLine('보류 안 함'),
         });
-      } else if (err instanceof TypeError) {
+      } else if (offline) {
         const events = [...readQueue(gateId.trim()), { code, method: 'QR', capturedAt: new Date().toISOString() }];
         writeQueue(gateId.trim(), events);
         setQueued(events.length);
@@ -347,6 +350,17 @@ export default function GateScanner() {
     }
   }, [gateId, gateToken, gate, giving, announce, ledgerLine, refreshOffers]);
 
+  /**
+   * Offers a read code to the terminal. A code turned away - an answer still on screen,
+   * a read still on its way - is not taken, and the camera loop does not count it as
+   * seen, so the next person's code is read as soon as the terminal is free.
+   */
+  const submit = useCallback((code: string): boolean => {
+    if (inFlight.current || Date.now() < restUntil.current) return false;
+    void send(code);
+    return true;
+  }, [send]);
+
   /** Hands over what the counter chose, or says why it could not. */
   const confirmPick = useCallback(async () => {
     if (!picking || sending) return;
@@ -366,6 +380,14 @@ export default function GateScanner() {
       }
       refreshOffers();
     } catch (err) {
+      if (unreachable(err)) {
+        announce({
+          tone: 'deny', headline: '연결 안 됨',
+          detail: '서버에 연결되지 않아 쿠폰을 처리하지 못했어요. 연결을 확인하고 다시 비춰 주세요.',
+          ledger: ledgerLine('보류 안 함'),
+        });
+        return;
+      }
       announce({
         tone: 'deny', headline: grant ? '부여 못 함' : '사용 못 함',
         detail: err instanceof Error ? err.message
@@ -519,11 +541,16 @@ export default function GateScanner() {
           const pixels = context.getImageData(0, 0, target.width, target.height);
           const found = jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'dontInvert' });
           if (found?.data) {
+            // As in useQrReader: only a code the terminal took counts as seen. One turned
+            // away while it rests is offered again on the next frame, not three seconds on.
             const now = Date.now();
             const repeat = found.data === lastCode.current.code && now - lastCode.current.at < 3000;
-            if (!repeat) {
+            if (repeat) {
+              // Seen again: the window moves on, so a code held up through the rest is
+              // one read, not a duplicate the moment the rest ends.
+              lastCode.current.at = now;
+            } else if (submitRef.current(found.data)) {
               lastCode.current = { code: found.data, at: now };
-              void submitRef.current(found.data);
             }
           }
         }
