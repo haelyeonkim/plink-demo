@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
-  ApiError, fetchCommunity, fetchInvites, presentCoupon, fetchFaceStatus, fetchTicket, fetchVenue, presentTicket, reissueTicket,
+  ApiError, fetchCommunity, fetchInvites, presentCoupon, fetchFaceStatus, fetchTicket, fetchVenue, presentTicket, reissueTicket, unreachable,
   type CommunitySummary, type InviteView, type TicketCoupon, type TicketSchedule, type TicketView, type VenueView,
 } from '../ticket/api';
 import { coarsePosition, passkeyError, runCeremony, supportsPasskeys, type CeremonyStage } from '../ticket/passkey';
@@ -116,6 +116,10 @@ export default function TicketPage() {
   const { sessionId = '', token = '' } = useParams<{ sessionId: string; token: string }>();
   const [ticket, setTicket] = useState<TicketView | null>(null);
   const [loadError, setLoadError] = useState('');
+  // A ticket is on screen and the last re-read of it could not reach the server. The
+  // page keeps what it has - the entry code is minted on the phone - and says so quietly.
+  const [offline, setOffline] = useState(false);
+  const loaded = useRef(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -206,14 +210,21 @@ export default function TicketPage() {
         readAgain.current = false;
         try {
           const view = await fetchTicket(sessionId, token);
+          loaded.current = true;
           setTicket(view);
           setLoadError('');
+          setOffline(false);
           if (view.locked) continue;
           // An event without face entry is not asked about faces at all.
           const face = view.event.faceEnabled ? await fetchFaceStatus(sessionId, token).catch(() => null) : null;
           setFaceEnrolled(face?.enrolled ?? false);
         } catch (err) {
-          setLoadError(err instanceof Error ? err.message : '입장권을 불러오지 못했어요.');
+          // Once the ticket is open, a read that could not get through - signal lost in
+          // the queue, the server restarting - changes nothing on screen: the QR keeps
+          // rotating from the grant it already holds. Only a first read, or the server
+          // actually answering no (a revoked or replaced link), takes the page over.
+          if (loaded.current && unreachable(err)) setOffline(true);
+          else setLoadError(err instanceof Error ? err.message : '입장권을 불러오지 못했어요.');
         }
       } while (readAgain.current && !recoveredRef.current);
     };
@@ -598,6 +609,7 @@ export default function TicketPage() {
   if (grant) {
     return (
       <section className="page-section page-tight ticket-page ticket-present">
+        {offline && <p className="hint-text center" role="status">연결이 잠시 끊겼어요. 이 QR은 그대로 보여 주면 돼요.</p>}
         <RotatingCode key={grant.grantId} grant={grant} ticket={ticket} movement={movement} used={used}
           coupon={grant.direction === 'CPN' ? codeFor : null}
           onAnother={group => openCouponCode(group)}
@@ -704,6 +716,7 @@ export default function TicketPage() {
   return (
     <>
     <section className={`page-section page-tight ticket-page${tabs ? ' with-tabs' : ''}`}>
+      {offline && <p className="hint-text center" role="status">연결이 잠시 끊겼어요. 다시 연결되면 최신 상태로 바뀌어요.</p>}
       {alertBanner}
       <div className={`access-card ticket-card${ticket.claimed && ticket.presence.inside ? ' is-in' : ''}`} style={editionStyle(`event-${sessionId}`)}>
         {/* Both overlays sit on the card itself: what is being decided is this ticket. */}

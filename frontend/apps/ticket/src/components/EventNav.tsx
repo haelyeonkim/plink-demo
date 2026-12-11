@@ -12,7 +12,7 @@ export default function EventNav({ session, tab, issued, inside, gatesUp, gatesA
   /** Booth notices waiting for the organiser's approval. */
   adsPending?: number;
 }) {
-  const when = eventWhen(session.startsAt, session.scheduleEndsAt);
+  const when = eventWhen(session.startsAt, session.scheduleEndsAt, session.dayCloseHour);
   const groups: Array<[string, ConsoleNavEntry<ConsoleTab>[]]> = [
     ['', [
       { key: 'overview', label: '개요', icon: NAV_ICONS.overview },

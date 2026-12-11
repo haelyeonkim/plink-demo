@@ -53,6 +53,16 @@ public class EmailOtpRepository {
             + "WHERE id = ? AND attempts < ? AND consumed_at IS NULL", id, max) == 1;
     }
 
+    /**
+     * Attempts spent on every code sent to this address for this purpose since
+     * {@code since}: what a fresh code would otherwise let start again from zero.
+     */
+    public int attemptsSince(String email, String purpose, Timestamp since) {
+        Integer total = jdbc.queryForObject("SELECT COALESCE(SUM(attempts), 0) FROM email_otp "
+            + "WHERE email = ? AND purpose = ? AND created_at > ?", Integer.class, email, purpose, since);
+        return total == null ? 0 : total;
+    }
+
     /** @return whether this call consumed it; a code proves a mailbox once. */
     public boolean consume(long id) {
         return jdbc.update("UPDATE email_otp SET consumed_at = CURRENT_TIMESTAMP "

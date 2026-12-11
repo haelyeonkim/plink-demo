@@ -46,10 +46,12 @@ public class TicketPasskeyService {
     private final TicketProperties properties;
     private final PasskeyClaim claim;
     private final ObjectMapper mapper;
+    private final com.plink.ticket.live.LiveEvents live;
 
     public TicketPasskeyService(TicketRepository tickets, HolderRepository holders,
             AdmissionRepository admissions, PresentationService presentations,
-            TicketService ticketService, TicketProperties properties, PasskeyClaim claim, ObjectMapper mapper) {
+            TicketService ticketService, TicketProperties properties, PasskeyClaim claim, ObjectMapper mapper,
+            com.plink.ticket.live.LiveEvents live) {
         this.tickets = tickets;
         this.holders = holders;
         this.admissions = admissions;
@@ -58,6 +60,7 @@ public class TicketPasskeyService {
         this.properties = properties;
         this.claim = claim;
         this.mapper = mapper;
+        this.live = live;
     }
 
     static class Pending {
@@ -313,6 +316,11 @@ public class TicketPasskeyService {
             admissions.create(ticket.id, ticket.sessionId);
         }
         tickets.bind(ticket.id, pending.holderId, pending.email);
+        // A channel opened on the link before anyone registered was let in without a
+        // passkey. From now on the ticket's movements and coupons are the holder's, so
+        // those channels close once this commits; this browser's own reconnects as the
+        // viewer the ceremony has just made it.
+        live.dropTicket(ticket.id);
         ActivityLog.emit(Activity.of(Activity.TICKET, "ticket.bound")
             .session(ticket.sessionId).ticket(ticket.id).summary(pending.email)
             .put("email", pending.email).put("ticketRef", ticket.ticketRef).put("issuedTo", ticket.issuedToEmail));

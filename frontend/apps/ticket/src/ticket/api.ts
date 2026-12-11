@@ -59,6 +59,16 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
+/**
+ * Whether a failed request never reached a server that could answer it: no network
+ * (fetch throws a TypeError), or a 5xx - the proxy in front saying the backend is down
+ * or restarting. Neither is the server refusing anything, so a caller treats it as being
+ * offline for a moment rather than as an answer. A 4xx is an answer and stays one.
+ */
+export function unreachable(err: unknown): boolean {
+  return err instanceof TypeError || (err instanceof ApiError && err.status >= 500);
+}
+
 async function read(response: Response) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {

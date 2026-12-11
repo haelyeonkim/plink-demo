@@ -262,11 +262,17 @@ class BoothManagerTest {
 
         Invite invite = invite(boothId, email);
         MockHttpSession browser = new MockHttpSession();
-        proveMailbox(invite.token(), email, browser);
+        json(post(base(invite.token()) + "/otp").session(browser), "{\"email\":\"" + email + "\"}")
+            .andExpect(status().isOk());
+        // The code check says which way to go first; the options list nobody's passkeys.
+        json(post(base(invite.token()) + "/otp/verify").session(browser),
+                "{\"email\":\"" + email + "\",\"code\":\"" + mailbox.lastCode().orElseThrow() + "\"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.suggest").value("existing"));
         json(post(base(invite.token()) + "/passkey/options").session(browser), "{}")
             .andExpect(jsonPath("$.mode").value("register"))
-            .andExpect(jsonPath("$.options.publicKey.excludeCredentials[0].id")
-                .value(holders.findByHolder(holderId).get(0).credentialId));
+            .andExpect(jsonPath("$.options.publicKey.excludeCredentials").isEmpty())
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(
+                holders.findByHolder(holderId).get(0).credentialId))));
         String body = json(post(base(invite.token()) + "/passkey/options").session(browser), "{\"choice\":\"existing\"}")
             .andExpect(jsonPath("$.mode").value("authenticate")).andReturn().getResponse().getContentAsString();
         finish(invite.token(), browser, key.authenticate(JsonPath.read(body, "$.options.publicKey.challenge"), handle, "platform"))
@@ -882,6 +888,31 @@ class BoothManagerTest {
         mvc.perform(delete("/api/admin/booth-managers/" + invite.managerId()).with(admin(true)).with(csrf()))
             .andExpect(status().isOk());
         asTerminal(counter, tabletToken, "tablet-1").andExpect(status().isOk());
+    }
+
+    /**
+     * A phone connected before hand-overs were recorded (V66) left the column empty, and
+     * taking back did nothing. V68 takes such a manager to hold their terminal's current
+     * token, so losing the booth reaches that phone as well.
+     */
+    @Test void aPhoneConnectedBeforeHandOversWereRecordedIsTakenBackToo() throws Exception {
+        String counter = terminal(boothId, "커피 카운터");
+        String email = email();
+        Invite invite = inviteAt(boothId, email, counter);
+        String handed = connect(invite.token(), signedIn(invite.token(), email, new FakePasskey(ORIGIN)), "phone-1");
+        // As a row from before V66 looks: connected, nothing written down.
+        jdbc.update("UPDATE booth_manager SET handed_token_hmac = NULL WHERE id = ?", invite.managerId());
+
+        new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+            new org.springframework.core.io.ClassPathResource("db/migration/V68__backfill_handed_terminal_token.sql"))
+            .execute(jdbc.getDataSource());
+        assertEquals(jdbc.queryForObject("SELECT token_hmac FROM gate WHERE id = ?", String.class, counter),
+            jdbc.queryForObject("SELECT handed_token_hmac FROM booth_manager WHERE id = ?", String.class,
+                invite.managerId()));
+
+        mvc.perform(delete("/api/admin/booth-managers/" + invite.managerId()).with(admin(true)).with(csrf()))
+            .andExpect(status().isOk());
+        asTerminal(counter, handed, "phone-1").andExpect(status().isUnauthorized());
     }
 
     @Test void onlyTheTicketConsoleCanManageManagers() throws Exception {

@@ -6,6 +6,7 @@ import com.plink.model.ProtectedLink;
 import com.plink.repository.LinkRecipientRepository;
 import com.plink.repository.LinkRepository;
 import com.plink.repository.LinkViewRepository;
+import com.plink.ticket.config.TicketProperties;
 import com.plink.ticket.service.EmailSender;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,14 +29,17 @@ public class LinkService {
     private final LinkRecipientRepository recipients;
     private final EmailSender mail;
     private final PasswordEncoder encoder;
+    private final TicketProperties properties;
 
     public LinkService(LinkRepository linkRepository, LinkViewRepository linkViewRepository,
-            LinkRecipientRepository recipients, EmailSender mail, PasswordEncoder encoder) {
+            LinkRecipientRepository recipients, EmailSender mail, PasswordEncoder encoder,
+            TicketProperties properties) {
         this.linkRepository = linkRepository;
         this.linkViewRepository = linkViewRepository;
         this.recipients = recipients;
         this.mail = mail;
         this.encoder = encoder;
+        this.properties = properties;
     }
 
     public List<ProtectedLink> getAllLinks(String ownerSub) {
@@ -183,7 +187,8 @@ public class LinkService {
             body.append("\n비밀번호는 보낸 사람에게 따로 전달받아 주세요.");
         }
         if (link.getExpiresAt() != null) {
-            body.append("\n만료: ").append(link.getExpiresAt());
+            // On the venue's clock: the server's own zone may be UTC, nine hours behind what was set.
+            body.append("\n").append(properties.mailTime(link.getExpiresAt().toInstant())).append("까지 열 수 있어요.");
         }
         return mail.send(recipient.email, "[" + title + "] 보호 링크가 도착했어요", body.toString());
     }

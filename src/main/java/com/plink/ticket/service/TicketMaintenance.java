@@ -22,6 +22,7 @@ public class TicketMaintenance {
     private static final Logger log = LoggerFactory.getLogger(TicketMaintenance.class);
     private final NonceRepository nonces;
     private final AdmissionRepository admissions;
+    private final com.plink.ticket.repository.TicketRepository tickets;
     private final com.plink.ticket.face.FaceService faces;
 
     private final com.plink.ticket.config.TicketProperties properties;
@@ -36,6 +37,7 @@ public class TicketMaintenance {
     private final org.springframework.transaction.support.TransactionTemplate transactions;
 
     public TicketMaintenance(NonceRepository nonces, AdmissionRepository admissions,
+            com.plink.ticket.repository.TicketRepository tickets,
             com.plink.ticket.face.FaceService faces,
             com.plink.ticket.config.TicketProperties properties, com.plink.ticket.live.LiveEvents live,
             com.plink.ticket.live.LiveSnapshots snapshots,
@@ -46,6 +48,7 @@ public class TicketMaintenance {
         this.snapshots = snapshots;
         this.nonces = nonces;
         this.admissions = admissions;
+        this.tickets = tickets;
         this.faces = faces;
     }
 
@@ -120,25 +123,43 @@ public class TicketMaintenance {
         }
         // One update per event, not one per person: a whole hall can close at midnight.
         for (long sessionId : touched) {
-            live.publish(sessionId, "OCCUPANCY", snapshots.occupancy(sessionId));
+            live.publishToConsoles(sessionId, "OCCUPANCY", snapshots.occupancy(sessionId));
             live.publish(sessionId, "CROWDING", snapshots.crowding(sessionId));
         }
         if (!touched.isEmpty()) log.info("Closed overnight entries in {} event(s)", touched.size());
     }
 
+    /**
+     * Closes one entry under the locks a gate scan takes, in the order it takes them:
+     * the ticket, then its presence. Updating the presence first and then writing the
+     * ledger row - whose reference to the ticket makes PostgreSQL share-lock the ticket
+     * row - could meet a scan of the same person holding the ticket and waiting for the
+     * presence, and one of the two would be killed as a deadlock.
+     *
+     * <p>A row that fails anyway is logged and skipped, not thrown: the rest of the
+     * sweep still closes, rather than waiting five minutes for the next run.
+     */
     private boolean closeEntry(long ticketId, long sessionId, Timestamp insideSince, Timestamp exitAt,
             String reason) {
-        return Boolean.TRUE.equals(transactions.execute(status -> {
-            if (!admissions.markOutsideIfSince(ticketId, insideSince, exitAt)) return false;
-            admissions.append(ticketId, sessionId, "OUT", null, "STAFF", "EXITED", reason, null);
-            return true;
-        }));
+        try {
+            return Boolean.TRUE.equals(transactions.execute(status -> {
+                if (tickets.lockById(ticketId).isEmpty()) return false;
+                if (admissions.lock(ticketId).isEmpty()) return false;
+                if (!admissions.markOutsideIfSince(ticketId, insideSince, exitAt)) return false;
+                admissions.append(ticketId, sessionId, "OUT", null, "STAFF", "EXITED", reason, null);
+                return true;
+            }));
+        } catch (RuntimeException failed) {
+            log.warn("Could not close the entry of ticket {} ({}); the next run tries again", ticketId,
+                failed.toString());
+            return false;
+        }
     }
 
     /** The holder's screen and the console hear about an exit nobody scanned. */
     private void announce(long sessionId, long ticketId) {
         live.publishForTicket(sessionId, ticketId, "PRESENCE", snapshots.presence(ticketId));
-        live.publish(sessionId, "OCCUPANCY", snapshots.occupancy(sessionId));
+        live.publishToConsoles(sessionId, "OCCUPANCY", snapshots.occupancy(sessionId));
         live.publish(sessionId, "CROWDING", snapshots.crowding(sessionId));
     }
 }

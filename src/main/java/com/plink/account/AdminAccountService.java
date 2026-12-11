@@ -256,13 +256,36 @@ public class AdminAccountService {
         accounts.updatePassword(id, encoder.encode(newPassword));
     }
 
-    @Transactional
+    /**
+     * Changes the signed-in account's own password, once it has been given again.
+     *
+     * <p>The current password is limited as sign-in is - {@link #MAX_FAILURES} tries per
+     * {@link #LOCKOUT} - but per account, whatever the client: whoever holds a stolen
+     * session can move between addresses, and guessing here would end in a password only
+     * they know. Not transactional, like sign-in: a refusal throws, and a rollback would
+     * erase the failure it records.
+     */
     public void changePassword(long id, String currentPassword, String newPassword) {
         AdminAccount account = accounts.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "계정을 찾을 수 없어요."));
+        if (currentPassword == null || currentPassword.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "현재 비밀번호를 입력해 주세요.");
+        }
+        String key = "admin-password:" + id;
+        // Spent before the comparison, so tries sent at once cannot all be compared.
+        if (!limiter.take(key, MAX_FAILURES, LOCKOUT)) {
+            ActivityLog.emit(Activity.of(Activity.AUTH, "admin.password").failed("locked").summary(account.email)
+                .actor("ADMIN", String.valueOf(account.id), account.email).always());
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                "비밀번호 확인 시도가 많아 잠시 잠겼어요. 15분 후에 다시 시도해 주세요.");
+        }
         if (!encoder.matches(currentPassword, account.passwordHash)) {
+            accounts.recordFailure(account.id, null);
+            ActivityLog.emit(Activity.of(Activity.AUTH, "admin.password").failed("wrong_password")
+                .summary(account.email).actor("ADMIN", String.valueOf(account.id), account.email).always());
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "현재 비밀번호가 일치하지 않아요.");
         }
+        limiter.clear(key);
         requireStrong(newPassword);
         accounts.updatePassword(id, encoder.encode(newPassword));
     }

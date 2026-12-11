@@ -1,6 +1,6 @@
 import { mutate } from '@shared/auth';
 import { ApiError, gateHeaders } from '../ticket/api';
-import { alreadyOnDevice } from '@shared/passkeyClaim';
+import { alreadyOnDevice, type ClaimChoice } from '@shared/passkeyClaim';
 import { passkeyCeremony, type CeremonyStage } from '../ticket/passkey';
 import type { Paged } from '../components/ListTools';
 
@@ -154,16 +154,19 @@ export const fetchInvite = (token: string) => managerClient(token).get<BoothInvi
 export const requestBoothOtp = (token: string, email: string) =>
   managerClient(token).send<{ sent: boolean }>('/otp', 'POST', { email });
 
+/** Once the mailbox is proven: "existing" when somebody already claimed something sent to it. */
 export const verifyBoothOtp = (token: string, email: string, code: string) =>
-  managerClient(token).send<{ verified: boolean }>('/otp/verify', 'POST', { email, code });
+  managerClient(token).send<{ verified: boolean; suggest?: ClaimChoice }>('/otp/verify', 'POST', { email, code });
 
 /**
- * Registers a passkey on first use, or signs in with the one already bound. A phone that
- * already holds this person's Passlink passkey refuses to make another; the invite is
- * then claimed by answering that one.
+ * Registers a passkey on first use, or signs in with the one already bound. With
+ * "existing" the invite is taken up by a passkey the person already has; a phone that
+ * refuses to make a new one (it holds one for this person) is answered the same way.
  */
-export async function boothPasskey(token: string, onStage?: (stage: CeremonyStage) => void) {
+export async function boothPasskey(token: string, onStage?: (stage: CeremonyStage) => void,
+  choice: ClaimChoice = 'new') {
   const stage = async (step: CeremonyStage) => { onStage?.(step); };
+  if (choice === 'existing') return passkeyCeremony(boothBase(token), { choice: 'existing' }, stage);
   try {
     return await passkeyCeremony(boothBase(token), {}, stage);
   } catch (error) {

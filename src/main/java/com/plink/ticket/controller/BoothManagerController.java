@@ -58,8 +58,8 @@ public class BoothManagerController {
     @PostMapping("/otp/verify")
     public Map<String, Object> verifyOtp(@PathVariable String token, @RequestBody Map<String, String> body,
             HttpSession session) {
-        passkeys.verifyCode(managers.resolve(token), body.get("email"), body.get("code"), session);
-        return Collections.singletonMap("verified", true);
+        String suggest = passkeys.verifyCode(managers.resolve(token), body.get("email"), body.get("code"), session);
+        return Map.of("verified", true, "suggest", suggest);
     }
 
     @PostMapping("/passkey/options")

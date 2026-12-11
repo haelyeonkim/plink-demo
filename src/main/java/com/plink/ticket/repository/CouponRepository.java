@@ -245,18 +245,42 @@ public class CouponRepository {
     }
 
     /**
-     * Whether something has taken a void coupon's place: a live coupon of the same offer,
-     * for the same ticket, given after it was voided. A batch top-up and a door's
+     * Whether something has taken a void coupon's place. A batch top-up and a door's
      * welcome drink both count what a ticket holds without the void ones, so either gives
-     * a fresh one, and the void one is then no longer missing. A coupon voided before its
-     * time was kept has only its place in line to go by: any newer one of the offer.
+     * a fresh one, and marks the void one it stands in for ({@link #markReplaced}); that
+     * mark stays whatever happens to the fresh one later, so voiding it too and giving
+     * both back cannot add up to two. A live coupon of the offer given after the void -
+     * a booth handing one over - also fills the gap. A coupon voided before its time was
+     * kept has only its place in line to go by: any newer live one of the offer.
      */
     public boolean replacedSinceVoid(long id) {
-        Integer found = jdbc.queryForObject("SELECT COUNT(*) FROM coupon c JOIN coupon r "
-            + "ON r.ticket_id = c.ticket_id AND r.offer_id = c.offer_id AND r.id <> c.id AND r.status <> 'VOID' "
-            + "WHERE c.id = ? AND ((c.voided_at IS NULL AND r.id > c.id) OR r.issued_at > c.voided_at)",
+        Integer found = jdbc.queryForObject("SELECT COUNT(*) FROM coupon c WHERE c.id = ? AND (c.replaced = TRUE "
+            + "OR EXISTS (SELECT 1 FROM coupon r WHERE r.ticket_id = c.ticket_id AND r.offer_id = c.offer_id "
+            + "AND r.id <> c.id AND r.status <> 'VOID' "
+            + "AND ((c.voided_at IS NULL AND r.id > c.id) OR r.issued_at > c.voided_at)))",
             Integer.class, id);
         return found != null && found > 0;
+    }
+
+    /**
+     * Marks, for each ticket, up to the given number of its void coupons of this offer
+     * as replaced: the fresh ones just given in their place. The caller holds the ticket
+     * rows, so the void coupons read here are the ones the count it topped up from left
+     * out.
+     */
+    public void markReplaced(long offerId, Map<Long, Integer> givenByTicket) {
+        if (givenByTicket.isEmpty()) return;
+        Map<Long, Integer> left = new java.util.HashMap<>(givenByTicket);
+        List<Object[]> marked = new ArrayList<>();
+        jdbc.query("SELECT id, ticket_id FROM coupon WHERE offer_id = ? AND status = 'VOID' AND replaced = FALSE "
+            + "ORDER BY id", rs -> {
+                long ticketId = rs.getLong("ticket_id");
+                int remaining = left.getOrDefault(ticketId, 0);
+                if (remaining <= 0) return;
+                left.put(ticketId, remaining - 1);
+                marked.add(new Object[] {rs.getLong("id")});
+            }, offerId);
+        if (!marked.isEmpty()) jdbc.batchUpdate("UPDATE coupon SET replaced = TRUE WHERE id = ?", marked);
     }
 
     /** A counter's read waiting for its choice. */

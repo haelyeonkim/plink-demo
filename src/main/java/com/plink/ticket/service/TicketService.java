@@ -48,6 +48,7 @@ public class TicketService {
     private final CouponService coupons;
     private final com.plink.ticket.live.LiveEvents live;
     private final com.plink.ticket.community.CommunityRepository community;
+    private final com.plink.ticket.repository.FaceRepository faces;
     /**
      * Issuing and console re-issue commit the ticket before any message goes out, then
      * report what was actually delivered. A link mailed from inside the transaction
@@ -67,8 +68,10 @@ public class TicketService {
             org.springframework.transaction.PlatformTransactionManager transactionManager,
             com.plink.ticket.schedule.ScheduleService schedule,
             com.plink.ticket.community.CommunityRepository community,
+            com.plink.ticket.repository.FaceRepository faces,
             @Value("${plink.auth.base-url}") String baseUrl) {
         this.schedule = schedule;
+        this.faces = faces;
         this.community = community;
         this.live = live;
         this.transactions = new TransactionTemplate(transactionManager);
@@ -353,6 +356,16 @@ public class TicketService {
             Instant.now().plus(properties.getClaimTtlHours(), ChronoUnit.HOURS));
         tickets.rotateToken(locked.id, tokenHmac(token), cipher.seal(token), recipient,
             claimExpiresAt, true);
+        // The face enrolled under the old binding goes with it. Rotation is how a link
+        // someone else registered first is taken back, and a face left behind would still
+        // walk that person in at a camera after the mail told the holder their old device
+        // no longer works. The holder who only changed phones enrols again; the template
+        // was never theirs to keep across a binding anyway.
+        int forgotten = faces.forget(locked.id);
+        if (forgotten > 0) {
+            faces.recordAttempt(locked.sessionId, locked.id, null, "REISSUE", "DELETED", null, null, null,
+                "재발급으로 이전 등록의 얼굴 삭제");
+        }
         // The phone that held it stops hearing about it now, not when it next reconnects.
         live.dropTicket(locked.id);
         return token;

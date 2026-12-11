@@ -1,6 +1,9 @@
 package com.plink.ticket;
 
 import com.plink.account.AdminAccount;
+import com.plink.account.AdminAccountRepository;
+import jakarta.servlet.http.HttpSessionEvent;
+import org.springframework.mock.web.MockHttpSession;
 import com.plink.account.AdminPrincipal;
 import com.plink.ticket.live.ConsoleSocketHandler;
 import com.plink.ticket.live.LiveEvents;
@@ -21,6 +24,7 @@ import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -34,7 +38,8 @@ import static org.mockito.Mockito.*;
  */
 class ConsoleSocketAccessTest {
     private final LiveEvents events = mock(LiveEvents.class);
-    private final ConsoleSocketHandler handler = new ConsoleSocketHandler(events, mock(LiveSnapshots.class));
+    private final AdminAccountRepository accounts = mock(AdminAccountRepository.class);
+    private final ConsoleSocketHandler handler = new ConsoleSocketHandler(events, mock(LiveSnapshots.class), accounts);
 
     private WebSocketSession socket(Authentication signedIn) {
         Map<String, Object> attributes = new HashMap<>();
@@ -86,5 +91,115 @@ class ConsoleSocketAccessTest {
         joins(google());
         refused(admin(false));
         refused(null);
+    }
+
+    // ---- After the handshake ----
+
+    private static AdminAccount account(boolean tickets, String passwordHash) {
+        AdminAccount account = new AdminAccount();
+        account.id = 1;
+        account.email = "admin@example.com";
+        account.passwordHash = passwordHash;
+        account.canLinks = true;
+        account.canTickets = tickets;
+        return account;
+    }
+
+    private static MockHttpSession signedIn(Authentication who) {
+        MockHttpSession http = new MockHttpSession();
+        http.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, new SecurityContextImpl(who));
+        return http;
+    }
+
+    /** A console channel opened as the real handshake opens it: the session's copy, and the session. */
+    private WebSocketSession opened(MockHttpSession http) throws Exception {
+        WebSocketSession socket = socket(null);
+        for (String name : java.util.Collections.list(http.getAttributeNames())) {
+            socket.getAttributes().put(name, http.getAttribute(name));
+        }
+        socket.getAttributes().put(ConsoleSocketHandler.HTTP_SESSION_KEY, http);
+        when(socket.isOpen()).thenReturn(true);
+        handler.afterConnectionEstablished(socket);
+        verify(socket, never()).close(any(CloseStatus.class));
+        return socket;
+    }
+
+    private void cutOff(WebSocketSession socket) throws Exception {
+        verify(socket).close(CloseStatus.POLICY_VIOLATION);
+        verify(events).leave(7L, socket);
+    }
+
+    @Test void signingOutEndsTheChannel() throws Exception {
+        when(accounts.findById(1L)).thenReturn(Optional.of(account(true, "unused")));
+        MockHttpSession http = signedIn(admin(true));
+        MockHttpSession other = signedIn(admin(true));
+        WebSocketSession socket = opened(http);
+        WebSocketSession kept = opened(other);
+
+        // The container tells its listeners as the session ends.
+        handler.sessionDestroyed(new HttpSessionEvent(http));
+        http.invalidate();
+
+        cutOff(socket);
+        verify(kept, never()).close(any(CloseStatus.class));
+    }
+
+    /** Should the end of a session go unannounced, the next round finds it gone. */
+    @Test void anInvalidatedSessionIsFoundOnTheNextRound() throws Exception {
+        when(accounts.findById(1L)).thenReturn(Optional.of(account(true, "unused")));
+        MockHttpSession http = signedIn(admin(true));
+        WebSocketSession socket = opened(http);
+        handler.recheck();
+        verify(socket, never()).close(any(CloseStatus.class));
+
+        http.invalidate();
+        handler.recheck();
+        cutOff(socket);
+    }
+
+    @Test void theAccountIsHeldToWhatItSaysNow() throws Exception {
+        WebSocketSession unchanged = opened(signedIn(admin(true)));
+        when(accounts.findById(1L)).thenReturn(Optional.of(account(true, "unused")));
+        handler.recheck();
+        verify(unchanged, never()).close(any(CloseStatus.class));
+
+        // The owner takes the ticket permission away.
+        when(accounts.findById(1L)).thenReturn(Optional.of(account(false, "unused")));
+        handler.recheck();
+        cutOff(unchanged);
+
+        // The password is reset.
+        WebSocketSession reset = opened(signedIn(admin(true)));
+        when(accounts.findById(1L)).thenReturn(Optional.of(account(true, "a-new-hash")));
+        handler.recheck();
+        cutOff(reset);
+
+        // The account is deleted.
+        WebSocketSession deleted = opened(signedIn(admin(true)));
+        when(accounts.findById(1L)).thenReturn(Optional.empty());
+        handler.recheck();
+        cutOff(deleted);
+    }
+
+    /** The session check writes a narrower sign-in into the session on the next request; the channel reads it. */
+    @Test void aNarrowerSignInWrittenIntoTheSessionCountsAtOnce() throws Exception {
+        when(accounts.findById(1L)).thenReturn(Optional.of(account(true, "unused")));
+        MockHttpSession http = signedIn(admin(true));
+        WebSocketSession socket = opened(http);
+        http.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+            new SecurityContextImpl(admin(false)));
+        handler.recheck();
+        cutOff(socket);
+    }
+
+    @Test void aGoogleSignInStaysForAsLongAsItsSession() throws Exception {
+        MockHttpSession http = signedIn(google());
+        WebSocketSession socket = opened(http);
+        handler.recheck();
+        verify(socket, never()).close(any(CloseStatus.class));
+        verifyNoInteractions(accounts);
+        http.invalidate();
+        handler.recheck();
+        cutOff(socket);
     }
 }
