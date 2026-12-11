@@ -61,9 +61,26 @@ public class TicketSocketHandler extends TextWebSocketHandler {
         socket.getAttributes().put(SESSION_KEY, ticket.sessionId);
         socket.getAttributes().put(TICKET_KEY, ticket.id);
         events.join(ticket.sessionId, socket);
+        // Opened without a passkey because nobody had registered: if a registration has
+        // committed since the read above, its drop may have run before this channel
+        // joined, so look once more now that it has.
+        if (!ticket.claimed() && registeredSince(sessionId, parts[4])) {
+            events.leave(ticket.sessionId, socket);
+            socket.close(CloseStatus.POLICY_VIOLATION);
+            return;
+        }
         // The phone may have been asleep: it gets the current picture before any change.
         events.send(socket, "CROWDING", snapshots.crowding(ticket.sessionId));
         events.send(socket, "PRESENCE", snapshots.presence(ticket.id));
+    }
+
+    private boolean registeredSince(long sessionId, String token) {
+        try {
+            return tickets.resolve(sessionId, token).ticket.claimed();
+        } catch (RuntimeException gone) {
+            // Revoked or rotated in the meantime: nothing more for this channel either.
+            return true;
+        }
     }
 
     @Override

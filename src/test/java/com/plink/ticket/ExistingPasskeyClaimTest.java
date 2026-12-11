@@ -126,6 +126,60 @@ class ExistingPasskeyClaimTest {
         assertEquals(1, holders.findByHolder(bobHolder).size(), "Bob still has one passkey");
     }
 
+    /** A holder channel opened on a link, as the handshake would open it. */
+    private org.springframework.web.socket.WebSocketSession channel(String base,
+            com.plink.ticket.live.TicketSocketHandler handler) throws Exception {
+        org.springframework.web.socket.WebSocketSession socket =
+            org.mockito.Mockito.mock(org.springframework.web.socket.WebSocketSession.class);
+        java.util.Map<String, Object> attributes = new java.util.HashMap<>();
+        org.mockito.Mockito.when(socket.getAttributes()).thenReturn(attributes);
+        org.mockito.Mockito.when(socket.isOpen()).thenReturn(true);
+        org.mockito.Mockito.when(socket.getUri()).thenReturn(java.net.URI.create("ws://localhost"
+            + base.replace("/api/tickets/", "/ws/tickets/")));
+        handler.afterConnectionEstablished(socket);
+        return socket;
+    }
+
+    /**
+     * Someone opens a forwarded link before anyone has registered it: no passkey is asked,
+     * so the channel opens. Once the recipient registers, the ticket's movements and
+     * coupons are theirs, and that channel is closed rather than left to hear them.
+     */
+    @Test void aChannelOpenedBeforeRegistrationClosesWhenTheTicketIsRegistered(
+            @Autowired com.plink.ticket.live.TicketSocketHandler handler) throws Exception {
+        String base = issue("listener@example.com", null);
+        String elsewhere = issue("bystander@example.com", null);
+        org.springframework.web.socket.WebSocketSession early = channel(base, handler);
+        org.springframework.web.socket.WebSocketSession unrelated = channel(elsewhere, handler);
+        org.mockito.Mockito.verify(early, org.mockito.Mockito.never())
+            .close(org.mockito.ArgumentMatchers.any(org.springframework.web.socket.CloseStatus.class));
+
+        MockHttpSession browser = new MockHttpSession();
+        String body = options(base, browser, "{}").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        finish(base, browser, new FakePasskey(ORIGIN).register(JsonPath.read(body, "$.options.publicKey.challenge")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.claimed").value(true));
+
+        org.mockito.Mockito.verify(early).close();
+        org.mockito.Mockito.verify(unrelated, org.mockito.Mockito.never()).close();
+        // A channel opened on the link now, without the passkey, is refused.
+        org.springframework.web.socket.WebSocketSession late = channel(base, handler);
+        org.mockito.Mockito.verify(late).close(org.springframework.web.socket.CloseStatus.POLICY_VIOLATION);
+        // The browser that registered reconnects as its viewer: the handshake carries its session.
+        org.springframework.web.socket.WebSocketSession own = org.mockito.Mockito.mock(
+            org.springframework.web.socket.WebSocketSession.class);
+        java.util.Map<String, Object> copied = new java.util.HashMap<>();
+        for (String name : java.util.Collections.list(browser.getAttributeNames())) copied.put(name, browser.getAttribute(name));
+        org.mockito.Mockito.when(own.getAttributes()).thenReturn(copied);
+        org.mockito.Mockito.when(own.isOpen()).thenReturn(true);
+        org.mockito.Mockito.when(own.getUri()).thenReturn(java.net.URI.create("ws://localhost"
+            + base.replace("/api/tickets/", "/ws/tickets/")));
+        handler.afterConnectionEstablished(own);
+        org.mockito.Mockito.verify(own, org.mockito.Mockito.never())
+            .close(org.mockito.ArgumentMatchers.any(org.springframework.web.socket.CloseStatus.class));
+        org.mockito.Mockito.verify(own, org.mockito.Mockito.atLeastOnce())
+            .sendMessage(org.mockito.ArgumentMatchers.any());
+    }
+
     /** A passkey from a security key - a link allows one - does not carry a ticket on a mobile-only event. */
     @Test void aSecurityKeyCannotClaimATicket() throws Exception {
         FakePasskey key = new FakePasskey(ORIGIN);

@@ -87,7 +87,7 @@ public class AdmissionService {
         live.publishForTicket(session.id, ticket.id, "MOVEMENT", movement);
         live.publishForTicket(session.id, ticket.id, "PRESENCE", snapshots.presence(ticket.id));
         live.publish(session.id, "CROWDING", snapshots.crowding(session.id));
-        live.publish(session.id, "OCCUPANCY", snapshots.occupancy(session.id));
+        live.publishToConsoles(session.id, "OCCUPANCY", snapshots.occupancy(session.id));
     }
 
     @Transactional

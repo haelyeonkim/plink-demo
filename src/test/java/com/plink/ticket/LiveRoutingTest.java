@@ -62,6 +62,59 @@ class LiveRoutingTest {
         verify(somebodyElse).sendMessage(any(TextMessage.class));
     }
 
+    /**
+     * OCCUPANCY carries the last admissions - ticket, seat, gate, verdict. It is the
+     * console's, and a holder's socket on the same event never sees it.
+     */
+    @Test
+    void occupancyReachesTheConsoleAndNoPhone() throws Exception {
+        LiveEvents events = new LiveEvents(Runnable::run);
+        WebSocketSession console = socket(null);
+        WebSocketSession mine = socket(7L);
+        events.join(1L, console);
+        events.join(1L, mine);
+
+        events.publishToConsoles(1L, "OCCUPANCY", Map.of("recent", java.util.List.of(Map.of("seat", "B-12"))));
+
+        verify(console).sendMessage(argThat((TextMessage m) -> m.getPayload().contains("B-12")));
+        verify(mine, never()).sendMessage(any(TextMessage.class));
+    }
+
+    @Test
+    void occupancyRelayedFromAnotherCopyStillReachesNoPhone() throws Exception {
+        SharedRelay relay = new SharedRelay();
+        LiveEvents gateSide = new LiveEvents(Runnable::run);
+        LiveEvents phoneSide = new LiveEvents(Runnable::run);
+        gateSide.setRelay(relay.copy());
+        phoneSide.setRelay(relay.copy());
+        WebSocketSession consoleThere = socket(null);
+        WebSocketSession mine = socket(7L);
+        phoneSide.join(1L, consoleThere);
+        phoneSide.join(1L, mine);
+
+        gateSide.publishToConsoles(1L, "OCCUPANCY", Map.of("recent", java.util.List.of()));
+
+        verify(consoleThere).sendMessage(argThat((TextMessage m) -> m.getPayload().contains("\"type\":\"OCCUPANCY\"")));
+        verify(mine, never()).sendMessage(any(TextMessage.class));
+    }
+
+    /** A ticket registered or recovered inside a transaction cuts its old channels once that commits. */
+    @Test
+    void aDropInsideATransactionWaitsForTheCommit() throws Exception {
+        LiveEvents events = new LiveEvents(Runnable::run);
+        WebSocketSession early = socket(7L);
+        events.join(1L, early);
+        begin();
+        try {
+            events.dropTicket(7L);
+            verify(early, never()).close();
+            TransactionSynchronizationUtils.triggerAfterCommit();
+        } finally {
+            end();
+        }
+        verify(early).close();
+    }
+
     /** Opens a transaction's synchronization the way the transaction manager does. */
     private static void begin() {
         TransactionSynchronizationManager.initSynchronization();

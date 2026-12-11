@@ -311,7 +311,7 @@ public class CommunityService {
             live.publish(m.sessionId(), "CHAT_HIDE", Map.of("messageId", now.id()));
         } else {
             // Nothing changed on the phones; only the console counts reports.
-            live.publish(m.sessionId(), "CHAT_REPORT", Map.of("messageId", now.id()));
+            live.publishToConsoles(m.sessionId(), "CHAT_REPORT", Map.of("messageId", now.id()));
         }
         return Map.of("reported", true);
     }

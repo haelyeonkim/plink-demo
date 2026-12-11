@@ -38,7 +38,8 @@ public class LiveWebSocketConfig implements WebSocketConfigurer {
         handshake.setCreateSession(false);
         registry.addHandler(tickets, "/ws/tickets/**")
             .addInterceptors(handshake).setAllowedOrigins(origin);
+        // The console's also keeps the session itself, to end with it (see ConsoleSocketHandler).
         registry.addHandler(console, "/ws/admin/sessions/**")
-            .addInterceptors(handshake).setAllowedOrigins(origin);
+            .addInterceptors(ConsoleSocketHandler.handshake()).setAllowedOrigins(origin);
     }
 }

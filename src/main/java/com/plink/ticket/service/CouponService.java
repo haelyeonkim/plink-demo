@@ -182,6 +182,10 @@ public class CouponService {
             given += missing;
         }
         coupons.insertAll(sessionId, booth.id, offer.id, offer.title, offer.detail, rows);
+        // A void coupon the count left out has had its place taken by these.
+        Map<Long, Integer> topped = new java.util.HashMap<>();
+        for (CouponRepository.Grant row : rows) topped.put(row.ticketId(), row.count());
+        coupons.markReplaced(offer.id, topped);
         int reached = rows.size();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("boothId", booth.id);
@@ -565,6 +569,7 @@ public class CouponService {
             if (!granted.autoOnEntry() || !offer.active || offer.sessionId != ticket.sessionId) continue;
             if (coupons.heldBy(offer.id, ticket.id) > 0) continue;
             coupons.insert(ticket.sessionId, offer.boothId, offer.id, ticket.id, offer.title, offer.detail, 1);
+            coupons.markReplaced(offer.id, Map.of(ticket.id, 1));
             given.add(offer.title);
         }
         return given;
@@ -750,8 +755,10 @@ public class CouponService {
         }
         // Giving one back adds a live coupon, and every path that adds coupons holds the
         // ticket rows first (see issue): a top-up for the same ticket waits for this, or
-        // this for it, and the count below cannot change under the restore.
-        if (!"REDEEMED".equals(status) && !"VOID".equals(status) && !found.isEmpty()) {
+        // this for it, and the count below cannot change under the restore. Voiding
+        // takes them too: it changes what a top-up counts, and a top-up must mark as
+        // replaced exactly the void coupons its count left out.
+        if (!"REDEEMED".equals(status) && !found.isEmpty()) {
             tickets.lockAll(found.stream().map(c -> c.ticketId).distinct().toList());
         }
         for (Coupon coupon : found) {
@@ -770,7 +777,9 @@ public class CouponService {
      * offer lets them hold. Restoring is an undo, and it stops being one once something
      * has taken the coupon's place: a batch top-up and a door's welcome drink both count
      * what a ticket holds without the void ones, so after either the holder already has
-     * their one, and restoring the old one made it two. Those are skipped, as is one
+     * their one, and restoring the old one made it two. The top-up marks the coupon it
+     * replaced, and the mark holds even after the replacement is voided in turn: giving
+     * both back, in either order, returns only the replacement. Those are skipped, as is one
      * that would take the ticket past {@link #MAX_PER_TICKET}. A coupon whose offer has
      * been deleted has nothing to be measured against and is given back as before.
      */
