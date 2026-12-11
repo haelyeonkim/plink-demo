@@ -36,7 +36,7 @@ const SETTINGS_NAMES: Record<string, string> = { details: '이벤트 정보', po
 
 /** The overview has no name of its own to repeat from the menu: it says where the event stands. */
 function overviewTitle(session: SessionRow): string {
-  const when = eventWhen(session.startsAt, session.scheduleEndsAt);
+  const when = eventWhen(session.startsAt, session.scheduleEndsAt, session.dayCloseHour);
   if (when === 'today') return '오늘 진행 중이에요';
   if (when === 'past') return '종료된 이벤트예요';
   const days = Math.ceil((new Date(session.startsAt).getTime() - Date.now()) / 86400000);
@@ -1274,7 +1274,7 @@ export default function TicketAdmin() {
 
             </div>
             <div className="console-actions">
-              {tab === 'overview' && eventWhen(session.startsAt, session.scheduleEndsAt) === 'today' && (
+              {tab === 'overview' && eventWhen(session.startsAt, session.scheduleEndsAt, session.dayCloseHour) === 'today' && (
                 <Link className="btn-primary" to="?tab=movements">실시간 입·퇴장 보기</Link>
               )}
               {/* With nothing on offer the button cannot do anything; say what it is waiting for. */}
@@ -2172,7 +2172,7 @@ export default function TicketAdmin() {
                 <p>입장권, 입·퇴장 기록, 등록된 단말이 함께 사라지고 되돌릴 수 없어요.</p>
               </div>
               <div className="settings-body">
-                {eventWhen(session.startsAt, session.scheduleEndsAt) === 'today' && (
+                {eventWhen(session.startsAt, session.scheduleEndsAt, session.dayCloseHour) === 'today' && (
                   <p className="error-text">오늘 진행 중인 이벤트입니다. 이벤트가 끝난 뒤에 지우는 것을 권해요.</p>
                 )}
                 <button className="btn-danger" type="button" onClick={() => setConfirmDelete(true)}>이 이벤트 삭제…</button>
