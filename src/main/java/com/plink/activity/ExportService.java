@@ -203,8 +203,7 @@ public class ExportService {
         if (token == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "링크를 다시 읽을 수 없어요. 새로 만들어 주세요.");
         boolean sent = mail.send(export.recipientEmail, "[" + export.sessionTitle + "] 요청하신 데이터가 준비되었어요",
             export.recipientName + " 담당자님,\n\n요청하신 " + export.sessionTitle + " 데이터를 아래 링크에서 내려받을 수 있어요.\n\n"
-            + urlFor(token) + "\n\n" + java.time.format.DateTimeFormatter.ofPattern("yyyy년 M월 d일 HH:mm")
-                .withZone(DataQueryService.ZONE).format(export.expiresAt.toInstant())
+            + urlFor(token) + "\n\n" + properties.mailTime(export.expiresAt.toInstant())
             + "까지 열 수 있어요." + (export.requireCode ? " 열 때 이 주소로 확인 코드를 보내 드려요." : "")
             + "\n링크를 다른 사람에게 전달하지 말아 주세요.");
         ActivityLog.emit(Activity.of(Activity.ADMIN, "export.mailed").ok(sent).session(export.sessionId)
