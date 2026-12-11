@@ -550,6 +550,53 @@ class CouponTest {
             .filter(c -> !"VOID".equals(c.status)).count(), "한 장 주는 쿠폰은 한 장");
     }
 
+    /**
+     * The replacement voided too, then both given back - together, or one after the
+     * other in either order: the holder ends with one, never two. Which one comes back
+     * is the replacement, the old one having had its place taken.
+     */
+    @Test void aReplacementVoidedInTurnStillCountsAsTheReplacement() {
+        for (List<String> order : List.of(List.of("both"), List.of("old", "new"), List.of("new", "old"))) {
+            newSession();
+            Ticket ticket = boundTicket("twice-" + String.join("-", order) + "@example.com", null);
+            long booth = booths.insert(sessionId, "커피 스탠드", null);
+            give(booth, "웰컴 커피", null, List.of(ticket.id));
+            Coupon first = waiting(ticket, "웰컴 커피");
+            couponAdmin.setStatuses(sessionId, Map.of("couponIds", List.of(first.id), "status", "VOID"));
+            give(booth, "웰컴 커피", null, List.of(ticket.id));
+            Coupon second = waiting(ticket, "웰컴 커피");
+            assertNotEquals(first.id, second.id);
+            couponAdmin.setStatuses(sessionId, Map.of("couponIds", List.of(second.id), "status", "VOID"));
+
+            for (String step : order) {
+                List<Long> ids = switch (step) {
+                    case "old" -> List.of(first.id);
+                    case "new" -> List.of(second.id);
+                    default -> List.of(first.id, second.id);
+                };
+                couponAdmin.setStatuses(sessionId, Map.of("couponIds", ids, "status", "ISSUED"));
+            }
+            assertEquals(1, couponRepository.findByTicket(ticket.id).stream()
+                .filter(c -> !"VOID".equals(c.status)).count(), "한 장 주는 쿠폰은 한 장: " + order);
+            assertEquals("ISSUED", couponRepository.findById(second.id).orElseThrow().status, order.toString());
+            assertEquals("VOID", couponRepository.findById(first.id).orElseThrow().status, order.toString());
+        }
+    }
+
+    /** A batch of two voided by mistake comes back whole: neither stands in for the other. */
+    @Test void aBatchVoidedTogetherComesBackWhole() {
+        newSession();
+        Ticket ticket = boundTicket("pair@example.com", null);
+        long booth = booths.insert(sessionId, "커피 스탠드", null);
+        long offerId = coupons.defineOffer(sessionId, booth, "음료", null).id;
+        coupons.issue(sessionId, offerId, List.of(ticket.id), 2);
+        List<Long> ids = couponRepository.findByTicket(ticket.id).stream().map(c -> c.id).toList();
+        assertEquals(2, ids.size());
+        couponAdmin.setStatuses(sessionId, Map.of("couponIds", ids, "status", "VOID"));
+        assertEquals(2, couponAdmin.setStatuses(sessionId, Map.of("couponIds", ids, "status", "ISSUED")).get("changed"));
+        assertEquals(2, couponRepository.heldBy(offerId, ticket.id));
+    }
+
     /** The same with a door's welcome drink, which tops up to one on the way back in. */
     @Test void aRestoreDoesNotStackOnTopOfAWelcomeGivenAtTheDoor() {
         newSession();

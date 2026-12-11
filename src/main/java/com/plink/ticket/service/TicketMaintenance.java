@@ -123,7 +123,7 @@ public class TicketMaintenance {
         }
         // One update per event, not one per person: a whole hall can close at midnight.
         for (long sessionId : touched) {
-            live.publish(sessionId, "OCCUPANCY", snapshots.occupancy(sessionId));
+            live.publishToConsoles(sessionId, "OCCUPANCY", snapshots.occupancy(sessionId));
             live.publish(sessionId, "CROWDING", snapshots.crowding(sessionId));
         }
         if (!touched.isEmpty()) log.info("Closed overnight entries in {} event(s)", touched.size());
@@ -159,7 +159,7 @@ public class TicketMaintenance {
     /** The holder's screen and the console hear about an exit nobody scanned. */
     private void announce(long sessionId, long ticketId) {
         live.publishForTicket(sessionId, ticketId, "PRESENCE", snapshots.presence(ticketId));
-        live.publish(sessionId, "OCCUPANCY", snapshots.occupancy(sessionId));
+        live.publishToConsoles(sessionId, "OCCUPANCY", snapshots.occupancy(sessionId));
         live.publish(sessionId, "CROWDING", snapshots.crowding(sessionId));
     }
 }

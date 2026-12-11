@@ -161,6 +161,21 @@ public class LiveEvents implements org.springframework.beans.factory.DisposableB
         });
     }
 
+    /**
+     * Tells the operators only: what the console's panels show about the whole event.
+     *
+     * <p>OCCUPANCY carries the last admissions - ticket, seat, gate, verdict - which is
+     * the same news {@link #publishForTicket} keeps off strangers' phones, thirty at a
+     * time. A holder's screen has no use for it, so it never leaves for one.
+     */
+    public void publishToConsoles(long sessionId, String type, Map<String, Object> payload) {
+        afterCommit(() -> {
+            String text = serialize(type, payload);
+            fanOut(sessionId, text, consoles());
+            relay(CONSOLES, sessionId, null, text);
+        });
+    }
+
     private static Predicate<WebSocketSession> everyone() {
         return socket -> true;
     }
@@ -173,7 +188,13 @@ public class LiveEvents implements org.springframework.beans.factory.DisposableB
         };
     }
 
+    /** No ticket on the socket means the console. */
+    private static Predicate<WebSocketSession> consoles() {
+        return socket -> socket.getAttributes().get(TicketSocketHandler.TICKET_KEY) == null;
+    }
+
     private static final String EVERYONE = "EVERYONE";
+    private static final String CONSOLES = "CONSOLES";
     private static final String TICKET = "TICKET";
     private static final String DROP = "DROP";
 
@@ -215,6 +236,7 @@ public class LiveEvents implements org.springframework.beans.factory.DisposableB
         if (!(envelope.get("sessionId") instanceof Number sessionId)
                 || !(envelope.get("message") instanceof String text)) return;
         if (TICKET.equals(kind) && ticketId != null) fanOut(sessionId.longValue(), text, about(ticketId));
+        else if (CONSOLES.equals(kind)) fanOut(sessionId.longValue(), text, consoles());
         else if (EVERYONE.equals(kind)) fanOut(sessionId.longValue(), text, everyone());
     }
 
@@ -258,12 +280,17 @@ public class LiveEvents implements org.springframework.beans.factory.DisposableB
     }
 
     /**
-     * Closes every holder channel on this ticket. Called when the ticket is recovered onto
-     * a new phone, so the old phone stops hearing about it.
+     * Closes every holder channel on this ticket. Called when the ticket changes hands -
+     * recovered onto a new phone, or registered by whoever answered its passkey - so a
+     * channel opened under the old terms stops hearing about it. Inside a transaction it
+     * waits for the commit: a phone reconnecting at once must find the ticket as it now
+     * is, and a change that rolls back cuts nobody off.
      */
     public void dropTicket(long ticketId) {
-        closeTicket(ticketId);
-        relay(DROP, null, ticketId, null);
+        afterCommit(() -> {
+            closeTicket(ticketId);
+            relay(DROP, null, ticketId, null);
+        });
     }
 
     private void closeTicket(long ticketId) {
