@@ -13,7 +13,8 @@ import Walkthrough from './Walkthrough';
  * product's own pieces and are examples, not live data.
  */
 
-const ROLE_STEPS: Array<{ role: string; lead: string; steps: Array<[string, string]> }> = [
+export type RoleStep = { role: string; lead: string; steps: Array<[string, string]> };
+const ROLE_STEPS: RoleStep[] = [
   {
     role: '운영하는 분은',
     lead: '이벤트 만들고 명단 올리면 거의 끝이에요. 당일엔 화면만 보세요.',
@@ -802,11 +803,11 @@ export function Title({ id, lines, sub }: { id?: string; lines: [string, string]
   );
 }
 
-/** What the organiser does and what to tell visitors, each in the order it happens. */
-export function RoleSteps() {
+/** What the one running it does and what to tell the other side, each in the order it happens. */
+export function RoleSteps({ items = ROLE_STEPS }: { items?: RoleStep[] }) {
   return (
     <div className="ft-roles">
-      {ROLE_STEPS.map(({ role, lead, steps }) => (
+      {items.map(({ role, lead, steps }) => (
         <article key={role}>
           <h3>{role}</h3>
           <p className="ft-role-lead">{lead}</p>
@@ -824,11 +825,11 @@ export function RoleSteps() {
   );
 }
 
-/** The questions organisers ask, each opened on its own. */
-export function FaqList() {
+/** The questions people ask, each opened on its own. */
+export function FaqList({ items = FAQ }: { items?: Array<[string, string]> }) {
   return (
     <div className="ft-faq-list">
-      {FAQ.map(([question, answer]) => (
+      {items.map(([question, answer]) => (
         <details key={question}>
           <summary>{question}</summary>
           <p>{answer}</p>
