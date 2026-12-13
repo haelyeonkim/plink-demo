@@ -271,9 +271,13 @@ export default function AdminArtworkRequests() {
   const composedReason = presets && preset && preset !== CUSTOM
     ? (reason.trim() ? `${preset} — ${reason.trim()}` : preset) : reason.trim();
   function start(row: InboxRequest, action: string) { setOperation({ row, action }); setReason(''); setPreset(''); setUntil(''); setProcessingState(row.processingState); setAssignee(row.assignee); setNote(row.internalNote); }
-  return <section className="page-section page-wide">
-    <h2>작품 요청 관리</h2>
-    <p className="section-desc">전달한 링크에서 받은 반응을 접수순으로 확인합니다. 요청 순서가 홀딩이나 구매 우선권을 자동으로 확정하지 않습니다.</p>
+  return <section className="page-section page-wide admin-requests">
+    <div className="page-head">
+      <h2><span aria-current="page">작품 요청 관리</span>{!loading && <span className="count">{total}</span>}</h2>
+    </div>
+    <div className="picked-bar">
+      <span className="picked-meta">전달한 링크에서 받은 반응을 접수순으로 확인합니다. 요청 순서가 홀딩이나 구매 우선권을 자동으로 확정하지 않습니다.</span>
+    </div>
     <div className="request-counts" aria-label="요청 상태 요약">
       {['active', 'interested', 'pending', 'held', 'purchase', 'withdrawn', 'sold', 'cancel', 'inquiry'].map(key => <button key={key}
         className={filter === key ? 'request-count selected' : 'request-count'} aria-pressed={filter === key} onClick={() => setFilter(key)}>
@@ -283,39 +287,44 @@ export default function AdminArtworkRequests() {
     </div>
     <p className="hint-text">링크별 수신자 × 작품 기준 · 중복 상태는 구매의사 → 홀딩 → 관심 순으로 집계합니다. 전체 반응은 판매 완료·취소 요청·현재 반응 없음을 제외합니다.</p>
     <div className="admin-artwork-filters">
-      <label>요청 상태 <select value={filter} onChange={event => setFilter(event.target.value)}>
+      <label className="filter-field"><span>요청 상태</span><select value={filter} onChange={event => setFilter(event.target.value)}>
         {Object.entries(states).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
       </select></label>
-      <label>작품 / 수신자 <input type="search" maxLength={200} value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label>
-      <label>처리 상태 <select value={params.get('processing') || ''} onChange={event => changeFilter('processing', event.target.value)}>
+      <label className="filter-field filter-search"><span>작품 / 수신자</span><input type="search" placeholder="작품명 또는 이메일" maxLength={200} value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label>
+      <label className="filter-field"><span>처리 상태</span><select value={params.get('processing') || ''} onChange={event => changeFilter('processing', event.target.value)}>
         <option value="">전체</option>{Object.entries(workStates).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>
       {(['linkId', 'artworkId', ...(session?.user?.canAccounts ? ['owner'] : [])]).map(key => {
         const group = key === 'linkId' ? 'links' : key === 'artworkId' ? 'artworks' : 'owners';
-        return <label key={key}>{key === 'linkId' ? '전달 링크' : key === 'artworkId' ? '작품' : '발신 계정'} <select value={params.get(key) || ''} onChange={event => changeFilter(key, event.target.value)}>
+        return <label key={key} className="filter-field"><span>{key === 'linkId' ? '전달 링크' : key === 'artworkId' ? '작품' : '발신 계정'}</span><select value={params.get(key) || ''} onChange={event => changeFilter(key, event.target.value)}>
           <option value="">전체</option>{params.get(key) && !options[group].some(item => item.value === params.get(key)) && <option value={params.get(key)!}>선택한 항목</option>}
           {options[group].map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>;
       })}
-      <label>접수 시작일 (한국 시간) <input type="date" value={params.get('from') || ''} onChange={event => changeFilter('from', event.target.value)} /></label>
-      <label>접수 종료일 (한국 시간) <input type="date" value={params.get('to') || ''} onChange={event => changeFilter('to', event.target.value)} /></label>
-      <label>정렬 <select value={params.get('sort') || 'oldest'} onChange={event => changeFilter('sort', event.target.value)}>
+      <label className="filter-field"><span>접수 시작일 (한국 시간)</span><input type="date" value={params.get('from') || ''} onChange={event => changeFilter('from', event.target.value)} /></label>
+      <label className="filter-field"><span>접수 종료일 (한국 시간)</span><input type="date" value={params.get('to') || ''} onChange={event => changeFilter('to', event.target.value)} /></label>
+      <label className="filter-field"><span>정렬</span><select value={params.get('sort') || 'oldest'} onChange={event => changeFilter('sort', event.target.value)}>
         <option value="oldest">접수 빠른 순</option><option value="withdrawals">구매의사 철회 많은 순</option></select></label>
-      <label><input type="checkbox" checked={params.get('withdrawals') === 'true'} onChange={event => changeFilter('withdrawals', event.target.checked ? 'true' : '')} /> 구매의사 철회 이력 있음</label>
-      <button className="btn-secondary" onClick={() => { setParams({}); setSearch(''); setPage(0); }}>필터 초기화</button>
-      <button className="btn-secondary" onClick={() => { setError(''); setRevision(value => value + 1); }}>새로고침</button>
+      <div className="filter-foot">
+        <label className="filter-check"><input type="checkbox" checked={params.get('withdrawals') === 'true'} onChange={event => changeFilter('withdrawals', event.target.checked ? 'true' : '')} /> 구매의사 철회 이력 있음</label>
+        <span className="filter-actions">
+          <button className="btn-tiny" onClick={() => { setParams({}); setSearch(''); setPage(0); }}>필터 초기화</button>
+          <button className="btn-tiny" onClick={() => { setError(''); setRevision(value => value + 1); }}>새로고침</button>
+        </span>
+      </div>
     </div>
     {error && <p role="alert" className="error-text">{error}</p>}
     {loading ? <p role="status">요청을 불러오고 있습니다.</p> : <>
-      <p>{total}건</p>
       <div className="admin-artwork-table-wrap"><table className="admin-artwork-table">
         <thead><tr><th>작품 / 수신자</th><th>현재 상태</th><th>접수 / 처리 상태</th><th>처리</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.id}>
-          <td><strong>{row.artworkTitle}</strong><small>{row.recipientEmail}</small><small><Link to={`/links/${row.linkId}`}>{row.linkTitle || '전달 링크'} · #{row.linkId}</Link></small>
-            <button className="btn-secondary" onClick={() => changeFilter('artworkId', String(row.artworkId))}>이 작품 요청 모아보기</button>
-            <button className="btn-secondary" onClick={() => changeFilter('linkId', String(row.linkId))}>이 링크 반응</button>
+          <td data-label="작품 / 수신자"><strong>{row.artworkTitle}</strong><small>{row.recipientEmail}</small><small><Link to={`/links/${row.linkId}`}>{row.linkTitle || '전달 링크'} · #{row.linkId}</Link></small>
+            <span className="row-shortcuts">
+              <button className="btn-tiny" onClick={() => changeFilter('artworkId', String(row.artworkId))}>이 작품 요청 모아보기</button>
+              <button className="btn-tiny" onClick={() => changeFilter('linkId', String(row.linkId))}>이 링크 반응</button>
+            </span>
             {session?.user?.canAccounts && <small>발신 계정: {options.owners.find(item => item.value === row.ownerSub)?.label || '이전 기록 · 알 수 없음'}</small>}</td>
-          <td>{summary(row)}{row.inquiryPending && row.inquiryMessage && <small className="request-note">문의: {row.inquiryMessage}</small>}{row.withdrawalCount > 0 && <small className="request-withdrawals">수신자 구매의사 철회 {row.withdrawalCount}회</small>}</td><td>{date(row.queueAt)}
+          <td data-label="현재 상태">{summary(row)}{row.inquiryPending && row.inquiryMessage && <small className="request-note">문의: {row.inquiryMessage}</small>}{row.withdrawalCount > 0 && <small className="request-withdrawals">수신자 구매의사 철회 {row.withdrawalCount}회</small>}</td><td data-label="접수 / 처리 상태">{date(row.queueAt)}
             <small>최초 반응: {date(row.firstRequestedAt)}</small><strong>{workStates[row.processingState]}</strong><small>담당자: {row.assignee || '미지정'}</small>{row.holdUntil && <small>홀딩 종료: {date(row.holdUntil)}</small>}</td>
-          <td><div className="request-buttons">
+          <td data-label="처리"><div className="request-buttons">
             {row.holdState === 'PENDING' && <><button className="btn-primary" onClick={() => start(row, 'APPROVE')}>승인</button><button className="btn-secondary" onClick={() => start(row, 'REJECT')}>거절</button></>}
             {row.holdState === 'HELD' && <><button className="btn-secondary" onClick={() => start(row, 'EXTEND')}>기한 연장</button>
               <button className="btn-secondary" onClick={() => start(row, 'RELEASE')}>홀딩 해제</button></>}
