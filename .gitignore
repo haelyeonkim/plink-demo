@@ -11,6 +11,8 @@ logs/
 # Production's frontend build, served on :10000; kept apart from frontend/dist so a local
 # build never changes what production serves.
 .prod/
+# The frontend build scripts/run-dev.sh --build serves (scripts/run-lyuni.sh).
+.built/
 data/content-images/
 
 frontend/node_modules/
