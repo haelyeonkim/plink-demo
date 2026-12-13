@@ -1832,3 +1832,16 @@ select.artwork-status {
   .admin-requests .admin-artwork-table tr td:last-child { border-bottom: 0; }
 }
 .row-shortcuts .btn-tiny, .filter-actions .btn-tiny { margin: 0; padding: 5px 10px; }
+
+/* ---- 콘텐츠 관리 (/links/contents/...): one look for every step ---- */
+.artwork-add-bottom { margin-left: 0; margin-right: 0; box-sizing: border-box; }
+/* The browser's own file button ("Choose File") in the console's button style. */
+:is(.import-panel, .artwork-editor) input[type="file"] { font: inherit; font-size: 13px; color: var(--muted); }
+:is(.import-panel, .artwork-editor) input[type="file"]::file-selector-button {
+  margin-right: 12px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px;
+  background: white; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+:is(.import-panel, .artwork-editor) input[type="file"]::file-selector-button:hover { border-color: var(--blue); color: var(--blue); }
+.import-panel { max-width: none; }
+.import-panel > .field { max-width: 720px; }
+.content-source-card { min-height: 0; }
