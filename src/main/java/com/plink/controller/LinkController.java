@@ -7,6 +7,7 @@ import com.plink.model.LinkView;
 import com.plink.model.ProtectedLink;
 import com.plink.service.LinkAddresses;
 import com.plink.service.LinkService;
+import com.plink.service.LinkInvitationService;
 import com.plink.service.ArtworkDeliveryService;
 import com.plink.account.CurrentUser;
 import com.plink.service.ContentSource;
@@ -37,7 +38,8 @@ public class LinkController {
     public LinkController(LinkService linkService, LinkAddresses addresses,
             com.plink.repository.ContentRepository contents, ArtworkDeliveryService artworkDeliveries,
             com.plink.ticket.service.PasskeyClaim claim,
-            @Value("${plink.ticket.venue-zone:Asia/Seoul}") String venueZone) {
+            @Value("${plink.ticket.venue-zone:Asia/Seoul}") String venueZone, LinkInvitationService invitations) {
+        this.invitations = invitations;
         this.linkService = linkService;
         this.addresses = addresses;
         this.contents = contents;
@@ -45,6 +47,8 @@ public class LinkController {
         this.venueZone = ZoneId.of(venueZone);
         this.claim = claim;
     }
+
+    private final LinkInvitationService invitations;
 
     private static final int MAX_TITLE = 50;
     private static final int MAX_RECIPIENT_NAMES = 500;
@@ -139,7 +143,57 @@ public class LinkController {
             recipients.add(toRecipient(link, recipient));
         }
         body.put("recipients", recipients);
+        body.put("invitation", invitations.forLink(id).map(LinkInvitationService::forOwner).orElse(null));
         return ResponseEntity.ok(body);
+    }
+
+    /** This account's invitations, each with its recipients' answers counted. */
+    @GetMapping("/invitations")
+    public List<Map<String, Object>> listInvitations(Authentication user) {
+        List<Map<String, Object>> result = new ArrayList<Map<String, Object>>();
+        for (Map<String, Object> row : invitations.summaries(owner(user))) {
+            Map<String, Object> m = new LinkedHashMap<String, Object>();
+            m.put("linkId", ((Number) row.get("link_id")).longValue());
+            m.put("linkTitle", row.get("link_title"));
+            m.put("eventTitle", row.get("event_title"));
+            m.put("startsAt", row.get("starts_at"));
+            m.put("place", row.get("place"));
+            m.put("replyBy", row.get("reply_by"));
+            long total = number(row.get("recipients"));
+            long attending = number(row.get("attending"));
+            long declined = number(row.get("declined"));
+            m.put("recipients", total);
+            m.put("attending", attending);
+            m.put("declined", declined);
+            m.put("pending", total - attending - declined);
+            result.add(m);
+        }
+        return result;
+    }
+
+    private static long number(Object value) { return value instanceof Number n ? n.longValue() : 0L; }
+
+    /** Puts an invitation on the link, or changes the one it has. */
+    @PutMapping("/{id}/invitation")
+    public Map<String, Object> saveInvitation(@PathVariable Long id, @RequestBody Map<String, Object> req,
+            Authentication user) {
+        owned(id, user);
+        return LinkInvitationService.forOwner(invitations.save(id,
+            text(req.get("eventTitle")), when(req.get("startsAt"), "행사 일시를 확인해 주세요."),
+            text(req.get("place")), text(req.get("message")), when(req.get("replyBy"), "응답 마감을 확인해 주세요.")));
+    }
+
+    @DeleteMapping("/{id}/invitation")
+    public ResponseEntity<Void> deleteInvitation(@PathVariable Long id, Authentication user) {
+        owned(id, user);
+        invitations.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** A time as the console sends it, read like a link's deadline, with this field's own complaint. */
+    private Timestamp when(Object raw, String complaint) {
+        try { return deadline(raw); }
+        catch (ResponseStatusException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, complaint); }
     }
 
     @PostMapping
@@ -428,6 +482,8 @@ public class LinkController {
         m.put("viewCount", recipient.viewCount);
         m.put("createdAt", recipient.createdAt);
         m.put("claimedAt", recipient.claimedAt);
+        m.put("rsvp", recipient.rsvp);
+        m.put("rsvpAt", recipient.rsvpAt);
         return m;
     }
 }

@@ -35,11 +35,57 @@ export interface LinkRecipient {
   claimedAt: string | null;
   /** Set on the issue response: EMAIL when the address was mailed, LINK when not. */
   deliveredVia?: string;
+  /** Their answer to the link's invitation, null until they answer. */
+  rsvp?: Rsvp | null;
+  rsvpAt?: string | null;
+}
+
+export type Rsvp = 'ATTENDING' | 'DECLINED';
+
+/** The event a link invites its recipients to, as its owner edits it. */
+export interface Invitation {
+  eventTitle: string;
+  startsAt: string | null;
+  place: string | null;
+  message: string | null;
+  replyBy: string | null;
+  /** Whether answers are still taken. */
+  open: boolean;
+  updatedAt?: string;
+}
+
+/** What a recipient sees of the invitation, with their own answer. */
+export interface RecipientInvitation extends Invitation {
+  rsvp: Rsvp | null;
+  rsvpAt: string | null;
+}
+
+/** One invitation in the console's list, with its recipients' answers counted. */
+export interface InvitationSummary {
+  linkId: number;
+  linkTitle: string | null;
+  eventTitle: string;
+  startsAt: string | null;
+  place: string | null;
+  replyBy: string | null;
+  recipients: number;
+  attending: number;
+  declined: number;
+  pending: number;
+}
+
+export interface InvitationRequest {
+  eventTitle: string;
+  startsAt: string | null;
+  place: string;
+  message: string;
+  replyBy: string | null;
 }
 
 export interface LinkDetail extends ProtectedLink {
   views: LinkViewRecord[];
   recipients: LinkRecipient[];
+  invitation: Invitation | null;
 }
 
 export interface LinkViewRecord {

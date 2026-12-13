@@ -37,6 +37,8 @@ public class LinkRecipientRepository {
         long holderId = rs.getLong("holder_id");
         recipient.holderId = rs.wasNull() ? null : holderId;
         recipient.receiverName = rs.getString("holder_email");
+        recipient.rsvp = rs.getString("rsvp");
+        recipient.rsvpAt = rs.getTimestamp("rsvp_at");
         return recipient;
     };
 
@@ -46,6 +48,12 @@ public class LinkRecipientRepository {
 
     public Optional<LinkRecipient> findByCode(String code) {
         return jdbc.query(SELECT + "WHERE r.short_code = ?", MAPPER, code).stream().findFirst();
+    }
+
+    /** Records one recipient's answer to the invitation, replacing any earlier one. */
+    public void setRsvp(long id, String rsvp) {
+        jdbc.update("UPDATE link_recipient SET rsvp = ?, rsvp_at = ? WHERE id = ?",
+            rsvp, new java.sql.Timestamp(System.currentTimeMillis()), id);
     }
 
     public Optional<LinkRecipient> findById(long id) {

@@ -343,7 +343,8 @@ export default function LinkAdmin() {
                           {recipient.label && <small className="cell-note">{recipient.label}</small>}</td>
                         <td className="muted"><code title={recipient.url}>{recipient.url.replace(/^https?:\/\/[^/]+/, '')}</code></td>
                         <td><span className={`pill pill-${recipient.claimed ? 'ok' : 'wait'}`}>{recipient.claimed ? '등록 완료' : '미등록'}</span>
-                          {recipient.claimedAt && <small className="cell-note">{formatDate(recipient.claimedAt)}</small>}</td>
+                          {recipient.claimedAt && <small className="cell-note">{formatDate(recipient.claimedAt)}</small>}
+                          {detail.invitation && <small className="cell-note">{recipient.rsvp === 'ATTENDING' ? '참석' : recipient.rsvp === 'DECLINED' ? '불참' : '참석 미응답'}</small>}</td>
                         <td className="num">{recipient.viewCount}</td>
                         <td><span className={`pill pill-${recipient.revoked ? 'off' : 'in'}`}>{recipient.revoked ? '비활성' : '사용 중'}</span></td>
                         <td className="row-actions">

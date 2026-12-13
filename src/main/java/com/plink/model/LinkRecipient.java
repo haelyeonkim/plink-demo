@@ -16,6 +16,9 @@ public class LinkRecipient {
     public Timestamp createdAt, claimedAt;
     /** The holder's own address once they have registered, null until they have. */
     public String receiverName;
+    /** Their answer to the link's invitation: ATTENDING, DECLINED, or null before they answer. */
+    public String rsvp;
+    public Timestamp rsvpAt;
 
     public boolean revoked() { return "REVOKED".equals(status); }
     public boolean claimed() { return claimedAt != null; }

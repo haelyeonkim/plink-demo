@@ -1,3 +1,4 @@
+import type { RecipientInvitation } from './types';
 import { mutate } from '@shared/auth';
 import type { ClaimChoice } from '@shared/passkeyClaim';
 
@@ -52,6 +53,8 @@ export interface Opened {
   statusEventsUrl?: string;
   contentTitle?: string;
   content?: { intro?: string; columns?: '1' | '2'; artworks?: Array<Record<string, string>> };
+  /** The link's invitation, when it carries one, with this recipient's answer. */
+  invitation?: RecipientInvitation;
 }
 
 /**

@@ -2,7 +2,8 @@ import { mutate } from '@shared/auth';
 import type {
   ProtectedLink, LinkDetail, AccessInfo, CreateLinkRequest, LinkRecipient,
   ContentSummary, ContentDocument, ExhibitionBody, ContentImportResult, ArtworkRecord,
-  ArtworkDeliveryRequest, ArtworkDelivery,
+  ArtworkDeliveryRequest, ArtworkDelivery, InvitationSummary, Invitation, InvitationRequest,
+  RecipientInvitation, Rsvp,
 } from './types';
 
 const BASE = '/api/links';
@@ -161,4 +162,40 @@ export async function createArtworkDelivery(request: ArtworkDeliveryRequest): Pr
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || '작품 링크를 만들지 못했어요.');
   return data;
+}
+
+/** Reads the server's reason, or says the given one. */
+async function reason(res: Response, fallback: string): Promise<Error> {
+  const data = await res.json().catch(() => ({}));
+  return new Error(data.error || data.message || fallback);
+}
+
+export async function fetchInvitations(): Promise<InvitationSummary[]> {
+  const res = await fetch(`${BASE}/invitations`);
+  if (!res.ok) throw new Error('초대 목록을 불러오지 못했어요.');
+  return res.json();
+}
+
+/** Puts an invitation on a link, or changes the one it has. */
+export async function saveInvitation(linkId: number, req: InvitationRequest): Promise<Invitation> {
+  const res = await mutate(`${BASE}/${linkId}/invitation`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req),
+  });
+  if (!res.ok) throw await reason(res, '초대장을 저장하지 못했어요.');
+  return res.json();
+}
+
+export async function deleteInvitation(linkId: number): Promise<void> {
+  const res = await mutate(`${BASE}/${linkId}/invitation`, { method: 'DELETE' });
+  if (!res.ok) throw await reason(res, '초대장을 삭제하지 못했어요.');
+}
+
+/** A recipient's answer, sent from the link their passkey has just opened. */
+export async function replyInvitation(code: string, slug: string | undefined, answer: Rsvp)
+    : Promise<RecipientInvitation> {
+  const res = await mutate(slug ? `${BASE}/s/${slug}/${code}/rsvp` : `${BASE}/s/${code}/rsvp`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer }),
+  });
+  if (!res.ok) throw await reason(res, '응답을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+  return res.json();
 }
