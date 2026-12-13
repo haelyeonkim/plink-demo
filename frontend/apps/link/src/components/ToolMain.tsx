@@ -3,38 +3,24 @@ import { AppLink as Link, useBrand } from '@shared/scope';
 import Icon from '@shared/components/Icon';
 import { scrollToElement } from '@shared/scrollTo';
 import Guilloche, { Serial, editionStyle } from '@shared/components/Guilloche';
-import { WALK, type Tool } from './Walkthrough';
+import { type Tool } from './Walkthrough';
 import TicketFront, { FlowStrip, Title, WorryCards, type FlowNode, type Worry } from './TicketFront';
 
-/** Each tool's front door: what it promises, the way in, and what to know. */
+/** Each tool's front door: what it promises and the way in. */
 const MAIN: Record<Tool, {
   title: [string, string];
   lead: string;
   start: string;
-  guide: string;
-  facts: Array<[string, string]>;
 }> = {
   link: {
     title: ['보내기는 가볍게.', '열기는 받은 사람만.'],
     lead: '받는 사람마다 링크를 하나씩 보내세요. 주소가 넘어가도 열리지 않고, 누가 언제 열었는지 바로 보여요.',
     start: '시작하기',
-    guide: '/linkguide',
-    facts: [
-      ['앱 설치 없이', '받는 사람은 휴대폰 브라우저에서 바로 열어요.'],
-      ['비밀번호 없이', '평소 쓰는 지문·얼굴 잠금이 열쇠가 돼요.'],
-      ['누가 열었는지 보여요', '수신 확정과 열람 시각이 관리 화면에 바로 남아요.'],
-    ],
   },
   ticket: {
     title: ['입구는 가볍게.', '행사는 든든하게.'],
     lead: '명단만 올리세요. 입장권은 알아서 나가고, 대리 입장은 막고, 당일 현장은 한 화면에서 보여요.',
     start: '시작하기',
-    guide: '/ticketguide',
-    facts: [
-      ['앱 설치 없이', '관람객은 휴대폰 브라우저에서 입장권을 열어요.'],
-      ['비밀번호 없이', '평소 쓰는 지문·얼굴 잠금이 열쇠가 돼요.'],
-      ['누가 들어왔는지 보여요', '등록과 게이트 입장이 관리 화면에 바로 남아요.'],
-    ],
   },
 };
 
@@ -158,7 +144,6 @@ function LinkSpecimen() {
  */
 export default function ToolMain({ tool, section }: { tool: Tool; section?: string }) {
   const main = MAIN[tool];
-  const walk = WALK[tool];
   // The front door wears its tool's brand, so the brand knows where the console is.
   const brand = useBrand();
   return (
@@ -192,7 +177,6 @@ export default function ToolMain({ tool, section }: { tool: Tool; section?: stri
       <section className="ft-section ft-flowband" aria-labelledby="flow-title">
         <Title id="flow-title" lines={['링크 하나.', '한 사람에게.']} sub="보내고, 받고, 열고, 확인하세요. 링크를 지키는 방법의 전부예요." />
         <FlowStrip nodes={LINK_FLOW} />
-        <p className="ft-flow-more"><Link className="front-steps-more" to={main.guide}>화면으로 따라가 보기<Icon name="arrow-right" /></Link></p>
       </section>
 
       <section className="ft-section ft-worries" aria-labelledby="worries-title">
