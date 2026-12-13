@@ -532,17 +532,6 @@ select.artwork-status {
 .mini-section-link:hover { border-color: var(--blue); transform: translateY(-1px); }
 
 /* Guide and privacy: prose pages, read rather than operated. */
-.guide-role-title { font-size: 15px; margin: 28px 0 12px; }
-.guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px; align-items: stretch; }
-.guide-card { display: flex; flex-direction: column; min-width: 0; background: white; border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
-.guide-card > b { font-size: 11px; letter-spacing: 1px; color: var(--blue); }
-.guide-card h3 { font-size: 15px; margin: 8px 0 8px; }
-.guide-card p { font-size: 13px; color: #5b647a; line-height: 1.7; }
-.guide-card > a { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin-top: auto; padding-top: 10px; font-size: 13px; font-weight: 700; color: var(--blue); }
-.guide-note { margin-top: 28px; background: var(--bg-section); border-radius: 16px; padding: 18px 20px; }
-.guide-note strong { display: block; font-size: 13px; margin-bottom: 6px; }
-.guide-note p { font-size: 13px; color: #5b647a; line-height: 1.7; }
-.guide-note a { color: var(--blue); font-weight: 600; }
 
 /* The page keeps the shared container so its left edge matches every other page;
    the prose inside is what gets the readable width. */
@@ -1789,7 +1778,7 @@ select.artwork-status {
 /* The link front door's sections are the ticket front door's (.ft-section, .ft-flow, .ft-cards). */
 .front-link .ft-section:last-child { padding-bottom: 24px; }
 
-/* ---- The ticket tool's guide page (/ticketguide): the link guide's frame, the front door's pieces ---- */
+/* ---- Both tools' guide pages (/linkguide, /ticketguide): one frame, the ticket front door's pieces ---- */
 .guide-section-title { margin: 56px 0 6px; font-size: 24px; letter-spacing: -0.03em; }
 .guide-section-desc { margin: 0 0 20px; font-size: 15.5px; color: var(--muted); word-break: keep-all; }
 .ticket-guide-faq { display: block; padding-top: 0; }

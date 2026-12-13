@@ -2,7 +2,7 @@ import Walkthrough from './Walkthrough';
 import { FaqList, RoleSteps } from './TicketFront';
 
 /**
- * The ticket tool's guide, a page of its own like the link tool's (/linkguide): the four steps
+ * The ticket tool's guide (/ticketguide), in the same frame as the link tool's (Guide): the four steps
  * on screen first, then what the organiser does and what to tell visitors, then the questions
  * organisers ask. The front door (/ticketmain) introduces; this page shows how.
  */
