@@ -315,6 +315,7 @@ class FieldOpsTest {
     }
 
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired com.plink.ticket.config.TicketProperties properties;
 
     /** Moves a grant's life back in time, as if the holder had opened it then. */
     private void openedAt(Map<String, Object> grant, long epochSeconds) {
@@ -328,8 +329,20 @@ class FieldOpsTest {
             Timestamp.from(Instant.now().minus(hours, ChronoUnit.HOURS)), sessionId);
     }
 
+    /**
+     * Moves the venue's day turnover half a day away from now. Re-entry rules hold within
+     * one venue day; left at the default (midnight), a test that steps out forty minutes
+     * ago and back in now sees a new day between 00:00 and 00:40 and passes the holder
+     * as a first entry, which is right for the venue and wrong for the test.
+     */
+    private void dayTurnsOverFarFromNow(long sessionId) {
+        int hour = java.time.ZonedDateTime.now(properties.venueZoneId()).getHour();
+        jdbc.update("UPDATE event_session SET day_close_hour = ? WHERE id = ?", (hour + 12) % 24, sessionId);
+    }
+
     /** In live, out live, back in through a terminal that had lost the network. */
     private Ticket leftFortyMinutesAgo(long sessionId, Gate entry, Gate exit) {
+        dayTurnsOverFarFromNow(sessionId);
         Ticket ticket = boundTicket(sessionId);
         admissions.admit(entry, TicketCodes.code(presentations.issue(ticket, "IN", true), 1), "QR");
         admissions.admit(exit, TicketCodes.code(presentations.issue(ticket, "OUT", true), 1), "QR");
