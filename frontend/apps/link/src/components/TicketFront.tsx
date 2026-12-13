@@ -802,19 +802,54 @@ export function Title({ id, lines, sub }: { id?: string; lines: [string, string]
   );
 }
 
-export default function TicketFront({ section }: { section?: string }) {
+/** What the organiser does and what to tell visitors, each in the order it happens. */
+export function RoleSteps() {
+  return (
+    <div className="ft-roles">
+      {ROLE_STEPS.map(({ role, lead, steps }) => (
+        <article key={role}>
+          <h3>{role}</h3>
+          <p className="ft-role-lead">{lead}</p>
+          <ol>
+            {steps.map(([title, text], i) => (
+              <li key={title}>
+                <span className="ft-step-n">{i + 1}</span>
+                <div><b>{title}</b><p>{text}</p></div>
+              </li>
+            ))}
+          </ol>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+/** The questions organisers ask, each opened on its own. */
+export function FaqList() {
+  return (
+    <div className="ft-faq-list">
+      {FAQ.map(([question, answer]) => (
+        <details key={question}>
+          <summary>{question}</summary>
+          <p>{answer}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+export default function TicketFront() {
   const { pathname, hash, key, state } = useLocation() as ReturnType<typeof useLocation> & { state: { section?: string } | null };
   const navigate = useNavigate();
-  // An address kept from when sections were #fragments moves to one without: the guide has
-  // its own (/ticketguide), and any other section is shown at the page's plain address.
+  // An address kept from when sections were #fragments moves to one without: the guide is its
+  // own page (/ticketguide), and any other section is shown at the page's plain address.
   useEffect(() => {
     if (!hash) return;
     const old = hash.slice(1);
     navigate(old === 'guide' ? '/ticketguide' : pathname, { replace: true, state: old === 'guide' ? undefined : { section: old } });
   }, [hash, pathname, navigate]);
-  // /ticketguide lands on the guide once the page is drawn - and again each time it is
-  // followed, even from /ticketguide itself (a new key).
-  const target = section || state?.section;
+  // Such a section is brought into view once the page is drawn.
+  const target = state?.section;
   useEffect(() => {
     if (!target) return;
     // After the fonts and pictures have taken their space, or the section lands too high.
@@ -861,26 +896,6 @@ export default function TicketFront({ section }: { section?: string }) {
         <RoleMatrix />
       </section>
 
-      <section className="ft-section ft-guide" id="guide" aria-labelledby="guide-title">
-        <Title id="guide-title" lines={['시작은 이렇게.', '가볍게.']} sub="운영하는 분이 할 일과, 관람객에게 알려 줄 내용을 나눠 적었어요." />
-        <div className="ft-roles">
-          {ROLE_STEPS.map(({ role, lead, steps }) => (
-            <article key={role}>
-              <h3>{role}</h3>
-              <p className="ft-role-lead">{lead}</p>
-              <ol>
-                {steps.map(([title, text], i) => (
-                  <li key={title}>
-                    <span className="ft-step-n">{i + 1}</span>
-                    <div><b>{title}</b><p>{text}</p></div>
-                  </li>
-                ))}
-              </ol>
-            </article>
-          ))}
-        </div>
-      </section>
-
       <section className="ft-trust" id="trust" aria-labelledby="trust-title">
         <h2 id="trust-title">관람객 정보는 꼭 필요한 만큼만.<br />그래서 더 안심.</h2>
         <TrustDiagram />
@@ -890,21 +905,14 @@ export default function TicketFront({ section }: { section?: string }) {
         <header className="ft-head ft-head-left">
           <h2 id="faq-title">자주 묻는 질문,<br />미리 답해 드려요.</h2>
         </header>
-        <div className="ft-faq-list">
-          {FAQ.map(([question, answer]) => (
-            <details key={question}>
-              <summary>{question}</summary>
-              <p>{answer}</p>
-            </details>
-          ))}
-        </div>
+        <FaqList />
       </section>
 
       <section className="ft2-more" aria-label="더 알아보기">
         <article>
           <h3>시작 순서</h3>
           <p>이벤트를 만들고 게이트를 연결하는 순서를 한눈에 볼 수 있어요.</p>
-          <JumpLink to="guide">시작 순서 보기</JumpLink>
+          <Link to="/ticketguide">시작 순서 보기</Link>
         </article>
         <article>
           <h3>개인정보 보호</h3>

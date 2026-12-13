@@ -1788,3 +1788,10 @@ select.artwork-status {
 .front-link .front-specimen .front-specimen-cta { margin-top: 18px; }
 /* The link front door's sections are the ticket front door's (.ft-section, .ft-flow, .ft-cards). */
 .front-link .ft-section:last-child { padding-bottom: 24px; }
+
+/* ---- The ticket tool's guide page (/ticketguide): the link guide's frame, the front door's pieces ---- */
+.guide-section-title { margin: 56px 0 6px; font-size: 24px; letter-spacing: -0.03em; }
+.guide-section-desc { margin: 0 0 20px; font-size: 15.5px; color: var(--muted); word-break: keep-all; }
+.ticket-guide-faq { display: block; padding-top: 0; }
+.ticket-guide-faq .guide-section-title { margin-bottom: 16px; }
+@media (max-width: 700px) { .guide-section-title { margin-top: 40px; font-size: 21px; } }
