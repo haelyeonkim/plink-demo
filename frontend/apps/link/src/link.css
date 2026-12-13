@@ -1787,5 +1787,4 @@ select.artwork-status {
 .front-link .front-specimen .passkey-status { font-size: 14px; }
 .front-link .front-specimen .front-specimen-cta { margin-top: 18px; }
 /* The link front door's sections are the ticket front door's (.ft-section, .ft-flow, .ft-cards). */
-.ft-flow-more { margin: 32px 0 0; text-align: center; }
 .front-link .ft-section:last-child { padding-bottom: 24px; }
