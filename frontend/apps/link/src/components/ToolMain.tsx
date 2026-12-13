@@ -4,7 +4,8 @@ import Icon from '@shared/components/Icon';
 import { scrollToElement } from '@shared/scrollTo';
 import Guilloche, { Serial, editionStyle } from '@shared/components/Guilloche';
 import { type Tool } from './Walkthrough';
-import TicketFront, { FlowStrip, Title, WorryCards, type FlowNode, type Worry } from './TicketFront';
+import TicketFront, { FaqList, FlowStrip, Title, WorryCards, type FlowNode, type Worry } from './TicketFront';
+import { LINK_FAQ } from './Guide';
 
 /** Each tool's front door: what it promises and the way in. */
 const MAIN: Record<Tool, {
@@ -182,6 +183,13 @@ export default function ToolMain({ tool }: { tool: Tool }) {
       <section className="ft-section ft-worries" aria-labelledby="worries-title">
         <Title id="worries-title" lines={['설치도, 비밀번호도.', '필요 없어요.']} sub="자료를 보내는 분들이 가장 먼저 묻는 세 가지, 미리 답해 드려요." />
         <WorryCards items={LINK_WORRIES} />
+      </section>
+
+      <section className="ft-section ft-faq" aria-labelledby="faq-title">
+        <header className="ft-head ft-head-left">
+          <h2 id="faq-title">자주 묻는 질문,<br />미리 답해 드려요.</h2>
+        </header>
+        <FaqList items={LINK_FAQ} />
       </section>
       </>)}
     </div>
