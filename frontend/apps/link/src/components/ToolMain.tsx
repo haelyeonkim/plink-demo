@@ -142,7 +142,7 @@ function LinkSpecimen() {
  * screen - and what to know. Each tool has its own, so each can later move to a domain of
  * its own.
  */
-export default function ToolMain({ tool, section }: { tool: Tool; section?: string }) {
+export default function ToolMain({ tool }: { tool: Tool }) {
   const main = MAIN[tool];
   // The front door wears its tool's brand, so the brand knows where the console is.
   const brand = useBrand();
@@ -173,7 +173,7 @@ export default function ToolMain({ tool, section }: { tool: Tool; section?: stri
         )}
       </section>
 
-      {tool === 'ticket' ? <TicketFront section={section} /> : (<>
+      {tool === 'ticket' ? <TicketFront /> : (<>
       <section className="ft-section ft-flowband" aria-labelledby="flow-title">
         <Title id="flow-title" lines={['링크 하나.', '한 사람에게.']} sub="보내고, 받고, 열고, 확인하세요. 링크를 지키는 방법의 전부예요." />
         <FlowStrip nodes={LINK_FLOW} />

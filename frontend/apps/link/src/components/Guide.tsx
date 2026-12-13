@@ -3,8 +3,7 @@ import Walkthrough from './Walkthrough';
 
 /**
  * The link tool's guide: the four steps on screen first, then each step in words, in the order
- * somebody meets it (/linkguide). The ticket tool's guide is a section of its front page
- * (/ticketguide). Written against how Passlink works now: a link holds a document and issues
+ * somebody meets it (/linkguide). The ticket tool's guide is TicketGuide (/ticketguide). Written against how Passlink works now: a link holds a document and issues
  * one address per person, an event holds tickets, and a passkey belongs to the person.
  */
 export default function Guide() {

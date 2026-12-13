@@ -15,6 +15,7 @@ import AdminConsole from './components/AdminConsole';
 import AdminArtworkList from './components/AdminArtworkList';
 import AccessLink from './components/AccessLink';
 import Guide from './components/Guide';
+import TicketGuide from './components/TicketGuide';
 import Footer from '@shared/components/Footer';
 import { Tracker } from '@shared/track';
 import { DocumentTitle } from '@shared/title';
@@ -79,7 +80,7 @@ export default function App() {
           <Route path="/admin/data/exports/new" element={<RequireAdmin scope="canAccounts"><DataExportNew /></RequireAdmin>} />
           <Route path="/admin/artworks" element={<RequireAdmin scope="canAccounts"><AdminArtworkList /></RequireAdmin>} />
           <Route path="/linkguide" element={<Guide />} />
-          <Route path="/ticketguide" element={<ToolMain tool="ticket" section="guide" />} />
+          <Route path="/ticketguide" element={<TicketGuide />} />
           {/* The one guide both tools used to share. */}
           <Route path="/guide" element={<Moved to={() => '/ticketguide'} />} />
           <Route path="/login" element={<Login />} />
