@@ -1081,39 +1081,39 @@ select.artwork-status {
 .artwork-request .modal textarea { width: 100%; min-height: 90px; }
 .artwork-request .modal-details { text-align: left; }
 
-/* ---- The ticket tool's front door, in the ticket's own identity ----
-   The page is served by the link app, so the ticket identity (see apps/ticket/src/ticket.css)
-   is switched on by what the page contains: the tokens move on :root, which re-dresses the
-   shared header and footer too. */
-:root:has(.front-ticket) {
+/* ---- Both tools' identity, and their front doors ----
+   The ticket identity (see apps/ticket/src/ticket.css) is the site's: the link app's pages wear it
+   too, for each tool (data-brand on <html>, set by App). The tokens move on :root, which
+   re-dresses the shared header and footer too. */
+:root:is([data-brand="ticket"], [data-brand="link"]) {
   --ink: #0d1b3f; --muted: #5b6479; --blue: #2740f0; --accent-soft: #eef1ff; --mint: #0e8f5f;
   --line: #dadfe8; --bg: #f2f4f7; --bg-section: #ebeef3; --radius: 8px; --shadow: 0 1px 2px rgba(13, 27, 63, 0.06);
   --font: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-serial: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
 }
-:root:has(.front-ticket) body { font-family: var(--font); letter-spacing: 0; -webkit-font-smoothing: antialiased; }
-.front-ticket { --accent: var(--blue); --soft: var(--accent-soft); background: var(--bg); }
-.front-ticket .front-hero { gap: 48px 64px; padding: 64px 24px 56px; }
-.front-ticket .front-copy { flex: 1 1 420px; }
-.front-ticket .front-copy h1 { word-break: keep-all; text-wrap: balance; font-size: 52px; line-height: 1.14; letter-spacing: -0.035em; margin-bottom: 18px; }
-.front-ticket .front-copy p { color: var(--muted); }
-.front-ticket .front-start { background: var(--blue); border-radius: 8px; box-shadow: none; font-weight: 600; }
-.front-ticket .front-start:hover { background: #1f33d4; transform: none; box-shadow: none; }
-.front-ticket .front-steps li { border-radius: 10px; box-shadow: none; border: 1px solid var(--line); background: #fff; }
-.front-ticket .front-step-icon { border-radius: 8px; }
-.front-ticket .front-steps b { letter-spacing: -0.02em; }
-.front-ticket .front-steps-head h2 { letter-spacing: -0.02em; }
-.front-ticket .front-steps p, .front-ticket .front-facts span { color: var(--muted); }
+:root:is([data-brand="ticket"], [data-brand="link"]) body { font-family: var(--font); letter-spacing: 0; -webkit-font-smoothing: antialiased; }
+.front-id { --accent: var(--blue); --soft: var(--accent-soft); background: var(--bg); }
+.front-id .front-hero { gap: 48px 64px; padding: 64px 24px 56px; }
+.front-id .front-copy { flex: 1 1 420px; }
+.front-id .front-copy h1 { word-break: keep-all; text-wrap: balance; font-size: 52px; line-height: 1.14; letter-spacing: -0.035em; margin-bottom: 18px; }
+.front-id .front-copy p { color: var(--muted); }
+.front-id .front-start { background: var(--blue); border-radius: 8px; box-shadow: none; font-weight: 600; }
+.front-id .front-start:hover { background: #1f33d4; transform: none; box-shadow: none; }
+.front-id .front-steps li { border-radius: 10px; box-shadow: none; border: 1px solid var(--line); background: #fff; }
+.front-id .front-step-icon { border-radius: 8px; }
+.front-id .front-steps b { letter-spacing: -0.02em; }
+.front-id .front-steps-head h2 { letter-spacing: -0.02em; }
+.front-id .front-steps p, .front-id .front-facts span { color: var(--muted); }
 .front-specimen { flex: 0 1 400px; width: 100%; max-width: 400px; margin: 0 auto; }
 .front-specimen .access-card.ticket-card { margin: 0; }
 .front-specimen-cta { display: block; text-align: center; padding: 16px 24px; border-radius: 14px; background: var(--blue); color: #fff; font-weight: 600; font-size: 16px; }
-@media (max-width: 700px) { .front-ticket .front-copy h1 { font-size: 34px; } .front-ticket .front-hero { padding-top: 40px; } }
+@media (max-width: 700px) { .front-id .front-copy h1 { font-size: 34px; } .front-id .front-hero { padding-top: 40px; } }
 
 /* ---- The ticket front door, v3: one colour field, copy left, the ticket upright beside it ----
    Everything on the page shares one column (hero, steps, facts), so edges line up. */
-:root:has(.front-ticket) { --muted: #5f697d; --line: #e3e6ee; --bg: #f4f5f8; --accent-soft: #eaedff; --radius: 10px; }
-.front-ticket .front-hero, .front-ticket .front-steps, .front-ticket .front-facts { max-width: calc(var(--page-width) - 48px); width: calc(100% - 48px); margin-left: auto; margin-right: auto; box-sizing: border-box; }
-.front-ticket .front-hero {
+:root:is([data-brand="ticket"], [data-brand="link"]) { --muted: #5f697d; --line: #e3e6ee; --bg: #f4f5f8; --accent-soft: #eaedff; --radius: 10px; }
+.front-id .front-hero, .front-id .front-steps, .front-id .front-facts { max-width: calc(var(--page-width) - 48px); width: calc(100% - 48px); margin-left: auto; margin-right: auto; box-sizing: border-box; }
+.front-id .front-hero {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 40px 56px; align-items: center;
   margin-top: 16px; padding: 72px 64px; text-align: left; color: #fff; border-radius: 28px; overflow: hidden;
   background:
@@ -1122,51 +1122,51 @@ select.artwork-status {
     radial-gradient(70% 70% at 70% 110%, #2740f0 0, transparent 65%), #0d1b3f;
 }
 /* Grain, so the colour reads as printed rather than screened. */
-.front-ticket .front-hero::before {
+.front-id .front-hero::before {
   content: ''; position: absolute; inset: 0; opacity: 0.18; mix-blend-mode: overlay; pointer-events: none;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>");
 }
-.front-ticket .front-copy { position: relative; z-index: 1; flex: none; }
-.front-ticket .front-copy h1 { white-space: nowrap; color: #fff; font-size: 56px; line-height: 1.18; letter-spacing: -0.04em; margin: 0 0 20px; word-break: keep-all; text-wrap: balance; }
-.front-ticket .front-copy p { color: rgba(255, 255, 255, 0.86); font-size: 18px; line-height: 1.65; font-weight: 400; letter-spacing: -0.01em; margin: 0; max-width: 440px; }
-.front-ticket .front-actions { margin-top: 32px; }
-.front-ticket .front-start { background: #fff; color: var(--ink); border-radius: 12px; padding: 14px 22px; font-size: 16px; }
-.front-ticket .front-start:hover { background: #fff; color: var(--ink); }
-.front-ticket .front-specimen { position: relative; z-index: 1; margin: 0; max-width: 400px; justify-self: end; transform: none;
+.front-id .front-copy { position: relative; z-index: 1; flex: none; }
+.front-id .front-copy h1 { white-space: nowrap; color: #fff; font-size: 56px; line-height: 1.18; letter-spacing: -0.04em; margin: 0 0 20px; word-break: keep-all; text-wrap: balance; }
+.front-id .front-copy p { color: rgba(255, 255, 255, 0.86); font-size: 18px; line-height: 1.65; font-weight: 400; letter-spacing: -0.01em; margin: 0; max-width: 440px; }
+.front-id .front-actions { margin-top: 32px; }
+.front-id .front-start { background: #fff; color: var(--ink); border-radius: 12px; padding: 14px 22px; font-size: 16px; }
+.front-id .front-start:hover { background: #fff; color: var(--ink); }
+.front-id .front-specimen { position: relative; z-index: 1; margin: 0; max-width: 400px; justify-self: end; transform: none;
   filter: drop-shadow(0 0 0.5px rgba(255, 255, 255, 0.6)) drop-shadow(0 24px 40px rgba(5, 10, 40, 0.5)); }
-.front-ticket .front-specimen .access-card.ticket-card { filter: none; }
-.front-ticket .front-specimen .ticket-top { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.front-id .front-specimen .access-card.ticket-card { filter: none; }
+.front-id .front-specimen .ticket-top { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
 
 /* The four steps are one sequence, so one panel read left to right, not four separate cards. */
-.front-ticket .front-steps { margin-top: 56px; }
-.front-ticket .front-steps ol { gap: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #fff; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
-.front-ticket .front-steps li { display: block; border: 0; border-radius: 0; padding: 28px 28px 30px; background: none; }
-.front-ticket .front-steps li + li { border-left: 1px solid var(--line); }
-.front-ticket .front-step-icon { width: 40px; height: 40px; margin-bottom: 22px; border-radius: 12px; font-size: 20px; }
-.front-ticket .front-steps b { display: block; padding: 0; margin-bottom: 8px; font-size: 18px; }
-.front-ticket .front-step-num { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
-.front-ticket .front-steps p { font-size: 15px; line-height: 1.6; }
-.front-ticket .front-facts { padding-top: 40px; }
+.front-id .front-steps { margin-top: 56px; }
+.front-id .front-steps ol { gap: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #fff; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+.front-id .front-steps li { display: block; border: 0; border-radius: 0; padding: 28px 28px 30px; background: none; }
+.front-id .front-steps li + li { border-left: 1px solid var(--line); }
+.front-id .front-step-icon { width: 40px; height: 40px; margin-bottom: 22px; border-radius: 12px; font-size: 20px; }
+.front-id .front-steps b { display: block; padding: 0; margin-bottom: 8px; font-size: 18px; }
+.front-id .front-step-num { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.front-id .front-steps p { font-size: 15px; line-height: 1.6; }
+.front-id .front-facts { padding-top: 40px; }
 @media (max-width: 960px) {
-  .front-ticket .front-hero { grid-template-columns: minmax(0, 1fr); padding: 48px 28px 40px; gap: 36px; }
-  .front-ticket .front-copy h1 { font-size: 44px; }
-  .front-ticket .front-specimen { justify-self: center; }
-  .front-ticket .front-steps ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .front-ticket .front-steps li:nth-child(3) { border-left: 0; }
-  .front-ticket .front-steps li:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .front-id .front-hero { grid-template-columns: minmax(0, 1fr); padding: 48px 28px 40px; gap: 36px; }
+  .front-id .front-copy h1 { font-size: 44px; }
+  .front-id .front-specimen { justify-self: center; }
+  .front-id .front-steps ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .front-id .front-steps li:nth-child(3) { border-left: 0; }
+  .front-id .front-steps li:nth-child(n+3) { border-top: 1px solid var(--line); }
 }
 @media (max-width: 700px) {
-  .front-ticket .front-hero, .front-ticket .front-steps, .front-ticket .front-facts { width: calc(100% - 32px); max-width: none; padding-left: 0; padding-right: 0; }
-  .front-ticket .front-hero { margin-top: 12px; padding: 40px 20px 28px !important; border-radius: 22px; }
-  .front-ticket .front-copy h1 { font-size: 34px; white-space: normal; }
-  .front-ticket .front-copy p { font-size: 16px; }
-  .front-ticket .front-steps { margin-top: 32px; }
-  .front-ticket .front-steps ol { grid-template-columns: minmax(0, 1fr); }
-  .front-ticket .front-steps li + li { border-left: 0; border-top: 1px solid var(--line); }
-  .front-ticket .front-steps li { padding: 20px; }
-  .front-ticket .front-step-icon { margin-bottom: 14px; }
-  .front-ticket .front-facts { padding-top: 28px; }
-  .front-ticket .front-specimen .ticket-meta { gap: 8px 12px; }
+  .front-id .front-hero, .front-id .front-steps, .front-id .front-facts { width: calc(100% - 32px); max-width: none; padding-left: 0; padding-right: 0; }
+  .front-id .front-hero { margin-top: 12px; padding: 40px 20px 28px !important; border-radius: 22px; }
+  .front-id .front-copy h1 { font-size: 34px; white-space: normal; }
+  .front-id .front-copy p { font-size: 16px; }
+  .front-id .front-steps { margin-top: 32px; }
+  .front-id .front-steps ol { grid-template-columns: minmax(0, 1fr); }
+  .front-id .front-steps li + li { border-left: 0; border-top: 1px solid var(--line); }
+  .front-id .front-steps li { padding: 20px; }
+  .front-id .front-step-icon { margin-bottom: 14px; }
+  .front-id .front-facts { padding-top: 28px; }
+  .front-id .front-specimen .ticket-meta { gap: 8px 12px; }
 }
 
 /* ---- The ticket front door, long form: what it does, who gets what, the guide ----
@@ -1175,7 +1175,7 @@ select.artwork-status {
 .front-ticket { --violet: #6b49f0; --violet-soft: #efeaff; --cyan: #0a7fa6; --cyan-soft: #e3f5fb; --mint-soft: #e2f5ec; --amber-soft: #fff3d9; --amber-ink: #8a5a00; }
 .front-ghost { border: 0; background: none; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; padding: 14px 18px; border-radius: 12px; font-size: 16px; font-weight: 600; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
 .front-ghost:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
-.front-ticket .front-actions { align-items: center; gap: 10px; }
+.front-id .front-actions { align-items: center; gap: 10px; }
 .ft-section, .ft-trust, .ft-final { max-width: calc(var(--page-width) - 48px); width: calc(100% - 48px); margin: 0 auto; box-sizing: border-box; }
 .ft-section { padding: 120px 0 0; scroll-margin-top: 24px; }
 .ft-head { max-width: 760px; margin: 0 auto 48px; text-align: center; }
@@ -1419,7 +1419,7 @@ select.artwork-status {
 
 /* ---- Warmer page: floating product pieces in the hero, the flow strip, worry cards with their answer ---- */
 .front-stage { position: relative; justify-self: end; width: 100%; max-width: 400px; }
-.front-ticket .front-stage .front-specimen { justify-self: auto; }
+.front-id .front-stage .front-specimen { justify-self: auto; }
 .front-float {
   position: absolute; z-index: 2; background: #fff; color: var(--ink); border-radius: 18px;
   box-shadow: 0 18px 40px rgba(5, 10, 40, 0.38);
@@ -1747,3 +1747,41 @@ select.artwork-status {
   .ft-cards-4 article, .ft-flow li, .ft2-timeline li { opacity: 1 !important; animation: none !important; }
   .ft2-timeline::before { transform: none !important; animation: none !important; }
 }
+
+/* ---- The link tool's pages in the site's identity ----
+   The same tokens and quiet controls as the ticket tool (apps/ticket/src/ticket.css): cool paper,
+   one ultramarine ink, IBM Plex, three radii (10 controls, 14 rows, 20 cards), colour rather than
+   shadow to lift a card. Switched on for every page of the link tool by data-brand on <html>. */
+:root[data-brand="link"] {
+  --violet: #7c5cff; --violet-soft: #f0ecff; --violet-ink: #5b3fd6;
+  --cyan: #0fa7d6;   --cyan-soft: #e2f5fb;   --cyan-ink: #0a7a9e;
+  --mint-soft: #e1f5ec;
+  --amber-soft: #fdf1da; --amber-ink: #9a6208;
+  --coral: #e8503a;  --coral-soft: #fde9e5;  --coral-ink: #b83a27;
+  --r-lg: 20px; --r-md: 14px;
+  --void: #c4372b; --caution: #b7791f;
+}
+:root[data-brand="link"] body { font-variant-numeric: tabular-nums; }
+:root[data-brand="link"] :is(h1, h2, h3) { letter-spacing: -0.02em; font-weight: 700; }
+:root[data-brand="link"] :is(button, input, select, textarea) { font-family: inherit; }
+:root[data-brand="link"] .btn-primary { border-radius: var(--radius); font-weight: 600; box-shadow: none; transition: background 0.15s; }
+:root[data-brand="link"] .btn-primary:hover { background: #1f33d4; transform: none; }
+:root[data-brand="link"] .btn-secondary { border-radius: var(--radius); font-weight: 600; }
+:root[data-brand="link"] :is(.field input, .field select, .field textarea) { border-radius: var(--radius); }
+:root[data-brand="link"] :is(.field input, .field select, .field textarea):focus { border-color: var(--blue); outline: 2px solid rgba(39, 64, 240, 0.18); outline-offset: 0; }
+:root[data-brand="link"] :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+:root[data-brand="link"] :is(.access-card, .console-card, .kpi) { border-radius: var(--r-lg); border-color: transparent; }
+:root[data-brand="link"] .console-card { box-shadow: none; }
+:root[data-brand="link"] .pill { font-weight: 600; border-radius: 999px; }
+:root[data-brand="link"] .pill-ok { background: var(--mint-soft); color: var(--mint); }
+:root[data-brand="link"] .pill-in { background: var(--accent-soft); color: var(--blue); }
+:root[data-brand="link"] :is(.pill-warn, .pill-pending) { background: var(--amber-soft); color: var(--amber-ink); }
+:root[data-brand="link"] .pill-off { background: var(--coral-soft); color: var(--coral-ink); }
+/* The recipient's card: the eyebrow and status in the identity's quiet type. */
+:root[data-brand="link"] .secure-label { font-size: 11px; letter-spacing: 0.12em; font-weight: 700; }
+:root[data-brand="link"] .passkey-status { color: var(--mint); font-weight: 600; }
+/* On the front door the recipient's card is a specimen beside the copy, like the ticket. */
+.front-link .front-specimen .access-card { margin: 0; max-width: none; padding: 36px 28px 28px; color: var(--ink); text-align: center; }
+.front-link .front-specimen .access-card h2 { color: var(--ink); font-size: 24px; margin: 6px 0 0; }
+.front-link .front-specimen .passkey-status { font-size: 14px; }
+.front-link .front-specimen .front-specimen-cta { margin-top: 18px; }

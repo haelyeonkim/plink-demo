@@ -86,6 +86,42 @@ function Specimen() {
   );
 }
 
+/** Who opened a link, cycling through what the console shows as recipients confirm. */
+const OPENED: Array<[string, string, string]> = [['열람', 'ok', '10:30 · 수신자 A'], ['수신 확정', 'in', '10:42 · 수신자 B'], ['열 수 없음', 'off', '10:51 · 전달받은 사람'], ['열람', 'ok', '11:05 · 수신자 C']];
+function OpenedTile() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => setI(value => (value + 1) % OPENED.length), 2400);
+    return () => window.clearInterval(timer);
+  }, []);
+  const [word, kind, who] = OPENED[i];
+  return (
+    <div className="front-float front-gate" aria-hidden="true">
+      <small>{who}</small>
+      <b className={`front-verdict ${kind}`} key={who}>{word}</b>
+    </div>
+  );
+}
+
+/**
+ * What a recipient opens, drawn with the recipient page's own classes, so the front door shows
+ * the thing it is promising. Fixed values: it is a specimen.
+ */
+function LinkSpecimen() {
+  return (
+    <div className="front-specimen" role="img" aria-label="받는 사람이 여는 보호 링크 예시: 2027 봄 컬렉션 프리뷰">
+      <div className="access-card passkey-card">
+        <div className="access-lock"><img src="/logo-small.svg" alt="" width="36" height="36" /></div>
+        <p className="secure-label">PROTECTED LINK</p>
+        <h2>2027 봄 컬렉션 프리뷰</h2>
+        <p className="passkey-status">이 휴대폰에서만 열려요<span className="issued-to"> · 김*연 님에게 발급</span></p>
+        <span className="front-specimen-cta">내 패스키로 링크 열기</span>
+      </div>
+    </div>
+  );
+}
+
 /**
  * One tool's front door, for the people who came to find out about it: what it promises,
  * the way into its console, the four steps at a glance - the guide walks through them on
@@ -98,7 +134,7 @@ export default function ToolMain({ tool, section }: { tool: Tool; section?: stri
   // The front door wears its tool's brand, so the brand knows where the console is.
   const brand = useBrand();
   return (
-    <div className={`front front-${tool}`}>
+    <div className={`front front-id front-${tool}`}>
       <section className="front-hero">
         <div className="front-copy">
           <h1>{main.title[0]}<br />{main.title[1]}</h1>
@@ -109,11 +145,17 @@ export default function ToolMain({ tool, section }: { tool: Tool; section?: stri
               onClick={() => scrollToElement(document.getElementById('features'))}>기능 둘러보기</button>}
           </div>
         </div>
-        {tool === 'ticket' && (
+        {tool === 'ticket' ? (
           <div className="front-stage">
             <Specimen />
             <GateTile />
             <div className="front-float front-live" aria-hidden="true"><i />지금 장내 <b>131</b>명</div>
+          </div>
+        ) : (
+          <div className="front-stage">
+            <LinkSpecimen />
+            <OpenedTile />
+            <div className="front-float front-live" aria-hidden="true"><i />오늘 열람 <b>24</b>건</div>
           </div>
         )}
       </section>

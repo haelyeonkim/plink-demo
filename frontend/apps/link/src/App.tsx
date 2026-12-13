@@ -1,7 +1,8 @@
 import AdminArtworkRequests from './components/ArtworkRequests';
 import RequireAdmin from '@shared/components/RequireAdmin';
 import { AuthProvider } from '@shared/auth';
-import { AppScope, SITE_HOME } from '@shared/scope';
+import { AppScope, SITE_HOME, useBrand } from '@shared/scope';
+import { useEffect } from 'react';
 import Login from '@shared/components/Login';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Header from '@shared/components/Header';
@@ -37,6 +38,13 @@ function LegacyContentCreate() {
   return <Navigate to={id ? `/links/contents/${id}/edit` : '/links/contents/new'} replace />;
 }
 
+/** Names the page's tool on <html> (data-brand), so each tool's identity can dress the whole page. */
+function BrandMark() {
+  const brand = useBrand().key;
+  useEffect(() => { document.documentElement.dataset.brand = brand; }, [brand]);
+  return null;
+}
+
 /** Addresses from before contents moved under /links. */
 function Moved({ to }: { to: (params: Record<string, string | undefined>) => string }) {
   const params = useParams();
@@ -50,6 +58,7 @@ export default function App() {
     <AuthProvider>
     <BrowserRouter>
       <Tracker app="link" />
+      <BrandMark />
       <DocumentTitle />
       <Header />
       <main>

@@ -6,7 +6,7 @@ import { AppLink as Link, safeNext, useBrand, useGo } from '../scope';
 /** The same sign-in, in each app's own words. Accounts are shared: one sign-in opens both. */
 const WORDS = {
   site: { eyebrow: 'WELCOME TO PASSLINK', title: '반가워요, 패스링크입니다' },
-  link: { eyebrow: 'PRIVATE LINK SHARING', title: '링크 관리자 로그인' },
+  link: { eyebrow: '', title: '링크 관리자 로그인' },
   ticket: { eyebrow: '', title: '입장권 운영자 로그인' },
 };
 
