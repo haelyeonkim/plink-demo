@@ -5,7 +5,7 @@ import { scrollToElement } from '@shared/scrollTo';
 import Guilloche, { Serial, editionStyle } from '@shared/components/Guilloche';
 import { type Tool } from './Walkthrough';
 import TicketFront, { FaqList, FlowStrip, Title, WorryCards, type FlowNode, type Worry } from './TicketFront';
-import { LINK_FAQ } from './Guide';
+import { LINK_FAQ_MORE } from './Guide';
 
 /** Each tool's front door: what it promises and the way in. */
 const MAIN: Record<Tool, {
@@ -189,7 +189,7 @@ export default function ToolMain({ tool }: { tool: Tool }) {
         <header className="ft-head ft-head-left">
           <h2 id="faq-title">자주 묻는 질문,<br />미리 답해 드려요.</h2>
         </header>
-        <FaqList items={LINK_FAQ} />
+        <FaqList items={LINK_FAQ_MORE} />
       </section>
       </>)}
     </div>

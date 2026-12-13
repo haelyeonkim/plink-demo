@@ -27,15 +27,25 @@ const LINK_ROLE_STEPS: RoleStep[] = [
   },
 ];
 
-/** What senders ask; the front door (/linkmain) shows the same list. */
-export const LINK_FAQ: Array<[string, string]> = [
+/**
+ * The questions the front door (/linkmain) already answers in its worry cards: app,
+ * password, whether it was opened. The guide lists them; the front door's FAQ does not.
+ */
+const LINK_FAQ_BASICS: Array<[string, string]> = [
   ['받는 분이 앱을 깔아야 하나요?', '아니요. 휴대폰 브라우저에서 바로 열려요. 받는 분이 따로 준비할 건 없어요.'],
   ['비밀번호를 따로 알려 줘야 하나요?', '아니요. 평소 쓰는 지문·얼굴 잠금이 열쇠가 돼요. 링크에 비밀번호를 따로 걸었을 때만 함께 전달해 주세요.'],
+  ['열람 기록에는 무엇이 남나요?', '링크를 연 시각과, 패스키로 본인 확인을 마친 시각이 나뉘어 남아요.'],
+];
+
+/** The rest of what senders ask, which the front door's FAQ shows under its worry cards. */
+export const LINK_FAQ_MORE: Array<[string, string]> = [
   ['링크를 다른 사람에게 넘기면 어떻게 되나요?', '열리지 않아요. 처음 본인 확인을 마친 사람의 패스키로만 열려요.'],
   ['한 사람만 막을 수 있나요?', '네. 그 수신자만 비활성화하면 나머지 링크는 그대로 열려요.'],
-  ['열람 기록에는 무엇이 남나요?', '링크를 연 시각과, 패스키로 본인 확인을 마친 시각이 나뉘어 남아요.'],
   ['지문이나 얼굴 정보가 서버에 저장되나요?', '아니요. 패스키의 개인키와 생체정보는 기기를 떠나지 않아요. 서버는 공개키만 보관해요.'],
 ];
+
+/** Everything senders ask, as the guide (/linkguide) lists it. */
+export const LINK_FAQ: Array<[string, string]> = [...LINK_FAQ_BASICS, ...LINK_FAQ_MORE];
 
 export default function Guide() {
   return (
