@@ -573,15 +573,18 @@ function TrustDiagram() {
 }
 
 /** The whole event as one line: a list in, tickets out, a gate that decides, a screen that knows. */
-function FlowStrip() {
+const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+export type FlowNode = [string, string, ReactNode];
+const TICKET_FLOW: FlowNode[] = [
+  ['명단 올리기', '복사, 붙여넣기. 끝이에요', <svg viewBox="0 0 24 24" key="a" {...stroke}><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>],
+  ['입장권 받기', '관람객 휴대폰으로 쏙', <svg viewBox="0 0 24 24" key="b" {...stroke}><rect x="7" y="2.5" width="10" height="19" rx="3" /><path d="M11 18.5h2" /></svg>],
+  ['게이트에서 확인', '태블릿 한 대로 척척', <svg viewBox="0 0 24 24" key="c" {...stroke}><rect x="3" y="4" width="18" height="13" rx="2.5" /><path d="M9 21h6M12 17v4M8.5 10.5l2.5 2.5 4.5-5" /></svg>],
+  ['한 화면에서 보기', '지금 몇 명인지 한눈에', <svg viewBox="0 0 24 24" key="d" {...stroke}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>],
+];
+
+/** The tool's work in four steps, one line each, joined left to right. */
+export function FlowStrip({ nodes = TICKET_FLOW }: { nodes?: FlowNode[] }) {
   const [ref, seen] = useRevealed<HTMLOListElement>();
-  const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
-  const nodes: Array<[string, string, ReactNode]> = [
-    ['명단 올리기', '복사, 붙여넣기. 끝이에요', <svg viewBox="0 0 24 24" key="a" {...stroke}><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>],
-    ['입장권 받기', '관람객 휴대폰으로 쏙', <svg viewBox="0 0 24 24" key="b" {...stroke}><rect x="7" y="2.5" width="10" height="19" rx="3" /><path d="M11 18.5h2" /></svg>],
-    ['게이트에서 확인', '태블릿 한 대로 척척', <svg viewBox="0 0 24 24" key="c" {...stroke}><rect x="3" y="4" width="18" height="13" rx="2.5" /><path d="M9 21h6M12 17v4M8.5 10.5l2.5 2.5 4.5-5" /></svg>],
-    ['한 화면에서 보기', '지금 몇 명인지 한눈에', <svg viewBox="0 0 24 24" key="d" {...stroke}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>],
-  ];
   return (
     <ol className="ft-flow" ref={ref} data-seen={seen}>
       {nodes.map(([title, sub, icon], i) => (
@@ -596,7 +599,8 @@ function FlowStrip() {
   );
 }
 
-const WORRIES: Array<{ worry: string; answer: string; chips: Array<[string, string]> }> = [
+export type Worry = { worry: string; answer: string; chips: Array<[string, string]> };
+const WORRIES: Worry[] = [
   {
     worry: '캡처해서 친구한테 보내면 어쩌죠?',
     answer: '그래도 들어갈 수 없어요. 처음 등록한 휴대폰에서만 열리고, QR은 10초마다 바뀌니까요.',
@@ -772,8 +776,24 @@ function JumpLink({ to, children }: { to: string; children: ReactNode }) {
   return <button type="button" className="ft-jump" onClick={() => scrollToElement(document.getElementById(to))}>{children}</button>;
 }
 
+/** A worry an organiser or sender brings, its answer, and the states that answer it. */
+export function WorryCards({ items, className = '' }: { items: Worry[]; className?: string }) {
+  const [ref, seen] = useRevealed<HTMLDivElement>();
+  return (
+    <div className={`ft-cards ${className}`} ref={ref} data-seen={seen}>
+      {items.map(({ worry, answer, chips }) => (
+        <article key={worry}>
+          <p className="ft-pain">{worry}</p>
+          <div className="ft-mini">{chips.map(([text, kind]) => <span key={text} className={`ft-pill ${kind}`}>{text}</span>)}</div>
+          <p>{answer}</p>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 /** Two-line centred headline, the page's one voice: short sentences ending in a full stop. */
-function Title({ id, lines, sub }: { id?: string; lines: [string, string]; sub?: string }) {
+export function Title({ id, lines, sub }: { id?: string; lines: [string, string]; sub?: string }) {
   return (
     <header className="ft-head">
       <h2 id={id}>{lines[0]}<br />{lines[1]}</h2>
@@ -785,7 +805,6 @@ function Title({ id, lines, sub }: { id?: string; lines: [string, string]; sub?:
 export default function TicketFront({ section }: { section?: string }) {
   const { pathname, hash, key, state } = useLocation() as ReturnType<typeof useLocation> & { state: { section?: string } | null };
   const navigate = useNavigate();
-  const [worriesRef, worriesSeen] = useRevealed<HTMLDivElement>();
   // An address kept from when sections were #fragments moves to one without: the guide has
   // its own (/ticketguide), and any other section is shown at the page's plain address.
   useEffect(() => {
@@ -817,15 +836,7 @@ export default function TicketFront({ section }: { section?: string }) {
 
       <section className="ft-section ft-worries" aria-labelledby="worries-title">
         <Title id="worries-title" lines={['걱정은 덜고.', '확신은 더하고.']} sub="행사를 주최하는 분들께 가장 자주 듣는 네 가지 고민이에요." />
-        <div className="ft-cards ft-cards-4" ref={worriesRef} data-seen={worriesSeen}>
-          {WORRIES.map(({ worry, answer, chips }) => (
-            <article key={worry}>
-              <p className="ft-pain">{worry}</p>
-              <div className="ft-mini">{chips.map(([text, kind]) => <span key={text} className={`ft-pill ${kind}`}>{text}</span>)}</div>
-              <p>{answer}</p>
-            </article>
-          ))}
-        </div>
+        <WorryCards items={WORRIES} className="ft-cards-4" />
       </section>
 
       <section className="ft-section" id="how">

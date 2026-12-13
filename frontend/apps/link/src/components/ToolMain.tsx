@@ -4,7 +4,7 @@ import Icon from '@shared/components/Icon';
 import { scrollToElement } from '@shared/scrollTo';
 import Guilloche, { Serial, editionStyle } from '@shared/components/Guilloche';
 import { WALK, type Tool } from './Walkthrough';
-import TicketFront from './TicketFront';
+import TicketFront, { FlowStrip, Title, WorryCards, type FlowNode, type Worry } from './TicketFront';
 
 /** Each tool's front door: what it promises, the way in, and what to know. */
 const MAIN: Record<Tool, {
@@ -15,9 +15,9 @@ const MAIN: Record<Tool, {
   facts: Array<[string, string]>;
 }> = {
   link: {
-    title: ['보낸 링크는', '받은 사람만 열 수 있어요.'],
-    lead: '받는 사람마다 링크를 하나씩 보내요. 주소를 넘겨받은 사람은 열 수 없고, 누가 언제 열었는지 바로 보여요.',
-    start: '링크 관리 시작하기',
+    title: ['보내기는 가볍게.', '열기는 받은 사람만.'],
+    lead: '받는 사람마다 링크를 하나씩 보내세요. 주소가 넘어가도 열리지 않고, 누가 언제 열었는지 바로 보여요.',
+    start: '시작하기',
     guide: '/linkguide',
     facts: [
       ['앱 설치 없이', '받는 사람은 휴대폰 브라우저에서 바로 열어요.'],
@@ -85,6 +85,34 @@ function Specimen() {
     </div>
   );
 }
+
+const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+/** The link tool's four steps, in the ticket front door's strip. */
+const LINK_FLOW: FlowNode[] = [
+  ['링크 보내기', '받는 사람마다 하나씩', <svg viewBox="0 0 24 24" key="a" {...line}><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" /></svg>],
+  ['휴대폰으로 받기', '지문 한 번이면 내 것', <svg viewBox="0 0 24 24" key="b" {...line}><rect x="7" y="2.5" width="10" height="19" rx="3" /><path d="M11 18.5h2" /></svg>],
+  ['언제든 열기', '잠금만 풀면 바로', <svg viewBox="0 0 24 24" key="c" {...line}><rect x="5" y="11" width="14" height="10" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 7.5-2" /></svg>],
+  ['열람 확인하기', '누가 언제 열었는지 한눈에', <svg viewBox="0 0 24 24" key="d" {...line}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>],
+];
+
+/** What senders ask first, answered the way the ticket front door answers organisers. */
+const LINK_WORRIES: Worry[] = [
+  {
+    worry: '받는 분께 앱 설치를 부탁해야 하나요?',
+    answer: '아니요. 휴대폰 브라우저에서 바로 열려요. 받는 분이 따로 준비할 건 없어요.',
+    chips: [['앱 설치 없음', 'ok'], ['휴대폰 브라우저', 'in']],
+  },
+  {
+    worry: '비밀번호는 따로 알려 줘야 하죠?',
+    answer: '그럴 필요 없어요. 평소 쓰는 지문·얼굴 잠금이 그대로 열쇠가 돼요.',
+    chips: [['지문', 'ok'], ['얼굴', 'ok'], ['비밀번호', 'wait']],
+  },
+  {
+    worry: '정말 열어 봤는지 알 수 있나요?',
+    answer: '관리 화면에 바로 떠요. 누가 받았는지, 몇 시에 열었는지까지 남아요.',
+    chips: [['수신 확정', 'in'], ['10:30 열람', 'ok']],
+  },
+];
 
 /** Who opened a link, cycling through what the console shows as recipients confirm. */
 const OPENED: Array<[string, string, string]> = [['열람', 'ok', '10:30 · 수신자 A'], ['수신 확정', 'in', '10:42 · 수신자 B'], ['열 수 없음', 'off', '10:51 · 전달받은 사람'], ['열람', 'ok', '11:05 · 수신자 C']];
@@ -161,24 +189,15 @@ export default function ToolMain({ tool, section }: { tool: Tool; section?: stri
       </section>
 
       {tool === 'ticket' ? <TicketFront section={section} /> : (<>
-      <section className="front-steps" aria-labelledby="steps-title">
-        <div className="front-steps-head">
-          <h2 id="steps-title">어떻게 지켜지는지</h2>
-          <Link className="front-steps-more" to={main.guide}>화면으로 따라가 보기<Icon name="arrow-right" /></Link>
-        </div>
-        <ol>
-          {walk.steps.map((label, i) => (
-            <li key={label}>
-              <span className="front-step-icon"><Icon name={walk.icons[i]} /></span>
-              <b><span className="front-step-num">{i + 1}</span>{label}</b>
-              <p>{walk.captions[i][1]}</p>
-            </li>
-          ))}
-        </ol>
+      <section className="ft-section ft-flowband" aria-labelledby="flow-title">
+        <Title id="flow-title" lines={['링크 하나.', '한 사람에게.']} sub="보내고, 받고, 열고, 확인하세요. 링크를 지키는 방법의 전부예요." />
+        <FlowStrip nodes={LINK_FLOW} />
+        <p className="ft-flow-more"><Link className="front-steps-more" to={main.guide}>화면으로 따라가 보기<Icon name="arrow-right" /></Link></p>
       </section>
 
-      <section className="front-facts" aria-label="알아 둘 것">
-        {main.facts.map(([title, text]) => <div key={title}><b>{title}</b><span>{text}</span></div>)}
+      <section className="ft-section ft-worries" aria-labelledby="worries-title">
+        <Title id="worries-title" lines={['설치도, 비밀번호도.', '필요 없어요.']} sub="자료를 보내는 분들께 가장 자주 듣는 세 가지 질문이에요." />
+        <WorryCards items={LINK_WORRIES} />
       </section>
       </>)}
     </div>

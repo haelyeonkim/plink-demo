@@ -5,7 +5,6 @@ import { Link, NavLink, Outlet } from 'react-router-dom';
 export default function DataLayout() {
   return (
     <section className="page-section page-wide data-page">
-      <p className="eyebrow"><span></span> ADMIN</p>
       <h2>관리자</h2>
       <nav className="tabs" aria-label="관리 메뉴">
         <Link to="/admin">계정</Link>

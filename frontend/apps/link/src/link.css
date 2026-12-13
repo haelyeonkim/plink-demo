@@ -1085,13 +1085,13 @@ select.artwork-status {
    The ticket identity (see apps/ticket/src/ticket.css) is the site's: the link app's pages wear it
    too, for each tool (data-brand on <html>, set by App). The tokens move on :root, which
    re-dresses the shared header and footer too. */
-:root:is([data-brand="ticket"], [data-brand="link"]) {
+:root:is([data-brand="ticket"], [data-brand="link"], [data-brand="site"]) {
   --ink: #0d1b3f; --muted: #5b6479; --blue: #2740f0; --accent-soft: #eef1ff; --mint: #0e8f5f;
   --line: #dadfe8; --bg: #f2f4f7; --bg-section: #ebeef3; --radius: 8px; --shadow: 0 1px 2px rgba(13, 27, 63, 0.06);
   --font: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-serial: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
 }
-:root:is([data-brand="ticket"], [data-brand="link"]) body { font-family: var(--font); letter-spacing: 0; -webkit-font-smoothing: antialiased; }
+:root:is([data-brand="ticket"], [data-brand="link"], [data-brand="site"]) body { font-family: var(--font); letter-spacing: 0; -webkit-font-smoothing: antialiased; }
 .front-id { --accent: var(--blue); --soft: var(--accent-soft); background: var(--bg); }
 .front-id .front-hero { gap: 48px 64px; padding: 64px 24px 56px; }
 .front-id .front-copy { flex: 1 1 420px; }
@@ -1111,7 +1111,7 @@ select.artwork-status {
 
 /* ---- The ticket front door, v3: one colour field, copy left, the ticket upright beside it ----
    Everything on the page shares one column (hero, steps, facts), so edges line up. */
-:root:is([data-brand="ticket"], [data-brand="link"]) { --muted: #5f697d; --line: #e3e6ee; --bg: #f4f5f8; --accent-soft: #eaedff; --radius: 10px; }
+:root:is([data-brand="ticket"], [data-brand="link"], [data-brand="site"]) { --muted: #5f697d; --line: #e3e6ee; --bg: #f4f5f8; --accent-soft: #eaedff; --radius: 10px; }
 .front-id .front-hero, .front-id .front-steps, .front-id .front-facts { max-width: calc(var(--page-width) - 48px); width: calc(100% - 48px); margin-left: auto; margin-right: auto; box-sizing: border-box; }
 .front-id .front-hero {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 40px 56px; align-items: center;
@@ -1459,6 +1459,7 @@ select.artwork-status {
 .ft-cards-4 article { display: flex; flex-direction: column; gap: 14px; }
 .ft-cards-4 .ft-pain { align-self: flex-start; padding: 12px 16px; border-radius: 18px 18px 18px 4px; font-size: 16px; font-weight: 600; line-height: 1.4; }
 .ft-mini { display: flex; flex-wrap: wrap; gap: 8px; }
+.ft-cards article .ft-mini { margin-bottom: 14px; }
 .ft-mini .ft-pill { font-size: 13px; }
 .ft-cards-4 article > p:last-child { margin: 0; }
 
@@ -1731,7 +1732,7 @@ select.artwork-status {
 .ft-cards-4[data-seen="true"] article:nth-child(3), .ft-flow[data-seen="true"] li:nth-child(3), .ft2-timeline[data-seen="true"] li:nth-child(3) { animation-delay: 0.3s; }
 .ft-cards-4[data-seen="true"] article:nth-child(4), .ft-flow[data-seen="true"] li:nth-child(4), .ft2-timeline[data-seen="true"] li:nth-child(4) { animation-delay: 0.45s; }
 .ft2-timeline[data-seen="true"] li:nth-child(5) { animation-delay: 0.6s; }
-.ft-cards-4[data-seen="true"] .ft-mini .ft-pill { animation: ft2-pop 0.4s 0.5s ease-out both; }
+.ft-worries .ft-cards[data-seen="true"] .ft-mini .ft-pill { animation: ft2-pop 0.4s 0.5s ease-out both; }
 .ft2-timeline::before { transform-origin: left; }
 .ft2-timeline[data-seen="false"]::before { transform: scaleX(0); }
 .ft2-timeline[data-seen="true"]::before { animation: ft2-draw 1.6s ease-out both; }
@@ -1748,11 +1749,11 @@ select.artwork-status {
   .ft2-timeline::before { transform: none !important; animation: none !important; }
 }
 
-/* ---- The link tool's pages in the site's identity ----
+/* ---- The link tool's and the site's own pages (administration, sign-in) in the site's identity ----
    The same tokens and quiet controls as the ticket tool (apps/ticket/src/ticket.css): cool paper,
    one ultramarine ink, IBM Plex, three radii (10 controls, 14 rows, 20 cards), colour rather than
-   shadow to lift a card. Switched on for every page of the link tool by data-brand on <html>. */
-:root[data-brand="link"] {
+   shadow to lift a card. Switched on for every page the link app serves by data-brand on <html>. */
+:root:is([data-brand="link"], [data-brand="site"]) {
   --violet: #7c5cff; --violet-soft: #f0ecff; --violet-ink: #5b3fd6;
   --cyan: #0fa7d6;   --cyan-soft: #e2f5fb;   --cyan-ink: #0a7a9e;
   --mint-soft: #e1f5ec;
@@ -1761,27 +1762,30 @@ select.artwork-status {
   --r-lg: 20px; --r-md: 14px;
   --void: #c4372b; --caution: #b7791f;
 }
-:root[data-brand="link"] body { font-variant-numeric: tabular-nums; }
-:root[data-brand="link"] :is(h1, h2, h3) { letter-spacing: -0.02em; font-weight: 700; }
-:root[data-brand="link"] :is(button, input, select, textarea) { font-family: inherit; }
-:root[data-brand="link"] .btn-primary { border-radius: var(--radius); font-weight: 600; box-shadow: none; transition: background 0.15s; }
-:root[data-brand="link"] .btn-primary:hover { background: #1f33d4; transform: none; }
-:root[data-brand="link"] .btn-secondary { border-radius: var(--radius); font-weight: 600; }
-:root[data-brand="link"] :is(.field input, .field select, .field textarea) { border-radius: var(--radius); }
-:root[data-brand="link"] :is(.field input, .field select, .field textarea):focus { border-color: var(--blue); outline: 2px solid rgba(39, 64, 240, 0.18); outline-offset: 0; }
-:root[data-brand="link"] :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-:root[data-brand="link"] :is(.access-card, .console-card, .kpi) { border-radius: var(--r-lg); border-color: transparent; }
-:root[data-brand="link"] .console-card { box-shadow: none; }
-:root[data-brand="link"] .pill { font-weight: 600; border-radius: 999px; }
-:root[data-brand="link"] .pill-ok { background: var(--mint-soft); color: var(--mint); }
-:root[data-brand="link"] .pill-in { background: var(--accent-soft); color: var(--blue); }
-:root[data-brand="link"] :is(.pill-warn, .pill-pending) { background: var(--amber-soft); color: var(--amber-ink); }
-:root[data-brand="link"] .pill-off { background: var(--coral-soft); color: var(--coral-ink); }
+:root:is([data-brand="link"], [data-brand="site"]) body { font-variant-numeric: tabular-nums; }
+:root:is([data-brand="link"], [data-brand="site"]) :is(h1, h2, h3) { letter-spacing: -0.02em; font-weight: 700; }
+:root:is([data-brand="link"], [data-brand="site"]) :is(button, input, select, textarea) { font-family: inherit; }
+:root:is([data-brand="link"], [data-brand="site"]) .btn-primary { border-radius: var(--radius); font-weight: 600; box-shadow: none; transition: background 0.15s; }
+:root:is([data-brand="link"], [data-brand="site"]) .btn-primary:hover { background: #1f33d4; transform: none; }
+:root:is([data-brand="link"], [data-brand="site"]) .btn-secondary { border-radius: var(--radius); font-weight: 600; }
+:root:is([data-brand="link"], [data-brand="site"]) :is(.field input, .field select, .field textarea) { border-radius: var(--radius); }
+:root:is([data-brand="link"], [data-brand="site"]) :is(.field input, .field select, .field textarea):focus { border-color: var(--blue); outline: 2px solid rgba(39, 64, 240, 0.18); outline-offset: 0; }
+:root:is([data-brand="link"], [data-brand="site"]) :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+:root:is([data-brand="link"], [data-brand="site"]) :is(.access-card, .console-card, .kpi) { border-radius: var(--r-lg); border-color: transparent; }
+:root:is([data-brand="link"], [data-brand="site"]) .console-card { box-shadow: none; }
+:root:is([data-brand="link"], [data-brand="site"]) .pill { font-weight: 600; border-radius: 999px; }
+:root:is([data-brand="link"], [data-brand="site"]) .pill-ok { background: var(--mint-soft); color: var(--mint); }
+:root:is([data-brand="link"], [data-brand="site"]) .pill-in { background: var(--accent-soft); color: var(--blue); }
+:root:is([data-brand="link"], [data-brand="site"]) :is(.pill-warn, .pill-pending) { background: var(--amber-soft); color: var(--amber-ink); }
+:root:is([data-brand="link"], [data-brand="site"]) .pill-off { background: var(--coral-soft); color: var(--coral-ink); }
 /* The recipient's card: the eyebrow and status in the identity's quiet type. */
-:root[data-brand="link"] .secure-label { font-size: 11px; letter-spacing: 0.12em; font-weight: 700; }
-:root[data-brand="link"] .passkey-status { color: var(--mint); font-weight: 600; }
+:root:is([data-brand="link"], [data-brand="site"]) .secure-label { font-size: 11px; letter-spacing: 0.12em; font-weight: 700; }
+:root:is([data-brand="link"], [data-brand="site"]) .passkey-status { color: var(--mint); font-weight: 600; }
 /* On the front door the recipient's card is a specimen beside the copy, like the ticket. */
 .front-link .front-specimen .access-card { margin: 0; max-width: none; padding: 36px 28px 28px; color: var(--ink); text-align: center; }
 .front-link .front-specimen .access-card h2 { color: var(--ink); font-size: 24px; margin: 6px 0 0; }
 .front-link .front-specimen .passkey-status { font-size: 14px; }
 .front-link .front-specimen .front-specimen-cta { margin-top: 18px; }
+/* The link front door's sections are the ticket front door's (.ft-section, .ft-flow, .ft-cards). */
+.ft-flow-more { margin: 32px 0 0; text-align: center; }
+.front-link .ft-section:last-child { padding-bottom: 24px; }

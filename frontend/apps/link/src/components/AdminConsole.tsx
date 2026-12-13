@@ -122,7 +122,6 @@ export default function AdminConsole() {
 
   return (
     <section className="page-section page-wide">
-      <p className="eyebrow"><span></span> ADMIN</p>
       <h2>관리자</h2>
       <div className="picked-bar">
         <span className="picked-meta">전체 계정에서 등록한 작품을 확인합니다.</span>

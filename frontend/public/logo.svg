@@ -1,9 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 34" fill="none">
-  <rect x="0" y="2" width="30" height="30" rx="8" fill="#315cf4"/>
-  <!-- A keyhole, not a key: at 30px a key's stem reads as a magnifying glass. -->
-  <circle cx="15" cy="14" r="4.2" fill="#fff"/>
-  <path d="M12.6 18.2 L17.4 18.2 L18.9 25.4 L11.1 25.4 Z" fill="#fff"/>
-  <!-- The dot rides in the same text run so it always sits against the wordmark. -->
-  <text x="38" y="26" font-family="Arial, 'Apple SD Gothic Neo', sans-serif" font-weight="800"
-        font-size="24" letter-spacing="-1.5" fill="#122145">Passlink<tspan fill="#47d8aa" dx="3">.</tspan></text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 34" fill="none">
+  <!-- The site's mark: the "p"-key both tools share, and the wordmark alone, drawn as strokes like
+       logo-ticket.svg and logo-private.svg. -->
+  <rect x="2" y="2" width="26" height="30" rx="5" fill="#2740F0"/>
+  <g stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"><path d="M11.5,10 L11.5,25"/><circle cx="16.8" cy="14.2" r="5.3"/></g>
+  <g stroke="#0D1B3F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M42,12 L42,31"/><circle cx="48.5" cy="18.5" r="6.5"/><circle cx="67.5" cy="18.5" r="6.5"/><path d="M74,12 L74,25"/><path d="M92.5,14.2 C90.5,11.4 82.5,11.4 82.5,15.2 C82.5,18.9 92.5,17.7 92.5,21.7 C92.5,25.6 84,25.6 81.5,22.6"/><path d="M111.5,14.2 C109.5,11.4 101.5,11.4 101.5,15.2 C101.5,18.9 111.5,17.7 111.5,21.7 C111.5,25.6 103,25.6 100.5,22.6"/><path d="M119,5 L119,25"/><path d="M127,12 L127,25"/><circle cx="127" cy="6.8" r="1.5" fill="#0D1B3F" stroke="none"/><path d="M134,12 L134,25 M134,17.6 C134,12.4 146,11 146,17.6 L146,25"/><path d="M152,5 L152,25 M163,12 L152,19.5 M155.6,16.6 L164,25"/></g>
 </svg>
