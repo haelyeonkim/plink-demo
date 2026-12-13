@@ -10,4 +10,7 @@ export APP_BASE_URL="https://lyuni.ddak.app"
 export SESSION_COOKIE_SECURE=true
 export FORWARD_HEADERS_STRATEGY=NATIVE
 
-exec bash "$PROJECT_DIR/scripts/run-dev.sh" "$@"
+# Serve a build, not the dev servers: the proxy in front of lyuni.ddak.app does not pass
+# WebSockets, so a dev server could never tell an open page to reload, and pages went
+# blank whenever it re-bundled its dependencies. Code changes show after a restart.
+exec bash "$PROJECT_DIR/scripts/run-dev.sh" --build "$@"

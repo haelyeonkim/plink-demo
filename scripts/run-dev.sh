@@ -8,9 +8,14 @@ FRONTEND_PORT=3000
 TICKET_PORT=""
 PID_DIR="$PROJECT_DIR/.pids"
 LOG_DIR="$PROJECT_DIR/logs"
+# --build: serve a production build of the frontend (vite preview) instead of the dev
+# servers. Built into BUILT_DIR, apart from frontend/dist, so a local build never changes
+# what is being served.
+BUILD=""
+BUILT_DIR="$PROJECT_DIR/.built"
 
 usage() {
-  echo "Usage: bash scripts/run-dev.sh [stop] [--backend-port PORT] [--frontend-port PORT] [--ticket-port PORT]"
+  echo "Usage: bash scripts/run-dev.sh [stop] [--build] [--backend-port PORT] [--frontend-port PORT] [--ticket-port PORT]"
   exit 0
 }
 
@@ -73,6 +78,7 @@ wait_for_http() {
 while [[ $# -gt 0 ]]; do
   case "$1" in
     stop) STOP=1; shift ;;
+    --build) BUILD=1; shift ;;
     --backend-port) BACKEND_PORT="$2"; shift 2 ;;
     --frontend-port) FRONTEND_PORT="$2"; shift 2 ;;
     --ticket-port) TICKET_PORT="$2"; shift 2 ;;
@@ -128,20 +134,35 @@ echo "==> Installing frontend dependencies..."
 cd "$PROJECT_DIR/frontend"
 npm install --silent
 
-echo "==> Starting ticket frontend on :$TICKET_PORT ..."
-nohup env BACKEND_URL="http://localhost:$BACKEND_PORT" TICKET_DEV_PORT="$TICKET_PORT" node "$PROJECT_DIR/frontend/node_modules/.bin/vite" -c apps/ticket/vite.config.ts --host 0.0.0.0 --port "$TICKET_PORT" --strictPort >> "$LOG_DIR/ticket.log" 2>&1 < /dev/null &
-TICKET_PID=$!
-echo "$TICKET_PID" > "$PID_DIR/ticket.pid"
+if [ -n "$BUILD" ]; then
+  # A build has no hot reload, so it needs no WebSocket through the reverse proxy, and it
+  # never re-bundles dependencies under a page that is already open.
+  echo "==> Building frontend into $BUILT_DIR ..."
+  rm -rf "$BUILT_DIR"
+  PLINK_DIST="$BUILT_DIR" npm run build --silent
 
-echo "==> Starting frontend on :$FRONTEND_PORT ..."
-nohup env BACKEND_URL="http://localhost:$BACKEND_PORT" TICKET_DEV_PORT="$TICKET_PORT" node "$PROJECT_DIR/frontend/node_modules/.bin/vite" -c apps/link/vite.config.ts --host 0.0.0.0 --port "$FRONTEND_PORT" --strictPort >> "$LOG_DIR/frontend.log" 2>&1 < /dev/null &
-FRONTEND_PID=$!
-echo "$FRONTEND_PID" > "$PID_DIR/frontend.pid"
+  echo "==> Serving frontend build on :$FRONTEND_PORT ..."
+  # The link app's preview also serves the ticket app under /tickets.
+  nohup env BACKEND_URL="http://localhost:$BACKEND_PORT" PLINK_DIST="$BUILT_DIR" node "$PROJECT_DIR/frontend/node_modules/.bin/vite" preview -c apps/link/vite.config.ts --host 0.0.0.0 --port "$FRONTEND_PORT" --strictPort >> "$LOG_DIR/frontend.log" 2>&1 < /dev/null &
+  FRONTEND_PID=$!
+  echo "$FRONTEND_PID" > "$PID_DIR/frontend.pid"
+else
+  echo "==> Starting ticket frontend on :$TICKET_PORT ..."
+  nohup env BACKEND_URL="http://localhost:$BACKEND_PORT" TICKET_DEV_PORT="$TICKET_PORT" node "$PROJECT_DIR/frontend/node_modules/.bin/vite" -c apps/ticket/vite.config.ts --host 0.0.0.0 --port "$TICKET_PORT" --strictPort >> "$LOG_DIR/ticket.log" 2>&1 < /dev/null &
+  TICKET_PID=$!
+  echo "$TICKET_PID" > "$PID_DIR/ticket.pid"
+
+  echo "==> Starting frontend on :$FRONTEND_PORT ..."
+  nohup env BACKEND_URL="http://localhost:$BACKEND_PORT" TICKET_DEV_PORT="$TICKET_PORT" node "$PROJECT_DIR/frontend/node_modules/.bin/vite" -c apps/link/vite.config.ts --host 0.0.0.0 --port "$FRONTEND_PORT" --strictPort >> "$LOG_DIR/frontend.log" 2>&1 < /dev/null &
+  FRONTEND_PID=$!
+  echo "$FRONTEND_PID" > "$PID_DIR/frontend.pid"
+fi
 
 echo ""
 echo "  P-Link Dev Server"
 echo "  ──────────────────────────"
-echo "  Frontend  → http://localhost:$FRONTEND_PORT (tickets via :$TICKET_PORT)"
+if [ -n "$BUILD" ]; then echo "  Frontend  → http://localhost:$FRONTEND_PORT (build in $BUILT_DIR)"
+else echo "  Frontend  → http://localhost:$FRONTEND_PORT (tickets via :$TICKET_PORT)"; fi
 echo "  Backend   → http://localhost:$BACKEND_PORT"
 echo "  Public URL → $APP_BASE_URL_VALUE"
 echo "  H2 Console → http://localhost:$BACKEND_PORT/h2-console"
@@ -152,7 +173,7 @@ echo ""
 
 echo "==> Checking services..."
 wait_for_http "Backend" "http://127.0.0.1:$BACKEND_PORT/api/auth/session" "$BACKEND_PID"
-wait_for_http "Ticket frontend" "http://127.0.0.1:$TICKET_PORT/tickets/" "$TICKET_PID"
+[ -n "$BUILD" ] || wait_for_http "Ticket frontend" "http://127.0.0.1:$TICKET_PORT/tickets/" "$TICKET_PID"
 wait_for_http "Frontend" "http://127.0.0.1:$FRONTEND_PORT/" "$FRONTEND_PID"
 wait_for_http "Frontend /tickets" "http://127.0.0.1:$FRONTEND_PORT/tickets/gate" "$FRONTEND_PID"
 echo "  Health check passed."
