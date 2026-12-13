@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import QRCode from 'qrcode';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AppLink as Link } from '@shared/scope';
 import Icon from '@shared/components/Icon';
 import { scrollToElement } from '@shared/scrollTo';
@@ -635,8 +635,8 @@ type ChapterSpec = { id?: string; title: [string, string]; lead: string; dark?: 
 /** Footnote marker: the number links to the note at the foot of the page. */
 const Note = ({ n }: { n: number }) => (
   <sup className="ft2-fn">
-    <a href={`#fn${n}`} aria-label={`각주 ${n}`}
-      onClick={event => { event.preventDefault(); scrollToElement(document.getElementById(`fn${n}`), 'center'); }}>{n}</a>
+    <button type="button" aria-label={`각주 ${n}`}
+      onClick={() => scrollToElement(document.getElementById(`fn${n}`), 'center')}>{n}</button>
   </sup>
 );
 
@@ -767,9 +767,9 @@ const FOOTNOTES: string[] = [
 /** Not a note to any one sentence but to the whole page: it stands under the numbered ones. */
 const PAGE_NOTE = '이 페이지의 화면과 숫자는 이해를 돕기 위한 예시예요. 실제 콘솔과 관람객 화면은 이벤트 설정에 따라 달라질 수 있어요.';
 
-/** A link to a section of this page: it scrolls the way the rest of the site does, not by fragment. */
+/** Brings a section of this page into view. A button, not a link: addresses here carry no #fragment. */
 function JumpLink({ to, children }: { to: string; children: ReactNode }) {
-  return <a href={`#${to}`} onClick={event => { event.preventDefault(); scrollToElement(document.getElementById(to)); }}>{children}</a>;
+  return <button type="button" className="ft-jump" onClick={() => scrollToElement(document.getElementById(to))}>{children}</button>;
 }
 
 /** Two-line centred headline, the page's one voice: short sentences ending in a full stop. */
@@ -782,17 +782,26 @@ function Title({ id, lines, sub }: { id?: string; lines: [string, string]; sub?:
   );
 }
 
-export default function TicketFront() {
-  const { hash, key } = useLocation();
+export default function TicketFront({ section }: { section?: string }) {
+  const { pathname, hash, key, state } = useLocation() as ReturnType<typeof useLocation> & { state: { section?: string } | null };
+  const navigate = useNavigate();
   const [worriesRef, worriesSeen] = useRevealed<HTMLDivElement>();
-  // A link to the guide (/ticketmain#guide) lands on its section once the page is drawn - and
-  // again each time it is followed, even when the address already says #guide (a new key).
+  // An address kept from when sections were #fragments moves to one without: the guide has
+  // its own (/ticketguide), and any other section is shown at the page's plain address.
   useEffect(() => {
     if (!hash) return;
+    const old = hash.slice(1);
+    navigate(old === 'guide' ? '/ticketguide' : pathname, { replace: true, state: old === 'guide' ? undefined : { section: old } });
+  }, [hash, pathname, navigate]);
+  // /ticketguide lands on the guide once the page is drawn - and again each time it is
+  // followed, even from /ticketguide itself (a new key).
+  const target = section || state?.section;
+  useEffect(() => {
+    if (!target) return;
     // After the fonts and pictures have taken their space, or the section lands too high.
-    const timer = window.setTimeout(() => scrollToElement(document.getElementById(hash.slice(1))), 250);
+    const timer = window.setTimeout(() => scrollToElement(document.getElementById(target)), 250);
     return () => window.clearTimeout(timer);
-  }, [hash, key]);
+  }, [target, key]);
 
   return (
     <>

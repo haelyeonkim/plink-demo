@@ -119,6 +119,8 @@ function frontDoorHead(): Plugin {
 
 export default defineConfig({
   root: import.meta.dirname,
+  // Its own dependency cache, apart from the ticket app's dev server (see its config).
+  cacheDir: '../../node_modules/.vite/link',
   plugins: [react(), searchIndexing(), rootToTicketMain(), frontDoorHead(), ticketApp()],
   resolve: { alias: { '@shared': shared } },
   publicDir: '../../public',

@@ -9,6 +9,9 @@ import { allowedHosts, backendProxy, dist, shared } from '../../vite.common.ts';
  */
 export default defineConfig({
   root: import.meta.dirname,
+  // Each app's dev server keeps its own optimized dependencies: started together on one
+  // cache, they overwrite each other's and the page loads two copies of React and stays blank.
+  cacheDir: '../../node_modules/.vite/ticket',
   base: '/tickets/',
   plugins: [react()],
   resolve: { alias: { '@shared': shared } },
