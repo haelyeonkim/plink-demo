@@ -27,7 +27,8 @@ const LINK_ROLE_STEPS: RoleStep[] = [
   },
 ];
 
-const LINK_FAQ: Array<[string, string]> = [
+/** What senders ask; the front door (/linkmain) shows the same list. */
+export const LINK_FAQ: Array<[string, string]> = [
   ['받는 분이 앱을 깔아야 하나요?', '아니요. 휴대폰 브라우저에서 바로 열려요. 받는 분이 따로 준비할 건 없어요.'],
   ['비밀번호를 따로 알려 줘야 하나요?', '아니요. 평소 쓰는 지문·얼굴 잠금이 열쇠가 돼요. 링크에 비밀번호를 따로 걸었을 때만 함께 전달해 주세요.'],
   ['링크를 다른 사람에게 넘기면 어떻게 되나요?', '열리지 않아요. 처음 본인 확인을 마친 사람의 패스키로만 열려요.'],
