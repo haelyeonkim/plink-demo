@@ -180,7 +180,7 @@ export default function ToolMain({ tool, section }: { tool: Tool; section?: stri
       </section>
 
       <section className="ft-section ft-worries" aria-labelledby="worries-title">
-        <Title id="worries-title" lines={['설치도, 비밀번호도.', '필요 없어요.']} sub="자료를 보내는 분들께 가장 자주 듣는 세 가지 질문이에요." />
+        <Title id="worries-title" lines={['설치도, 비밀번호도.', '필요 없어요.']} sub="자료를 보내는 분들이 가장 먼저 묻는 세 가지, 미리 답해 드려요." />
         <WorryCards items={LINK_WORRIES} />
       </section>
       </>)}
