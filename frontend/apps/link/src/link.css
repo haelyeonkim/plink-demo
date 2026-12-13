@@ -1173,7 +1173,7 @@ select.artwork-status {
    One column, wide sections, a big sentence then its proof. Pictures are drawn from the
    product's own pieces. Spectrum colours mark kinds of thing, never decoration. */
 .front-ticket { --violet: #6b49f0; --violet-soft: #efeaff; --cyan: #0a7fa6; --cyan-soft: #e3f5fb; --mint-soft: #e2f5ec; --amber-soft: #fff3d9; --amber-ink: #8a5a00; }
-.front-ghost { display: inline-flex; align-items: center; padding: 14px 18px; border-radius: 12px; font-size: 16px; font-weight: 600; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.front-ghost { border: 0; background: none; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; padding: 14px 18px; border-radius: 12px; font-size: 16px; font-weight: 600; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
 .front-ghost:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
 .front-ticket .front-actions { align-items: center; gap: 10px; }
 .ft-section, .ft-trust, .ft-final { max-width: calc(var(--page-width) - 48px); width: calc(100% - 48px); margin: 0 auto; box-sizing: border-box; }
@@ -1642,8 +1642,8 @@ select.artwork-status {
 .ft2-stage .ft-example { top: 14px; left: 14px; }
 @keyframes ft2-fade { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
 .ft2-fn { white-space: nowrap; }
-.ft2-fn a { color: inherit; text-decoration: none; font-size: 12px; padding: 0 2px; }
-.ft2-fn a:hover, .ft2-fn a:focus-visible { text-decoration: underline; }
+.ft2-fn button { border: 0; background: none; font-family: inherit; cursor: pointer; color: inherit; text-decoration: none; font-size: 12px; padding: 0 2px; }
+.ft2-fn button:hover, .ft2-fn button:focus-visible { text-decoration: underline; }
 @media (max-width: 860px) {
   .ft2-chapter { padding-top: 96px; }
   .ft2-tabs { grid-template-columns: minmax(0, 1fr); gap: 28px; }
@@ -1676,9 +1676,10 @@ select.artwork-status {
 .ft2-more article { padding: 36px; border-radius: 28px; background: #fff; box-shadow: 0 1px 0 var(--line); }
 .ft2-more h3 { margin: 0 0 10px; font-size: 26px; letter-spacing: -0.03em; }
 .ft2-more p { margin: 0 0 18px; font-size: 17px; line-height: 1.6; color: var(--muted); word-break: keep-all; }
-.ft2-more a { font-size: 17px; font-weight: 600; color: var(--blue); text-decoration: none; }
-.ft2-more a::after { content: ' ›'; }
-.ft2-more a:hover, .ft2-more a:focus-visible { text-decoration: underline; }
+.ft2-more .ft-jump { padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.ft2-more :is(a, .ft-jump) { font-size: 17px; font-weight: 600; color: var(--blue); text-decoration: none; }
+.ft2-more :is(a, .ft-jump)::after { content: ' ›'; }
+.ft2-more :is(a, .ft-jump):hover, .ft2-more :is(a, .ft-jump):focus-visible { text-decoration: underline; }
 @media (max-width: 700px) { .ft2-more { grid-template-columns: 1fr; margin-top: 88px; } .ft2-more article { padding: 28px; } }
 .ft2-notes { max-width: var(--page-width); margin: 72px auto 0; padding: 28px 0 8px; border-top: 1px solid var(--line); }
 .ft2-notes ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13px; line-height: 1.6; color: var(--muted); word-break: keep-all; }
@@ -1686,8 +1687,8 @@ select.artwork-status {
 .ft2-notes li { scroll-margin-top: 96px; }
 
 /* Accessibility pass: contrast, hit areas and a focus ring that can be seen */
-.ft2-fn a { display: inline-block; min-width: 24px; min-height: 24px; line-height: 24px; text-align: center; margin: -6px -2px; }
-.ft2-more a { display: inline-flex; align-items: center; min-height: 44px; }
+.ft2-fn button { display: inline-block; min-width: 24px; min-height: 24px; line-height: 24px; text-align: center; margin: -6px -2px; }
+.ft2-more :is(a, .ft-jump) { display: inline-flex; align-items: center; min-height: 44px; }
 .front a:focus-visible, .front summary:focus-visible, .front button:focus-visible, .front [tabindex]:focus-visible {
   outline: 3px solid #7c8dff; outline-offset: 3px; border-radius: 8px;
 }

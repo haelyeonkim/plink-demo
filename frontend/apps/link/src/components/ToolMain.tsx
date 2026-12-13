@@ -29,7 +29,7 @@ const MAIN: Record<Tool, {
     title: ['입구는 가볍게.', '행사는 든든하게.'],
     lead: '명단만 올리세요. 입장권은 알아서 나가고, 대리 입장은 막고, 당일 현장은 한 화면에서 보여요.',
     start: '시작하기',
-    guide: '/ticketmain#guide',
+    guide: '/ticketguide',
     facts: [
       ['앱 설치 없이', '관람객은 휴대폰 브라우저에서 입장권을 열어요.'],
       ['비밀번호 없이', '평소 쓰는 지문·얼굴 잠금이 열쇠가 돼요.'],
@@ -92,7 +92,7 @@ function Specimen() {
  * screen - and what to know. Each tool has its own, so each can later move to a domain of
  * its own.
  */
-export default function ToolMain({ tool }: { tool: Tool }) {
+export default function ToolMain({ tool, section }: { tool: Tool; section?: string }) {
   const main = MAIN[tool];
   const walk = WALK[tool];
   // The front door wears its tool's brand, so the brand knows where the console is.
@@ -105,8 +105,8 @@ export default function ToolMain({ tool }: { tool: Tool }) {
           <p>{main.lead}</p>
           <div className="front-actions">
             <Link className="front-start" to={brand.console}>{main.start}<Icon name="arrow-right" /></Link>
-            {tool === 'ticket' && <a className="front-ghost" href="#features"
-              onClick={event => { event.preventDefault(); scrollToElement(document.getElementById('features')); }}>기능 둘러보기</a>}
+            {tool === 'ticket' && <button type="button" className="front-ghost"
+              onClick={() => scrollToElement(document.getElementById('features'))}>기능 둘러보기</button>}
           </div>
         </div>
         {tool === 'ticket' && (
@@ -118,7 +118,7 @@ export default function ToolMain({ tool }: { tool: Tool }) {
         )}
       </section>
 
-      {tool === 'ticket' ? <TicketFront /> : (<>
+      {tool === 'ticket' ? <TicketFront section={section} /> : (<>
       <section className="front-steps" aria-labelledby="steps-title">
         <div className="front-steps-head">
           <h2 id="steps-title">어떻게 지켜지는지</h2>
