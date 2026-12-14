@@ -134,6 +134,7 @@ export default function LinkAdmin() {
     setIssued(recipient);
     setNotice(recipient.deliveredVia === 'EMAIL'
       ? `${recipient.email} 주소로 링크를 보냈어요.`
+      : recipient.mailFailed ? '링크는 발급했지만 메일을 보내지 못했어요. 아래 주소를 직접 전달해 주세요.'
       : '링크를 발급했어요. 아래 주소를 전달해 주세요.');
     await Promise.all([loadDetail(selected), loadLinks()]);
   });
@@ -146,7 +147,8 @@ export default function LinkAdmin() {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || '일괄 발급에 실패했어요.');
-    setNotice(`${result.issued}건 발급했어요${result.failed ? ` · ${result.failed}건 실패` : ''}.`);
+    setNotice(`${result.issued}건 발급했어요${result.failed ? ` · ${result.failed}건 실패` : ''}.`
+      + (result.mailFailed ? ` 메일 ${result.mailFailed}건은 보내지 못했어요. 수신자 목록에서 주소를 복사해 직접 전달해 주세요.` : ''));
     await Promise.all([loadDetail(selected), loadLinks()]);
     return result;
   };
@@ -277,6 +279,7 @@ export default function LinkAdmin() {
               <aside className="console-aside">
             <form className="console-card" onSubmit={e => { e.preventDefault(); void issue(); }}>
               <h3>한 명 발급</h3>
+              {expired && <p className="error-text" role="alert">이 링크는 만료됐어요. 설정 탭에서 만료일을 늘려야 발급할 수 있어요.</p>}
               <div className="field">
                 <label htmlFor="recipient-email">수신자 이메일</label>
                 <input id="recipient-email" type="email" required value={email} disabled={busy}
@@ -292,7 +295,7 @@ export default function LinkAdmin() {
                   onChange={e => setNotify(e.target.checked)} />
                 발급하면서 수신자에게 메일로 보내기
               </label>
-              <button className="btn-secondary" type="submit" disabled={busy || !email.trim()}>
+              <button className="btn-secondary" type="submit" disabled={busy || expired || !email.trim()}>
                 {busy ? '발급 중…' : notify ? '발급하고 메일 보내기' : '링크 발급'}
               </button>
               {issued && (
@@ -301,6 +304,7 @@ export default function LinkAdmin() {
                   <button type="button" className="btn-tiny" onClick={() => copy(issued)}>
                     {copied === issued.id ? '복사됨' : '복사'}
                   </button>
+                  {issued.mailFailed && <p className="error-text" role="alert">메일을 보내지 못했어요. 메일 설정을 확인하거나, 이 주소를 직접 전달해 주세요.</p>}
                   <p className="hint-text">이 주소는 수신자 한 사람의 것입니다.</p>
                 </div>
               )}

@@ -38,6 +38,7 @@ class LinkRecipientTest {
     @Autowired AdminAccountRepository repository;
     @Autowired RecordingEmail.Mailbox mailbox;
 
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
     private static final String EMAIL = "links@example.com";
     private static final String PASSWORD = "a-long-enough-password";
     private final ObjectMapper mapper = new ObjectMapper();
@@ -171,6 +172,34 @@ class LinkRecipientTest {
         assertEquals("kim@example.com", mailbox.sent.get(0)[0]);
         assertTrue(mailbox.lastBody().contains(recipient.get("url").asText()),
             "메일에 발급된 주소가 들어 있어야 합니다: " + mailbox.lastBody());
+    }
+
+    @Test void aMailThatDidNotGoIsReportedAsSuch() throws Exception {
+        long linkId = createLink();
+        mailbox.clear();
+        mailbox.refuse = true;
+        try {
+            JsonNode recipient = issue(linkId, "down@example.com", "메일 실패");
+            assertEquals("LINK", recipient.get("deliveredVia").asText());
+            assertTrue(recipient.get("mailFailed").asBoolean(), "보내려다 못 보냈으면 그렇다고 알려야 합니다");
+
+            String bulk = mvc.perform(post("/api/links/" + linkId + "/recipients/bulk").session(session).with(csrf())
+                    .contentType("application/json")
+                    .content("{\"rows\":[{\"email\":\"a-down@example.com\"},{\"email\":\"b-down@example.com\"}]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertEquals(2, json(bulk).get("mailFailed").asInt());
+        } finally {
+            mailbox.refuse = false;
+        }
+    }
+
+    @Test void anExpiredLinkTakesNoNewRecipients() throws Exception {
+        long linkId = createLink();
+        jdbc.update("UPDATE protected_link SET expires_at = ? WHERE id = ?",
+            java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)), linkId);
+        mvc.perform(post("/api/links/" + linkId + "/recipients").session(session).with(csrf())
+                .contentType("application/json").content("{\"email\":\"late@example.com\"}"))
+            .andExpect(status().isBadRequest());
     }
 
     @Test void anAddressCanBeIssuedWithoutMailingIt() throws Exception {
