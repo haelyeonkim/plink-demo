@@ -1881,3 +1881,6 @@ select.artwork-status {
 .form-page .content-source-card h3 { font-size: 18px; letter-spacing: -0.02em; }
 .form-page .import-panel { max-width: 760px; }
 .form-page .import-panel > .field { max-width: none; }
+
+/* How the counts above are counted, one rule a line. */
+.request-count-help { margin: 0 0 14px; padding-left: 18px; display: grid; gap: 2px; }
