@@ -1808,12 +1808,10 @@ select.artwork-status {
 .invite-actions .button-row > * { width: auto; margin: 0; }
 .invite-message { margin: 0; white-space: pre-line; }
 .invite-detail .cell-note { display: block; margin-top: 2px; font-weight: 400; color: var(--muted); }
-.invite-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .btn-danger-text { color: var(--void, #c4372b); }
 @media (max-width: 640px) {
   .invite-row { flex-direction: column; align-items: flex-start; }
   .invite-counts { justify-content: flex-start; }
-  .invite-form-row { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- 작품 요청 관리 (/links/requests): console layout ---- */
