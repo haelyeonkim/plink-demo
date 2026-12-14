@@ -1814,10 +1814,6 @@ select.artwork-status {
 .invite-actions .button-row > * { width: auto; margin: 0; }
 .invite-message { margin: 0; white-space: pre-line; }
 .invite-detail .cell-note { display: block; margin-top: 2px; font-weight: 400; color: var(--muted); }
-.invite-form { display: grid; gap: 4px; margin-bottom: 16px; max-width: 720px; }
-.invite-form h3 { margin: 0 0 8px; }
-.invite-form .button-row { display: flex; gap: 8px; }
-.invite-form .button-row > * { width: auto; margin: 0; }
 .invite-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .btn-danger-text { color: var(--void, #c4372b); }
 @media (max-width: 640px) {
