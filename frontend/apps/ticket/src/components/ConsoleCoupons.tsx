@@ -316,7 +316,7 @@ export default function ConsoleCoupons({ sessionId, booths, boothId, onBooth, on
               if (window.confirm(`쿠폰 ${pickedRows.length}장을 무효로 할까요? 관람객 화면에서 바로 사라져요.`)) {
                 void setMany(pickedRows.map(row => row.couponId), 'VOID');
               }
-            }}>무효화…</button>
+            }}>무효화</button>
             <button type="button" className="quiet" onClick={() => setPicked(new Set())}>선택 해제</button>
           </div>
         )}

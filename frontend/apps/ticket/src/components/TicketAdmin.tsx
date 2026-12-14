@@ -1241,7 +1241,7 @@ export default function TicketAdmin() {
       {!session && (<>
         <div className="page-head">
           <h2><span aria-current="page">이벤트 관리</span><span className="count">{sessions.length}</span>
-            <InfoTip label="이벤트 목록">이벤트 이름을 누르면 들어갑니다. 오늘·예정 이벤트가 위에, 종료된 이벤트는 아래에 놓입니다.</InfoTip></h2>
+            <InfoTip label="이벤트 목록">행을 누르면 들어갑니다. 오늘·예정 이벤트가 위에, 종료된 이벤트는 아래에 놓입니다.</InfoTip></h2>
           <span className="page-actions">
             <Link className="btn-primary" to="/tickets/sessions/new">이벤트 추가</Link>
           </span>
@@ -1374,7 +1374,7 @@ export default function TicketAdmin() {
               <span className="bulk-gap" />
               <button type="button" className="danger" disabled={!anyOn}
                 onClick={() => setConfirmBulkOff(picked.filter(row => row.status !== 'REVOKED').map(row => row.ticketId))}>
-                비활성화…</button>
+                비활성화</button>
               <button type="button" className="quiet" onClick={() => setChecked(new Set())}>선택 해제</button>
             </div>
           )}
@@ -2175,7 +2175,7 @@ export default function TicketAdmin() {
                 {eventWhen(session.startsAt, session.scheduleEndsAt, session.dayCloseHour) === 'today' && (
                   <p className="error-text">오늘 진행 중인 이벤트입니다. 이벤트가 끝난 뒤에 지우는 것을 권해요.</p>
                 )}
-                <button className="btn-danger" type="button" onClick={() => setConfirmDelete(true)}>이 이벤트 삭제…</button>
+                <button className="btn-danger" type="button" onClick={() => setConfirmDelete(true)}>이 이벤트 삭제</button>
               </div>
             </section>
             {settingsDirty.size > 0 && (
