@@ -38,10 +38,21 @@ public class LinkInvitationService {
 
     private final LinkInvitationRepository invitations;
     private final LinkRecipientRepository recipients;
+    private final com.plink.repository.LinkRepository links;
+    private final LinkAddresses addresses;
+    private final com.plink.ticket.service.EmailSender mail;
+    private final com.plink.ticket.config.TicketProperties properties;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LinkInvitationService.class);
 
-    public LinkInvitationService(LinkInvitationRepository invitations, LinkRecipientRepository recipients) {
+    public LinkInvitationService(LinkInvitationRepository invitations, LinkRecipientRepository recipients,
+            com.plink.repository.LinkRepository links, LinkAddresses addresses,
+            com.plink.ticket.service.EmailSender mail, com.plink.ticket.config.TicketProperties properties) {
         this.invitations = invitations;
         this.recipients = recipients;
+        this.links = links;
+        this.addresses = addresses;
+        this.mail = mail;
+        this.properties = properties;
     }
 
     public Optional<LinkInvitation> forLink(long linkId) { return invitations.findByLink(linkId); }
@@ -107,7 +118,9 @@ public class LinkInvitationService {
         invitation.place = where;
         invitation.message = note;
         invitation.replyBy = replyBy;
+        Set<Long> waiting = waiting(linkId);
         invitations.save(invitation);
+        notifyPromoted(linkId, waiting, null);
         return invitations.findByLink(linkId).orElseThrow();
     }
 
@@ -138,7 +151,10 @@ public class LinkInvitationService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "초대장이 없는 링크예요."));
         if (!invitation.open()) throw new ResponseStatusException(HttpStatus.CONFLICT, "응답 마감이 지났어요.");
         if (!ATTENDING.equals(answer) && !DECLINED.equals(answer)) throw bad("참석 또는 불참을 골라 주세요.");
+        Set<Long> waiting = waiting(recipient.linkId);
         recipients.setRsvp(recipient.id, answer);
+        // The one answering sees where they stand on the page; whoever moved up because of it is mailed.
+        notifyPromoted(recipient.linkId, waiting, recipient.id);
         return forRecipient(invitation, recipients.findById(recipient.id).orElseThrow());
     }
 
@@ -168,6 +184,56 @@ public class LinkInvitationService {
                 : new Standing(Standing.WAITLIST, i - invitation.capacity + 1));
         }
         return places;
+    }
+
+    /** Who is waiting for a place on this link's invitation now: taken before a change, to compare after. */
+    public Set<Long> waiting(long linkId) {
+        Set<Long> ids = new HashSet<Long>();
+        invitations.findByLink(linkId).ifPresent(invitation -> standings(invitation).forEach((id, place) -> {
+            if (Standing.WAITLIST.equals(place.state())) ids.add(id);
+        }));
+        return ids;
+    }
+
+    /**
+     * Mails each guest who was waiting and now holds a place: a confirmed guest said no, an
+     * address was switched off, or the capacity grew. Only a move up from the waitlist is
+     * mailed - not a first yes, which the guest sees on the page as they give it.
+     *
+     * @return how many were told
+     */
+    public int notifyPromoted(long linkId, Set<Long> wasWaiting, Long except) {
+        if (wasWaiting.isEmpty()) return 0;
+        Optional<LinkInvitation> found = invitations.findByLink(linkId);
+        Optional<com.plink.model.ProtectedLink> link = links.findById(linkId);
+        if (found.isEmpty() || link.isEmpty()) return 0;
+        LinkInvitation invitation = found.get();
+        int told = 0;
+        for (Map.Entry<Long, Standing> entry : standings(invitation).entrySet()) {
+            if (!Standing.CONFIRMED.equals(entry.getValue().state()) || !wasWaiting.contains(entry.getKey())
+                    || entry.getKey().equals(except)) continue;
+            LinkRecipient guest = recipients.findById(entry.getKey()).orElse(null);
+            if (guest == null || guest.email == null) continue;
+            try {
+                if (mail.send(guest.email, "[" + invitation.eventTitle + "] 참석이 확정됐어요",
+                        confirmationBody(invitation, addresses.url(link.get(), guest)))) told++;
+            } catch (RuntimeException e) {
+                // A mail that did not go must not undo the answer that freed the place.
+                log.warn("Could not mail the confirmation for invitation {} to recipient {}", linkId, guest.id, e);
+            }
+        }
+        return told;
+    }
+
+    private String confirmationBody(LinkInvitation invitation, String url) {
+        StringBuilder body = new StringBuilder();
+        body.append("기다려 주셔서 감사해요. 자리가 나서 [").append(invitation.eventTitle).append("] 참석이 확정됐어요.\n\n");
+        if (invitation.startsAt != null) body.append("일시: ").append(properties.mailTime(invitation.startsAt.toInstant())).append("\n");
+        if (invitation.duration != null) body.append("진행 시간: ").append(invitation.duration).append("\n");
+        if (invitation.place != null) body.append("장소: ").append(invitation.place).append("\n");
+        body.append("\n참석이 어려워지셨다면 아래 주소를 열어 불참으로 바꿔 주세요. 다음 대기자에게 자리가 넘어가요.\n\n").append(url);
+        if (invitation.contact != null) body.append("\n\n문의: ").append(invitation.contact);
+        return body.toString();
     }
 
     /** What the recipient sees of the invitation, with their own answer. */

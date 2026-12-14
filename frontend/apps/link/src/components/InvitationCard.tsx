@@ -42,7 +42,7 @@ export default function InvitationCard({ code, slug, initial, preview = false }:
 
   const answered = invitation.rsvp === 'ATTENDING'
     ? invitation.standing === 'CONFIRMED' ? '참석이 확정됐어요.'
-      : invitation.standing === 'WAITLIST' ? `정원이 차서 대기 ${invitation.waitlistPosition}번째예요. 앞선 분이 취소하면 차례대로 확정돼요.`
+      : invitation.standing === 'WAITLIST' ? `정원이 차서 대기 ${invitation.waitlistPosition}번째예요. 자리가 나면 차례대로 확정되고, 메일로 알려 드려요.`
       : '참석으로 알려 드렸어요.'
     : invitation.rsvp === 'DECLINED' ? '불참으로 알려 드렸어요.' : null;
   return (

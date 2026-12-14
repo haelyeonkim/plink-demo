@@ -264,8 +264,13 @@ class LinkInvitationTest {
         assertEquals(1, row.get("confirmed").asInt());
         assertEquals(1, row.get("waitlist").asInt());
 
-        // The confirmed guest drops out: the next in line is confirmed at once.
+        // The confirmed guest drops out: the next in line is confirmed at once, and told by mail.
+        mailbox.clear();
         answer(a, one, "DECLINED").andExpect(status().isOk());
+        assertEquals(1, mailbox.sent.size(), "대기에서 올라간 한 사람에게만 메일이 가야 합니다");
+        assertEquals("second@example.com", mailbox.sent.get(0)[0]);
+        assertTrue(mailbox.sent.get(0)[1].contains("참석이 확정됐어요"), mailbox.sent.get(0)[1]);
+        assertTrue(mailbox.lastBody().contains("/s/") && mailbox.lastBody().contains("불참으로 바꿔"), mailbox.lastBody());
         JsonNode detail = json(mvc.perform(get("/api/links/" + linkId).session(session))
             .andReturn().getResponse().getContentAsString());
         String moved = null;
@@ -273,6 +278,15 @@ class LinkInvitationTest {
             if (recipient.get("shortCode").asText().equals(two)) moved = recipient.get("standing").asText();
         }
         assertEquals("CONFIRMED", moved);
+
+        // The capacity grows: whoever waited is confirmed and told; nobody else is mailed.
+        Thread.sleep(20);
+        answer(a, one, "ATTENDING").andExpect(status().isOk());
+        mailbox.clear();
+        save(linkId, "{\"eventTitle\":\"선착순 행사\",\"startsAt\":\"" + startsAt + "\",\"admission\":\"FIRST_COME\",\"capacity\":2}")
+            .andExpect(status().isOk());
+        assertEquals(1, mailbox.sent.size());
+        assertEquals("first@example.com", mailbox.sent.get(0)[0]);
         save(linkId, "{\"eventTitle\":\"행사\",\"capacity\":0}").andExpect(status().isBadRequest());
     }
 

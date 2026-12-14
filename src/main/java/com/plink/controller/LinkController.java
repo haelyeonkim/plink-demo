@@ -395,14 +395,19 @@ public class LinkController {
         ProtectedLink link = owned(id, user);
         boolean revoked = Boolean.TRUE.equals(req.get("revoked"))
             || "true".equalsIgnoreCase(String.valueOf(req.get("revoked")));
-        return toRecipient(link, linkService.setRecipientRevoked(id, recipientId, revoked));
+        Set<Long> waiting = invitations.waiting(id);
+        LinkRecipient changed = linkService.setRecipientRevoked(id, recipientId, revoked);
+        invitations.notifyPromoted(id, waiting, null);
+        return toRecipient(link, changed);
     }
 
     @DeleteMapping("/{id}/recipients/{recipientId}")
     public ResponseEntity<Void> deleteRecipient(@PathVariable Long id, @PathVariable Long recipientId,
             Authentication user) {
         owned(id, user);
+        Set<Long> waiting = invitations.waiting(id);
         linkService.deleteRecipient(id, recipientId);
+        invitations.notifyPromoted(id, waiting, null);
         return ResponseEntity.noContent().build();
     }
 

@@ -200,7 +200,7 @@ export default function InviteEdit() {
           </div>
           <p id="invite-capacity-note" className={`form-wide ${capacityError ? 'error-text' : 'hint-text'} invite-capacity-note`} role={capacityError ? 'alert' : undefined}>
             {capacityError || (admission === 'FIRST_COME' && capacity
-              ? `먼저 참석을 누른 ${capacity}명까지 확정되고, 그 뒤는 대기로 받아요. 확정된 분이 불참으로 바꾸면 대기 1번이 바로 확정돼요.`
+              ? `먼저 참석을 누른 ${capacity}명까지 확정되고, 그 뒤는 대기로 받아요. 확정된 분이 불참으로 바꾸면 대기 1번이 바로 확정되고, 확정 메일이 가요.`
               : admission === 'LOTTERY' && capacity ? '추첨은 아직 시스템이 하지 않아요. 정원은 받는 분에게 안내로만 보여요.'
               : '선착순을 고르고 정원을 넣으면, 정원까지 확정하고 나머지는 대기로 받아요.')}
           </p>
