@@ -38,6 +38,9 @@ export interface LinkRecipient {
   /** Their answer to the link's invitation, null until they answer. */
   rsvp?: Rsvp | null;
   rsvpAt?: string | null;
+  /** Under a first-come limit: confirmed or waiting, and the number in that line. */
+  standing?: Standing | null;
+  standingPosition?: number | null;
 }
 
 export type Rsvp = 'ATTENDING' | 'DECLINED';
@@ -57,15 +60,23 @@ export interface Invitation {
   notices: string[];
   /** Who to ask: a phone number or an email, shown at the foot of the invitation. */
   contact: string | null;
+  /** How many guests it takes, or null for no limit. */
+  capacity: number | null;
   /** Whether answers are still taken. */
   open: boolean;
   updatedAt?: string;
 }
 
 /** What a recipient sees of the invitation, with their own answer. */
+export type Standing = 'CONFIRMED' | 'WAITLIST';
+
 export interface RecipientInvitation extends Invitation {
   rsvp: Rsvp | null;
   rsvpAt: string | null;
+  /** First-come with a capacity only: places still free, and where this guest stands. */
+  seatsLeft?: number;
+  standing?: Standing | null;
+  waitlistPosition?: number | null;
 }
 
 /** One invitation in the console's list, with its recipients' answers counted. */
@@ -80,6 +91,11 @@ export interface InvitationSummary {
   attending: number;
   declined: number;
   pending: number;
+  admission: 'FIRST_COME' | 'LOTTERY' | null;
+  capacity: number | null;
+  /** First-come with a capacity only. */
+  confirmed?: number;
+  waitlist?: number;
 }
 
 export interface InvitationRequest {
@@ -93,6 +109,7 @@ export interface InvitationRequest {
   admission: 'FIRST_COME' | 'LOTTERY' | null;
   notices: string[];
   contact: string;
+  capacity: number | null;
 }
 
 export interface LinkDetail extends ProtectedLink {

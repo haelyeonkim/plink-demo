@@ -15,7 +15,7 @@ function localInput(value: string | null | undefined): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-const EMPTY = { eventTitle: '', startsAt: '', place: '', message: '', replyBy: '', duration: '', fee: '', contact: '' };
+const EMPTY = { eventTitle: '', startsAt: '', place: '', message: '', replyBy: '', duration: '', fee: '', contact: '', capacity: '' };
 
 type Draft = typeof EMPTY;
 
@@ -58,6 +58,7 @@ export default function InviteEdit() {
             eventTitle: invitation.eventTitle, startsAt: localInput(invitation.startsAt), place: invitation.place ?? '',
             message: invitation.message ?? '', replyBy: localInput(invitation.replyBy),
             duration: invitation.duration ?? '', fee: invitation.fee ?? '', contact: invitation.contact ?? '',
+            capacity: invitation.capacity == null ? '' : String(invitation.capacity),
           };
             setForm(draft); setLoaded(draft);
             setAdmission(invitation.admission);
@@ -90,18 +91,23 @@ export default function InviteEdit() {
     ? '응답 마감은 지금 이후로 골라 주세요.'
     : form.replyBy && form.startsAt && form.replyBy > form.startsAt ? '응답 마감은 행사 일시 전으로 골라 주세요.' : '';
 
+  const capacity = form.capacity.trim() ? Number(form.capacity) : undefined;
+  const capacityError = capacity !== undefined && (!Number.isInteger(capacity) || capacity < 1 || capacity > 100000)
+    ? '정원은 1명 이상의 숫자로 입력해 주세요.' : '';
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
     if (target === '') { setError('초대장을 붙일 링크를 골라 주세요.'); return; }
     if (!form.eventTitle.trim()) { setError('행사 이름을 입력해 주세요.'); document.getElementById('invite-title')?.focus(); return; }
+    if (capacityError) { setError(''); document.getElementById('invite-capacity')?.focus(); return; }
     if (startsError || replyError) { setError(''); document.getElementById(startsError ? 'invite-starts' : 'invite-reply-by')?.focus(); return; }
     setBusy(true); setError('');
     try {
       await saveInvitation(target, {
         eventTitle: form.eventTitle, place: form.place, message: form.message,
         startsAt: deadlineInstant(form.startsAt), replyBy: deadlineInstant(form.replyBy),
-        duration: form.duration, fee: form.fee, contact: form.contact, admission,
+        duration: form.duration, fee: form.fee, contact: form.contact, admission, capacity: capacity ?? null,
         notices,
       });
       navigate(`/links/invites?open=${target}`, { state: {
@@ -118,7 +124,8 @@ export default function InviteEdit() {
     eventTitle: form.eventTitle.trim() || '행사 이름', startsAt: deadlineInstant(form.startsAt),
     place: form.place.trim() || null, message: form.message.trim() || null, replyBy: deadlineInstant(form.replyBy),
     duration: form.duration.trim() || null, fee: form.fee.trim() || null, admission, notices,
-    contact: form.contact.trim() || null, open: true, rsvp: null, rsvpAt: null,
+    contact: form.contact.trim() || null, capacity: capacity ?? null, open: true, rsvp: null, rsvpAt: null,
+    seatsLeft: admission === 'FIRST_COME' && capacity ? capacity : undefined,
   };
 
   const page = editing ? '초대장 수정' : '초대장 만들기';
@@ -172,7 +179,7 @@ export default function InviteEdit() {
             <label htmlFor="invite-fee">요금 <span className="form-optional">선택</span></label>
             <input id="invite-fee" value={form.fee} onChange={set('fee')} maxLength={60} placeholder="무료 / 20,000원" />
           </div>
-          <fieldset className="field form-wide invite-choice">
+          <fieldset className="field invite-choice">
             <legend>참가 방식 <span className="form-optional">선택</span></legend>
             <div className="segmented" role="radiogroup" aria-label="참가 방식">
               {([null, 'FIRST_COME', 'LOTTERY'] as const).map(value => (
@@ -183,6 +190,20 @@ export default function InviteEdit() {
               ))}
             </div>
           </fieldset>
+          <div className="field">
+            <label htmlFor="invite-capacity">정원 <span className="form-optional">선택</span></label>
+            <div className="input-unit">
+              <input id="invite-capacity" type="number" inputMode="numeric" min={1} max={100000} value={form.capacity}
+                onChange={set('capacity')} placeholder="제한 없음" aria-invalid={!!capacityError} aria-describedby="invite-capacity-note" />
+              <span>명</span>
+            </div>
+          </div>
+          <p id="invite-capacity-note" className={`form-wide ${capacityError ? 'error-text' : 'hint-text'} invite-capacity-note`} role={capacityError ? 'alert' : undefined}>
+            {capacityError || (admission === 'FIRST_COME' && capacity
+              ? `먼저 참석을 누른 ${capacity}명까지 확정되고, 그 뒤는 대기로 받아요. 확정된 분이 불참으로 바꾸면 대기 1번이 바로 확정돼요.`
+              : admission === 'LOTTERY' && capacity ? '추첨은 아직 시스템이 하지 않아요. 정원은 받는 분에게 안내로만 보여요.'
+              : '선착순을 고르고 정원을 넣으면, 정원까지 확정하고 나머지는 대기로 받아요.')}
+          </p>
         <div className="field form-wide">
           <label htmlFor="invite-message">안내 문구 <span className="form-optional">선택</span></label>
           <textarea id="invite-message" value={form.message} onChange={set('message')} maxLength={500} rows={3}

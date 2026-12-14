@@ -240,6 +240,42 @@ class LinkInvitationTest {
         save(linkId, "{\"eventTitle\":\"행사\",\"notices\":[\"" + "가".repeat(181) + "\"]}").andExpect(status().isBadRequest());
     }
 
+    @Test void firstComeConfirmsUpToTheCapacityAndMovesTheLineUp() throws Exception {
+        long linkId = createLink();
+        String startsAt = Instant.now().plus(10, ChronoUnit.DAYS).toString();
+        save(linkId, "{\"eventTitle\":\"선착순 행사\",\"startsAt\":\"" + startsAt + "\",\"admission\":\"FIRST_COME\",\"capacity\":1}")
+            .andExpect(status().isOk());
+        String one = issue(linkId, "first@example.com").get("shortCode").asText();
+        String two = issue(linkId, "second@example.com").get("shortCode").asText();
+        MockHttpSession a = openedBy(one), b = openedBy(two);
+
+        JsonNode first = json(answer(a, one, "ATTENDING").andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals("CONFIRMED", first.get("standing").asText());
+        assertEquals(0, first.get("seatsLeft").asInt());
+        Thread.sleep(20);
+        JsonNode second = json(answer(b, two, "ATTENDING").andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals("WAITLIST", second.get("standing").asText());
+        assertEquals(1, second.get("waitlistPosition").asInt());
+
+        JsonNode summary = json(mvc.perform(get("/api/links/invitations").session(session))
+            .andReturn().getResponse().getContentAsString());
+        JsonNode row = null;
+        for (JsonNode item : summary) if (item.get("linkId").asLong() == linkId) row = item;
+        assertEquals(1, row.get("confirmed").asInt());
+        assertEquals(1, row.get("waitlist").asInt());
+
+        // The confirmed guest drops out: the next in line is confirmed at once.
+        answer(a, one, "DECLINED").andExpect(status().isOk());
+        JsonNode detail = json(mvc.perform(get("/api/links/" + linkId).session(session))
+            .andReturn().getResponse().getContentAsString());
+        String moved = null;
+        for (JsonNode recipient : detail.get("recipients")) {
+            if (recipient.get("shortCode").asText().equals(two)) moved = recipient.get("standing").asText();
+        }
+        assertEquals("CONFIRMED", moved);
+        save(linkId, "{\"eventTitle\":\"행사\",\"capacity\":0}").andExpect(status().isBadRequest());
+    }
+
     @Test void removingTheInvitationClearsItsAnswers() throws Exception {
         long linkId = createLink();
         invite(linkId, null);

@@ -199,6 +199,7 @@ public class LinkService {
             }
             if (event.fee != null) body.append("요금: ").append(event.fee).append("\n");
             if (event.admissionLabel() != null) body.append("참가 방식: ").append(event.admissionLabel()).append("\n");
+            if (event.capacity != null) body.append("정원: ").append(event.capacity).append("명\n");
             if (event.message != null) body.append("\n").append(event.message).append("\n");
             if (!event.noticeList().isEmpty()) {
                 body.append("\n안내 사항\n");

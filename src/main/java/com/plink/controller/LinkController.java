@@ -138,9 +138,15 @@ public class LinkController {
         }
         body.put("views", views);
 
+        Map<Long, LinkInvitationService.Standing> places = invitations.forLink(id)
+            .map(invitations::standings).orElse(Map.of());
         List<Map<String, Object>> recipients = new ArrayList<Map<String, Object>>();
         for (LinkRecipient recipient : linkService.recipients(id)) {
-            recipients.add(toRecipient(link, recipient));
+            Map<String, Object> row = toRecipient(link, recipient);
+            LinkInvitationService.Standing place = places.get(recipient.id);
+            row.put("standing", place == null ? null : place.state());
+            row.put("standingPosition", place == null ? null : place.position());
+            recipients.add(row);
         }
         body.put("recipients", recipients);
         body.put("invitation", invitations.forLink(id).map(LinkInvitationService::forOwner).orElse(null));
@@ -166,6 +172,13 @@ public class LinkController {
             m.put("attending", attending);
             m.put("declined", declined);
             m.put("pending", total - attending - declined);
+            m.put("admission", row.get("admission"));
+            Object capacity = row.get("capacity");
+            m.put("capacity", capacity);
+            if ("FIRST_COME".equals(row.get("admission")) && capacity instanceof Number limit) {
+                m.put("confirmed", Math.min(attending, limit.longValue()));
+                m.put("waitlist", Math.max(0, attending - limit.longValue()));
+            }
             result.add(m);
         }
         return result;
@@ -183,6 +196,12 @@ public class LinkController {
         extra.fee = text(req.get("fee"));
         extra.admission = text(req.get("admission"));
         extra.contact = text(req.get("contact"));
+        Object capacity = req.get("capacity");
+        if (capacity instanceof Number number) extra.capacity = number.intValue();
+        else if (capacity instanceof String raw && !raw.isBlank()) {
+            try { extra.capacity = Integer.parseInt(raw.trim()); }
+            catch (NumberFormatException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "정원은 숫자로 입력해 주세요."); }
+        }
         if (req.get("notices") instanceof List<?> lines) {
             extra.notices = String.join("\n", lines.stream().filter(java.util.Objects::nonNull)
                 .map(line -> line.toString().replace('\n', ' ')).toList());

@@ -1933,3 +1933,9 @@ select.artwork-status {
   .invite-edit-layout > .form-card { max-width: 760px; }
   .invite-preview { position: static; max-width: 520px; }
 }
+/* 정원: the number, and its unit beside it. */
+.input-unit { display: flex; align-items: center; gap: 8px; }
+.input-unit input { flex: 1; min-width: 0; }
+.input-unit span { font-size: 14px; color: var(--muted); }
+.form-grid > .invite-capacity-note { margin: -8px 0 0; }
+.invitation-seats { font-weight: 500; color: var(--muted); }

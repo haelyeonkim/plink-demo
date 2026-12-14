@@ -40,13 +40,16 @@ export default function InvitationCard({ code, slug, initial, preview = false }:
     finally { setBusy(false); }
   }
 
-  const answered = invitation.rsvp === 'ATTENDING' ? '참석으로 알려 드렸어요.'
+  const answered = invitation.rsvp === 'ATTENDING'
+    ? invitation.standing === 'CONFIRMED' ? '참석이 확정됐어요.'
+      : invitation.standing === 'WAITLIST' ? `정원이 차서 대기 ${invitation.waitlistPosition}번째예요. 앞선 분이 취소하면 차례대로 확정돼요.`
+      : '참석으로 알려 드렸어요.'
     : invitation.rsvp === 'DECLINED' ? '불참으로 알려 드렸어요.' : null;
   return (
     <div className={`access-card invitation-card${preview ? ' is-preview' : ''}`} aria-labelledby={preview ? undefined : 'invitation-title'}>
       <p className="secure-label">INVITATION</p>
       <h2 id={preview ? undefined : 'invitation-title'}>{invitation.eventTitle}</h2>
-      {(invitation.startsAt || invitation.duration || invitation.place || invitation.fee || invitation.admission) && (
+      {(invitation.startsAt || invitation.duration || invitation.place || invitation.fee || invitation.admission || invitation.capacity != null) && (
         <dl className="invitation-meta">
           {invitation.startsAt && <><dt>일시</dt><dd>{formatEventTime(invitation.startsAt)}</dd></>}
           {invitation.duration && <><dt>진행 시간</dt><dd>{invitation.duration}</dd></>}
@@ -54,6 +57,9 @@ export default function InvitationCard({ code, slug, initial, preview = false }:
             <a className="invitation-map" href={mapUrl(invitation.place)} target="_blank" rel="noopener noreferrer">지도 보기</a></dd></>}
           {invitation.fee && <><dt>요금</dt><dd>{invitation.fee}</dd></>}
           {invitation.admission && <><dt>참가 방식</dt><dd>{ADMISSION_LABEL[invitation.admission]}</dd></>}
+          {invitation.capacity != null && <><dt>정원</dt><dd>{invitation.capacity.toLocaleString()}명
+            {invitation.seatsLeft != null && <span className="invitation-seats">
+              {invitation.seatsLeft > 0 ? ` · 남은 자리 ${invitation.seatsLeft}` : ' · 마감, 대기 접수 중'}</span>}</dd></>}
         </dl>
       )}
       {invitation.message && <p className="invitation-message">{invitation.message}</p>}
@@ -73,7 +79,8 @@ export default function InvitationCard({ code, slug, initial, preview = false }:
             ))}
           </div>
           <p className="invitation-status" role="status">
-            {preview ? '받는 분이 여기서 참석 여부를 골라요.' : answered ? `${answered} 마감 전까지는 바꿀 수 있어요.` : '참석 여부를 알려 주세요.'}
+            {preview ? '받는 분이 여기서 참석 여부를 골라요.' : answered ? `${answered} 마감 전까지는 바꿀 수 있어요.`
+              : invitation.seatsLeft === 0 ? '정원이 찼어요. 참석을 누르면 대기로 올려 드려요.' : '참석 여부를 알려 주세요.'}
             {invitation.replyBy && <> 응답 마감은 {formatEventTime(invitation.replyBy)}이에요.</>}
           </p>
         </>

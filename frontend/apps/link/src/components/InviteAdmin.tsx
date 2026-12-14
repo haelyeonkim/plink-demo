@@ -73,7 +73,10 @@ export default function InviteAdmin() {
                     </span>
                   </span>
                   <span className="invite-counts">
-                    <span className="pill pill-ok">참석 {row.attending}</span>
+                    {row.confirmed != null ? <>
+                      <span className="pill pill-ok">확정 {row.confirmed}/{row.capacity}</span>
+                      {(row.waitlist ?? 0) > 0 && <span className="pill pill-pending">대기 {row.waitlist}</span>}
+                    </> : <span className="pill pill-ok">참석 {row.attending}{row.capacity != null ? `/${row.capacity}` : ''}</span>}
                     <span className="pill pill-off">불참 {row.declined}</span>
                     <span className="pill pill-wait">미응답 {row.pending}</span>
                   </span>
@@ -120,12 +123,13 @@ function InvitationDetail({ linkId, onDeleted }: {
         <div className="invite-info">
           {detail.invitation?.message ? <p className="invite-message">{detail.invitation.message}</p>
             : <p className="muted">안내 문구 없음</p>}
-          {detail.invitation && (detail.invitation.duration || detail.invitation.fee || detail.invitation.admission
+          {detail.invitation && (detail.invitation.duration || detail.invitation.fee || detail.invitation.admission || detail.invitation.capacity != null
             || detail.invitation.notices.length > 0 || detail.invitation.contact) && (
             <dl>
               {detail.invitation.duration && <><dt>진행 시간</dt><dd>{detail.invitation.duration}</dd></>}
               {detail.invitation.fee && <><dt>요금</dt><dd>{detail.invitation.fee}</dd></>}
               {detail.invitation.admission && <><dt>참가 방식</dt><dd>{ADMISSION_LABEL[detail.invitation.admission]}</dd></>}
+              {detail.invitation.capacity != null && <><dt>정원</dt><dd>{detail.invitation.capacity}명</dd></>}
               {detail.invitation.notices.length > 0 && <><dt>안내 사항</dt><dd>{detail.invitation.notices.length}개</dd></>}
               {detail.invitation.contact && <><dt>문의</dt><dd>{detail.invitation.contact}</dd></>}
             </dl>
@@ -149,7 +153,9 @@ function InvitationDetail({ linkId, onDeleted }: {
               {recipients.map(recipient => (
                 <tr key={recipient.id}>
                   <td className="strong">{recipient.email}{recipient.label && <small className="cell-note">{recipient.label}</small>}</td>
-                  <td>{recipient.rsvp === 'ATTENDING' ? <span className="pill pill-ok">참석</span>
+                  <td>{recipient.rsvp === 'ATTENDING' && recipient.standing === 'CONFIRMED' ? <span className="pill pill-ok">확정 {recipient.standingPosition}번</span>
+                    : recipient.rsvp === 'ATTENDING' && recipient.standing === 'WAITLIST' ? <span className="pill pill-pending">대기 {recipient.standingPosition}번</span>
+                    : recipient.rsvp === 'ATTENDING' ? <span className="pill pill-ok">참석</span>
                     : recipient.rsvp === 'DECLINED' ? <span className="pill pill-off">불참</span>
                     : <span className="pill pill-wait">미응답</span>}</td>
                   <td className="muted">{recipient.rsvpAt ? formatEventTime(recipient.rsvpAt) : '-'}</td>

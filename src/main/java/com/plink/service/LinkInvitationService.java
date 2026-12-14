@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Timestamp;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +30,7 @@ public class LinkInvitationService {
     /** The recipients whose passkey has opened their link in this session. */
     private static final String OPENED = "plink.invitation.opened";
 
+    private static final int MAX_CAPACITY = 100000;
     private static final int MAX_SHORT = 60, MAX_CONTACT = 120, MAX_NOTICES = 10, MAX_NOTICE = 180;
     static final int MAX_EVENT_TITLE = 80;
     static final int MAX_PLACE = 120;
@@ -89,8 +91,12 @@ public class LinkInvitationService {
         for (String line : lines) {
             if (line.length() > MAX_NOTICE) throw bad("안내 사항 한 줄은 " + MAX_NOTICE + "자 이내로 입력해 주세요.");
         }
+        if (extra.capacity != null && (extra.capacity < 1 || extra.capacity > MAX_CAPACITY)) {
+            throw bad("정원은 1명에서 " + MAX_CAPACITY + "명 사이로 입력해 주세요.");
+        }
         LinkInvitation invitation = new LinkInvitation();
         invitation.linkId = linkId;
+        invitation.capacity = extra.capacity;
         invitation.duration = duration;
         invitation.fee = fee;
         invitation.admission = admission;
@@ -136,6 +142,34 @@ public class LinkInvitationService {
         return forRecipient(invitation, recipients.findById(recipient.id).orElseThrow());
     }
 
+    /** A guest's place under a first-come limit: confirmed, or waiting, with their number in that line. */
+    public record Standing(String state, int position) {
+        public static final String CONFIRMED = "CONFIRMED", WAITLIST = "WAITLIST";
+    }
+
+    /**
+     * For a first-come invitation with a capacity, where each guest who said yes stands: the
+     * first {@code capacity} by the time of their answer are confirmed, the rest wait in that
+     * order. Nothing is stored, so a confirmed guest who says no moves the next one up at once.
+     * Empty for any other invitation.
+     */
+    public Map<Long, Standing> standings(LinkInvitation invitation) {
+        if (!invitation.firstComeWithLimit()) return Map.of();
+        List<LinkRecipient> yes = recipients.findByLink(invitation.linkId).stream()
+            .filter(recipient -> !recipient.revoked() && ATTENDING.equals(recipient.rsvp))
+            .sorted(Comparator.comparing((LinkRecipient recipient) -> recipient.rsvpAt,
+                    Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparingLong(recipient -> recipient.id))
+            .toList();
+        Map<Long, Standing> places = new java.util.HashMap<Long, Standing>();
+        for (int i = 0; i < yes.size(); i++) {
+            places.put(yes.get(i).id, i < invitation.capacity
+                ? new Standing(Standing.CONFIRMED, i + 1)
+                : new Standing(Standing.WAITLIST, i - invitation.capacity + 1));
+        }
+        return places;
+    }
+
     /** What the recipient sees of the invitation, with their own answer. */
     public Map<String, Object> forRecipient(LinkInvitation invitation, LinkRecipient recipient) {
         Map<String, Object> body = new LinkedHashMap<String, Object>();
@@ -149,9 +183,18 @@ public class LinkInvitationService {
         body.put("admission", invitation.admission);
         body.put("notices", invitation.noticeList());
         body.put("contact", invitation.contact);
+        body.put("capacity", invitation.capacity);
         body.put("open", invitation.open());
         body.put("rsvp", recipient.rsvp);
         body.put("rsvpAt", recipient.rsvpAt);
+        if (invitation.firstComeWithLimit()) {
+            Map<Long, Standing> places = standings(invitation);
+            long confirmed = places.values().stream().filter(place -> Standing.CONFIRMED.equals(place.state())).count();
+            body.put("seatsLeft", Math.max(0, invitation.capacity - confirmed));
+            Standing mine = places.get(recipient.id);
+            body.put("standing", mine == null ? null : mine.state());
+            body.put("waitlistPosition", mine != null && Standing.WAITLIST.equals(mine.state()) ? mine.position() : null);
+        }
         return body;
     }
 
@@ -168,6 +211,7 @@ public class LinkInvitationService {
         body.put("admission", invitation.admission);
         body.put("notices", invitation.noticeList());
         body.put("contact", invitation.contact);
+        body.put("capacity", invitation.capacity);
         body.put("open", invitation.open());
         body.put("updatedAt", invitation.updatedAt);
         return body;
