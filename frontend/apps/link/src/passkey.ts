@@ -1,4 +1,3 @@
-import type { RecipientInvitation } from './types';
 import { mutate } from '@shared/auth';
 import type { ClaimChoice } from '@shared/passkeyClaim';
 
@@ -53,8 +52,6 @@ export interface Opened {
   statusEventsUrl?: string;
   contentTitle?: string;
   content?: { intro?: string; columns?: '1' | '2'; artworks?: Array<Record<string, string>> };
-  /** The link's invitation, when it carries one, with this recipient's answer. */
-  invitation?: RecipientInvitation;
 }
 
 /**
@@ -63,7 +60,14 @@ export interface Opened {
  */
 export async function openWithPasskey(code: string, password: string, slug?: string,
     choice?: ClaimChoice): Promise<Opened> {
-  const base = passkeyBase(code, slug);
+  return passkeyCeremony(passkeyBase(code, slug), password, choice) as Promise<Opened>;
+}
+
+/**
+ * The same ceremony against another address's passkey endpoints - an invitation guest's,
+ * for one. Resolves to whatever that address hands over once opened.
+ */
+export async function passkeyCeremony(base: string, password: string, choice?: ClaimChoice): Promise<unknown> {
   const { mode, options } = await readResponse(await mutate(`${base}/options`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ password, choice }),
@@ -99,7 +103,7 @@ export async function openWithPasskey(code: string, password: string, slug?: str
     body: JSON.stringify({ id: credential.id, rawId: encode(credential.rawId), type: credential.type,
       response, clientExtensionResults: credential.getClientExtensionResults() }),
   }));
-  return data as Opened;
+  return data;
 }
 
 export function passkeyError(error: unknown) {

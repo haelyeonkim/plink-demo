@@ -17,6 +17,7 @@ import AccessLink from './components/AccessLink';
 import Guide from './components/Guide';
 import InviteAdmin from './components/InviteAdmin';
 import InviteEdit from './components/InviteEdit';
+import AccessInvite from './components/AccessInvite';
 import TicketGuide from './components/TicketGuide';
 import Footer from '@shared/components/Footer';
 import { Tracker } from '@shared/track';
@@ -91,7 +92,7 @@ export default function App() {
           <Route path="/links/requests" element={<RequireAdmin><AdminArtworkRequests /></RequireAdmin>} />
           <Route path="/links/invites" element={<RequireAdmin scope="canLinks"><InviteAdmin /></RequireAdmin>} />
           <Route path="/links/invites/new" element={<RequireAdmin scope="canLinks"><InviteEdit /></RequireAdmin>} />
-          <Route path="/links/invites/:linkId/edit" element={<RequireAdmin scope="canLinks"><InviteEdit /></RequireAdmin>} />
+          <Route path="/links/invites/:inviteId/edit" element={<RequireAdmin scope="canLinks"><InviteEdit /></RequireAdmin>} />
           <Route path="/links/login" element={<Login />} />
           <Route path="/links/new" element={<RequireAdmin scope="canLinks"><LinkCreate /></RequireAdmin>} />
           <Route path="/links/contents" element={<RequireAdmin scope="canLinks"><ContentList /></RequireAdmin>} />
@@ -101,6 +102,8 @@ export default function App() {
           <Route path="/links/:linkId" element={<RequireAdmin scope="canLinks"><LinkAdmin /></RequireAdmin>} />
           {/* What a recipient opens: issued addresses never move. /s/{issuer}/{code} is namespaced. */}
           <Route path="/s/:shortCode" element={<AccessLink />} />
+          <Route path="/i/:code" element={<AccessInvite />} />
+          <Route path="/i/:slug/:code" element={<AccessInvite />} />
           <Route path="/s/:slug/:shortCode" element={<AccessLink />} />
           {/* An organiser's contact opens the data sent to them; no account. */}
           <Route path="/x/:token" element={<ExportRecipient />} />

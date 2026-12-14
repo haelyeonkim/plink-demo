@@ -86,6 +86,8 @@ public class SecurityConfig {
                 // the token in the path, the console's by the signed-in session.
                 .requestMatchers("/ws/**").permitAll()
                 .requestMatchers("/api/links/s/**").permitAll()
+                // An invitation guest's address: the code, then their bound passkey, as for links.
+                .requestMatchers("/api/links/i/**").permitAll()
                 // Holder routes are guarded by the personal token plus the bound passkey.
                 .requestMatchers("/api/tickets/**").permitAll()
                 // Booth managers likewise: the invite token plus the mailbox, then the bound

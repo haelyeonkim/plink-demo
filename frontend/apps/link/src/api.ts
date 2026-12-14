@@ -1,9 +1,10 @@
 import { mutate } from '@shared/auth';
+import type { ClaimChoice } from '@shared/passkeyClaim';
 import type {
   ProtectedLink, LinkDetail, AccessInfo, CreateLinkRequest, LinkRecipient,
   ContentSummary, ContentDocument, ExhibitionBody, ContentImportResult, ArtworkRecord,
-  ArtworkDeliveryRequest, ArtworkDelivery, InvitationSummary, Invitation, InvitationRequest,
-  RecipientInvitation, Rsvp,
+  ArtworkDeliveryRequest, ArtworkDelivery, InvitationSummary, InvitationDetail, InvitationGuest, InvitationRequest,
+  OwnedInvitation, RecipientInvitation, Rsvp,
 } from './types';
 
 const BASE = '/api/links';
@@ -170,30 +171,85 @@ async function reason(res: Response, fallback: string): Promise<Error> {
   return new Error(data.error || data.message || fallback);
 }
 
+const INVITES = `${BASE}/invitations`;
+
 export async function fetchInvitations(): Promise<InvitationSummary[]> {
-  const res = await fetch(`${BASE}/invitations`);
+  const res = await fetch(INVITES);
   if (!res.ok) throw new Error('초대 목록을 불러오지 못했어요.');
   return res.json();
 }
 
-/** Puts an invitation on a link, or changes the one it has. */
-export async function saveInvitation(linkId: number, req: InvitationRequest): Promise<Invitation> {
-  const res = await mutate(`${BASE}/${linkId}/invitation`, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req),
+export async function fetchInvitation(id: number): Promise<InvitationDetail> {
+  const res = await fetch(`${INVITES}/${id}`);
+  if (!res.ok) throw await reason(res, '초대장을 불러오지 못했어요.');
+  return res.json();
+}
+
+/** Writes a new invitation, or changes the one with this id. */
+export async function saveInvitation(id: number | null, req: InvitationRequest): Promise<OwnedInvitation> {
+  const res = await mutate(id == null ? INVITES : `${INVITES}/${id}`, {
+    method: id == null ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req),
   });
   if (!res.ok) throw await reason(res, '초대장을 저장하지 못했어요.');
   return res.json();
 }
 
-export async function deleteInvitation(linkId: number): Promise<void> {
-  const res = await mutate(`${BASE}/${linkId}/invitation`, { method: 'DELETE' });
+export async function deleteInvitation(id: number): Promise<void> {
+  const res = await mutate(`${INVITES}/${id}`, { method: 'DELETE' });
   if (!res.ok) throw await reason(res, '초대장을 삭제하지 못했어요.');
 }
 
-/** A recipient's answer, sent from the link their passkey has just opened. */
-export async function replyInvitation(code: string, slug: string | undefined, answer: Rsvp)
-    : Promise<RecipientInvitation> {
-  const res = await mutate(slug ? `${BASE}/s/${slug}/${code}/rsvp` : `${BASE}/s/${code}/rsvp`, {
+export async function addGuest(id: number, email: string, label: string, notify: boolean): Promise<InvitationGuest> {
+  const res = await mutate(`${INVITES}/${id}/guests`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, label, notify }),
+  });
+  if (!res.ok) throw await reason(res, '받는 분을 추가하지 못했어요.');
+  return res.json();
+}
+
+export async function setGuestRevoked(id: number, guestId: number, revoked: boolean): Promise<InvitationGuest> {
+  const res = await mutate(`${INVITES}/${id}/guests/${guestId}/status`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revoked }),
+  });
+  if (!res.ok) throw await reason(res, '상태를 바꾸지 못했어요.');
+  return res.json();
+}
+
+export async function resendGuest(id: number, guestId: number): Promise<boolean> {
+  const res = await mutate(`${INVITES}/${id}/guests/${guestId}/resend`, { method: 'POST' });
+  if (!res.ok) throw await reason(res, '메일을 다시 보내지 못했어요.');
+  return (await res.json()).delivered === true;
+}
+
+export async function deleteGuest(id: number, guestId: number): Promise<void> {
+  const res = await mutate(`${INVITES}/${id}/guests/${guestId}`, { method: 'DELETE' });
+  if (!res.ok) throw await reason(res, '받는 분을 지우지 못했어요.');
+}
+
+/** The guest's address on the server: by code, under the sender's segment when there is one. */
+export function guestBase(code: string, slug?: string) {
+  return slug ? `${BASE}/i/${encodeURIComponent(slug)}/${encodeURIComponent(code)}` : `${BASE}/i/${encodeURIComponent(code)}`;
+}
+
+export interface GuestAccessInfo {
+  title: string;
+  issuedTo: string | null;
+  claimed: boolean;
+  suggest?: ClaimChoice;
+  revoked: boolean;
+  issuer: string | null;
+  path: string;
+}
+
+export async function accessInvitation(code: string, slug?: string): Promise<GuestAccessInfo> {
+  const res = await fetch(guestBase(code, slug));
+  if (!res.ok) throw new Error('초대장을 찾을 수 없어요.');
+  return res.json();
+}
+
+/** A guest's answer, sent from the invitation their passkey has just opened. */
+export async function replyInvitation(code: string, slug: string | undefined, answer: Rsvp): Promise<RecipientInvitation> {
+  const res = await mutate(`${guestBase(code, slug)}/rsvp`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer }),
   });
   if (!res.ok) throw await reason(res, '응답을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.');

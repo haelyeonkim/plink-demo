@@ -1,0 +1,334 @@
+package com.plink;
+
+import com.plink.account.AdminAccountRepository;
+import com.plink.account.AdminAccountService;
+import com.plink.repository.InvitationGuestRepository;
+import com.plink.repository.LinkRecipientRepository;
+import com.plink.service.InvitationService;
+import com.plink.ticket.RecordingEmail;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/**
+ * An invitation stands on its own. Guests are added to it directly, each answers on their own
+ * address once their passkey has opened it, and a protected link can go along as material.
+ */
+// Isolated from ./.env: the suite must not depend on a developer's local configuration.
+@SpringBootTest(properties = {
+    "spring.datasource.url=jdbc:h2:mem:invitationtest;DB_CLOSE_DELAY=-1",
+    "spring.datasource.username=sa", "spring.datasource.password=",
+    "spring.config.import=", "plink.admin.email=", "plink.admin.password=",
+    "plink.auth.base-url=http://localhost:3000"})
+@AutoConfigureMockMvc
+@Import(RecordingEmail.class)
+class InvitationTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired AdminAccountService accounts;
+    @Autowired AdminAccountRepository repository;
+    @Autowired RecordingEmail.Mailbox mailbox;
+    @Autowired InvitationService invitations;
+    @Autowired InvitationGuestRepository guests;
+    @Autowired LinkRecipientRepository recipients;
+    @Autowired JdbcTemplate jdbc;
+
+    private static final String EMAIL = "invites@example.com";
+    private static final String PASSWORD = "a-long-enough-password";
+    private final ObjectMapper mapper = new ObjectMapper();
+    private MockHttpSession session;
+
+    @BeforeEach void signIn() throws Exception {
+        session = signedIn(EMAIL);
+        mailbox.clear();
+    }
+
+    private MockHttpSession signedIn(String email) throws Exception {
+        if (repository.findByEmail(email).isEmpty()) accounts.create(email, PASSWORD, null);
+        repository.findByEmail(email).ifPresent(account -> repository.recordSuccess(account.id));
+        MockHttpSession signed = new MockHttpSession();
+        mvc.perform(post("/api/auth/login").session(signed).with(csrf()).contentType("application/json")
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
+            .andExpect(status().isOk());
+        return signed;
+    }
+
+    private JsonNode json(ResultActions result) throws Exception {
+        return mapper.readTree(result.andReturn().getResponse().getContentAsString());
+    }
+
+    private static String future(int days) { return Instant.now().plus(days, ChronoUnit.DAYS).toString(); }
+
+    private ResultActions create(String body) throws Exception {
+        return mvc.perform(post("/api/links/invitations").session(session).with(csrf())
+            .contentType("application/json").content(body));
+    }
+
+    private ResultActions update(long id, String body) throws Exception {
+        return mvc.perform(put("/api/links/invitations/" + id).session(session).with(csrf())
+            .contentType("application/json").content(body));
+    }
+
+    private long invitation(String extra) throws Exception {
+        return json(create("{\"eventTitle\":\"2027 봄 프리뷰\",\"startsAt\":\"" + future(10) + "\",\"place\":\"성수 갤러리\","
+                + "\"message\":\"오셔서 먼저 보세요.\"" + extra + "}").andExpect(status().isCreated()))
+            .get("id").asLong();
+    }
+
+    private JsonNode addGuest(long id, String email) throws Exception {
+        return json(mvc.perform(post("/api/links/invitations/" + id + "/guests").session(session).with(csrf())
+                .contentType("application/json").content("{\"email\":\"" + email + "\"}"))
+            .andExpect(status().isCreated()));
+    }
+
+    private String codeOf(JsonNode guest) {
+        String url = guest.get("url").asText();
+        return url.substring(url.lastIndexOf('/') + 1);
+    }
+
+    /** What a passkey that has just opened this guest's invitation leaves in the browser's session. */
+    private MockHttpSession openedBy(String code) {
+        MockHttpSession browser = new MockHttpSession();
+        invitations.granted(browser, guests.findByCode(code).orElseThrow());
+        return browser;
+    }
+
+    private ResultActions answer(MockHttpSession browser, String code, String answer) throws Exception {
+        return mvc.perform(post("/api/links/i/" + code + "/rsvp").session(browser).with(csrf())
+            .contentType("application/json").content("{\"answer\":\"" + answer + "\"}"));
+    }
+
+    private JsonNode summary(long id) throws Exception {
+        for (JsonNode row : json(mvc.perform(get("/api/links/invitations").session(session)))) {
+            if (row.get("id").asLong() == id) return row;
+        }
+        return null;
+    }
+
+    @Test void anInvitationIsWrittenAndSentWithoutAnyLink() throws Exception {
+        long id = invitation(",\"contact\":\"02-123-4567\"");
+        JsonNode guest = addGuest(id, "a@example.com");
+        addGuest(id, "b@example.com");
+
+        assertTrue(guest.get("url").asText().startsWith("http://localhost:3000/i/"), guest.toString());
+        assertEquals("EMAIL", guest.get("deliveredVia").asText());
+        assertEquals(2, mailbox.sent.size());
+        String[] first = mailbox.sent.get(0);
+        assertEquals("a@example.com", first[0]);
+        assertEquals("[2027 봄 프리뷰] 초대장이 도착했어요", first[1]);
+        assertTrue(first[2].contains(guest.get("url").asText()) && first[2].contains("문의: 02-123-4567"), first[2]);
+        assertFalse(first[2].contains("자료"), "자료가 없으면 자료 이야기를 하지 않습니다: " + first[2]);
+
+        JsonNode row = summary(id);
+        assertNotNull(row);
+        assertEquals(2, row.get("guests").asInt());
+        assertEquals(2, row.get("pending").asInt());
+        assertTrue(row.get("linkId").isNull());
+
+        JsonNode detail = json(mvc.perform(get("/api/links/invitations/" + id).session(session)).andExpect(status().isOk()));
+        assertEquals("2027 봄 프리뷰", detail.get("invitation").get("eventTitle").asText());
+        assertEquals(2, detail.get("guests").size());
+
+        // The guest's address tells the page only what it needs before the passkey.
+        String code = codeOf(guest);
+        JsonNode info = json(mvc.perform(get("/api/links/i/" + code)).andExpect(status().isOk()));
+        assertEquals("2027 봄 프리뷰", info.get("title").asText());
+        assertFalse(info.get("claimed").asBoolean());
+        assertFalse(info.toString().contains("성수 갤러리"), "패스키 전에는 초대장 내용을 보여 주지 않습니다");
+        mvc.perform(get("/api/links/i/somebody-else/" + code)).andExpect(status().isNotFound());
+    }
+
+    @Test void aGuestAnswersOnlyAfterTheirPasskeyOpenedTheInvitation() throws Exception {
+        long id = invitation("");
+        String code = codeOf(addGuest(id, "guest@example.com"));
+
+        answer(new MockHttpSession(), code, "ATTENDING").andExpect(status().isForbidden());
+        MockHttpSession browser = openedBy(code);
+        answer(browser, code, "MAYBE").andExpect(status().isBadRequest());
+        assertEquals("ATTENDING", json(answer(browser, code, "ATTENDING").andExpect(status().isOk())).get("rsvp").asText());
+
+        // The same answer again keeps its first time: a first-come order holds.
+        String first = guests.findByCode(code).orElseThrow().rsvpAt.toString();
+        Thread.sleep(20);
+        answer(browser, code, "ATTENDING").andExpect(status().isOk());
+        assertEquals(first, guests.findByCode(code).orElseThrow().rsvpAt.toString());
+        answer(browser, code, "DECLINED").andExpect(status().isOk());
+        assertEquals(1, summary(id).get("declined").asInt());
+
+        // Switched off, the address answers for nobody.
+        long guestId = guests.findByCode(code).orElseThrow().id;
+        mvc.perform(post("/api/links/invitations/" + id + "/guests/" + guestId + "/status").session(session).with(csrf())
+                .contentType("application/json").content("{\"revoked\":true}"))
+            .andExpect(status().isOk());
+        answer(browser, code, "ATTENDING").andExpect(status().isGone());
+    }
+
+    @Test void answersStopAtTheDeadline() throws Exception {
+        long id = invitation(",\"replyBy\":\"" + future(2) + "\"");
+        String code = codeOf(addGuest(id, "late@example.com"));
+        jdbc.update("UPDATE invitation SET reply_by = ? WHERE id = ?", Timestamp.from(Instant.now().minusSeconds(60)), id);
+        answer(openedBy(code), code, "ATTENDING").andExpect(status().isConflict());
+    }
+
+    @Test void whatIsWrittenIsChecked() throws Exception {
+        create("{\"eventTitle\":\"  \"}").andExpect(status().isBadRequest());
+        create("{\"eventTitle\":\"지난 행사\",\"startsAt\":\"" + Instant.now().minus(1, ChronoUnit.DAYS) + "\"}")
+            .andExpect(status().isBadRequest());
+        create("{\"eventTitle\":\"행사\",\"startsAt\":\"" + future(2) + "\",\"replyBy\":\"" + future(3) + "\"}")
+            .andExpect(status().isBadRequest());
+        create("{\"eventTitle\":\"행사\",\"admission\":\"RAFFLE\"}").andExpect(status().isBadRequest());
+        create("{\"eventTitle\":\"행사\",\"capacity\":0}").andExpect(status().isBadRequest());
+        create("{\"eventTitle\":\"행사\",\"notices\":[\"" + "가".repeat(181) + "\"]}").andExpect(status().isBadRequest());
+
+        long id = invitation(",\"duration\":\"약 2시간\",\"fee\":\"무료\",\"admission\":\"LOTTERY\",\"capacity\":30,"
+            + "\"notices\":[\"한국어로 진행됩니다.\",\"  \",\"주차 공간이 협소합니다.\"]");
+        JsonNode saved = json(mvc.perform(get("/api/links/invitations/" + id).session(session))).get("invitation");
+        assertEquals("약 2시간", saved.get("duration").asText());
+        assertEquals("LOTTERY", saved.get("admission").asText());
+        assertEquals(30, saved.get("capacity").asInt());
+        assertEquals(2, saved.get("notices").size());
+
+        addGuest(id, "mail@example.com");
+        String body = mailbox.lastBody();
+        assertTrue(body.contains("진행 시간: 약 2시간") && body.contains("참가 방식: 추첨") && body.contains("정원: 30명")
+            && body.contains("- 주차 공간이 협소합니다.") && body.contains("지도: https://map.naver.com/p/search/"), body);
+    }
+
+    @Test void anotherAccountCannotSeeOrTouchIt() throws Exception {
+        long id = invitation("");
+        MockHttpSession other = signedIn("other-inviter@example.com");
+        mvc.perform(get("/api/links/invitations/" + id).session(other)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/links/invitations/" + id).session(other).with(csrf())
+                .contentType("application/json").content("{\"eventTitle\":\"가로채기\"}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(post("/api/links/invitations/" + id + "/guests").session(other).with(csrf())
+                .contentType("application/json").content("{\"email\":\"x@example.com\"}"))
+            .andExpect(status().isNotFound());
+        for (JsonNode row : json(mvc.perform(get("/api/links/invitations").session(other)))) {
+            assertNotEquals(id, row.get("id").asLong());
+        }
+    }
+
+    @Test void aLinkGoesAlongAsMaterialWithEachGuestsOwnAddress() throws Exception {
+        long linkId = json(mvc.perform(post("/api/links").session(session).with(csrf()).contentType("application/json")
+                .content("{\"originalUrl\":\"https://example.com/doc\",\"title\":\"제안서\"}"))
+            .andExpect(status().isCreated())).get("id").asLong();
+        long id = invitation(",\"linkId\":" + linkId);
+        JsonNode guest = addGuest(id, "reader@example.com");
+        assertTrue(guest.get("hasMaterial").asBoolean());
+        assertEquals(1, recipients.findByLink(linkId).size(), "자료 링크에 이 분의 주소가 하나 생겨야 합니다");
+        assertTrue(mailbox.lastBody().contains("함께 보내 드린 자료"), mailbox.lastBody());
+
+        String code = codeOf(guest);
+        JsonNode seen = json(answer(openedBy(code), code, "ATTENDING").andExpect(status().isOk()));
+        assertEquals("제안서", seen.get("material").get("title").asText());
+        assertTrue(seen.get("material").get("url").asText().startsWith("/s/"), seen.toString());
+
+        // Switching the guest off closes their material too; removing them removes it.
+        long guestId = guests.findByCode(code).orElseThrow().id;
+        mvc.perform(post("/api/links/invitations/" + id + "/guests/" + guestId + "/status").session(session).with(csrf())
+                .contentType("application/json").content("{\"revoked\":true}")).andExpect(status().isOk());
+        assertTrue(recipients.findByLink(linkId).get(0).revoked());
+        mvc.perform(delete("/api/links/invitations/" + id + "/guests/" + guestId).session(session).with(csrf()))
+            .andExpect(status().isNoContent());
+        assertTrue(recipients.findByLink(linkId).isEmpty());
+
+        // An expired link cannot be newly attached.
+        jdbc.update("UPDATE protected_link SET expires_at = ? WHERE id = ?", Timestamp.from(Instant.now().minusSeconds(60)), linkId);
+        create("{\"eventTitle\":\"새 행사\",\"linkId\":" + linkId + "}").andExpect(status().isBadRequest());
+        // Nor somebody else's.
+        long theirs = json(mvc.perform(post("/api/links").session(signedIn("other-linker@example.com")).with(csrf())
+                .contentType("application/json").content("{\"originalUrl\":\"https://example.com/x\",\"title\":\"남의 것\"}"))
+            .andExpect(status().isCreated())).get("id").asLong();
+        create("{\"eventTitle\":\"새 행사\",\"linkId\":" + theirs + "}").andExpect(status().isBadRequest());
+    }
+
+    @Test void firstComeConfirmsUpToTheCapacityAndMailsWhoeverMovesUp() throws Exception {
+        String startsAt = future(10);
+        long id = json(create("{\"eventTitle\":\"선착순 행사\",\"startsAt\":\"" + startsAt
+            + "\",\"admission\":\"FIRST_COME\",\"capacity\":1}").andExpect(status().isCreated())).get("id").asLong();
+        String one = codeOf(addGuest(id, "first@example.com"));
+        String two = codeOf(addGuest(id, "second@example.com"));
+        MockHttpSession a = openedBy(one), b = openedBy(two);
+
+        JsonNode first = json(answer(a, one, "ATTENDING").andExpect(status().isOk()));
+        assertEquals("CONFIRMED", first.get("standing").asText());
+        assertEquals(0, first.get("seatsLeft").asInt());
+        Thread.sleep(20);
+        JsonNode second = json(answer(b, two, "ATTENDING").andExpect(status().isOk()));
+        assertEquals("WAITLIST", second.get("standing").asText());
+        assertEquals(1, second.get("waitlistPosition").asInt());
+        assertEquals(1, summary(id).get("confirmed").asInt());
+        assertEquals(1, summary(id).get("waitlist").asInt());
+
+        // The confirmed guest drops out: the next in line is confirmed at once, and told by mail.
+        mailbox.clear();
+        answer(a, one, "DECLINED").andExpect(status().isOk());
+        assertEquals(1, mailbox.sent.size(), "대기에서 올라간 한 사람에게만 메일이 가야 합니다");
+        assertEquals("second@example.com", mailbox.sent.get(0)[0]);
+        assertTrue(mailbox.sent.get(0)[1].contains("참석이 확정됐어요"));
+        assertTrue(mailbox.lastBody().contains("/i/"), mailbox.lastBody());
+        String moved = null;
+        for (JsonNode guest : json(mvc.perform(get("/api/links/invitations/" + id).session(session))).get("guests")) {
+            if (guest.get("email").asText().equals("second@example.com")) moved = guest.get("standing").asText();
+        }
+        assertEquals("CONFIRMED", moved);
+
+        // The capacity grows: whoever waited is confirmed and told; nobody else is mailed.
+        Thread.sleep(20);
+        answer(a, one, "ATTENDING").andExpect(status().isOk());
+        mailbox.clear();
+        update(id, "{\"eventTitle\":\"선착순 행사\",\"startsAt\":\"" + startsAt + "\",\"admission\":\"FIRST_COME\",\"capacity\":2}")
+            .andExpect(status().isOk());
+        assertEquals(1, mailbox.sent.size());
+        assertEquals("first@example.com", mailbox.sent.get(0)[0]);
+    }
+
+    @Test void aMailThatDidNotGoIsReported() throws Exception {
+        long id = invitation("");
+        mailbox.refuse = true;
+        try {
+            JsonNode guest = addGuest(id, "down@example.com");
+            assertTrue(guest.get("mailFailed").asBoolean());
+            JsonNode bulk = json(mvc.perform(post("/api/links/invitations/" + id + "/guests/bulk").session(session).with(csrf())
+                    .contentType("application/json")
+                    .content("{\"rows\":[{\"email\":\"x-down@example.com\"},{\"email\":\"nope\"}]}"))
+                .andExpect(status().isOk()));
+            assertEquals(1, bulk.get("issued").asInt());
+            assertEquals(1, bulk.get("failed").asInt());
+            assertEquals(1, bulk.get("mailFailed").asInt());
+        } finally {
+            mailbox.refuse = false;
+        }
+    }
+
+    @Test void deletingTheInvitationTakesItsGuestsAndTheirMaterialAddresses() throws Exception {
+        long linkId = json(mvc.perform(post("/api/links").session(session).with(csrf()).contentType("application/json")
+                .content("{\"originalUrl\":\"https://example.com/doc2\",\"title\":\"자료\"}"))
+            .andExpect(status().isCreated())).get("id").asLong();
+        long id = invitation(",\"linkId\":" + linkId);
+        String code = codeOf(addGuest(id, "gone@example.com"));
+        mvc.perform(delete("/api/links/invitations/" + id).session(session).with(csrf())).andExpect(status().isNoContent());
+        assertTrue(guests.findByCode(code).isEmpty());
+        assertTrue(recipients.findByLink(linkId).isEmpty());
+        mvc.perform(get("/api/links/i/" + code)).andExpect(status().isNotFound());
+    }
+}

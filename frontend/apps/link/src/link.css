@@ -1939,3 +1939,25 @@ select.artwork-status {
 .input-unit span { font-size: 14px; color: var(--muted); }
 .form-grid > .invite-capacity-note { margin: -8px 0 0; }
 .invitation-seats { font-weight: 500; color: var(--muted); }
+/* 받는 분 추가, inside an opened invitation: one address, or a list. */
+.invite-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; margin: 4px 0 16px; }
+.invite-add-one, .invite-add-bulk { background: white; border-radius: var(--r-lg, 12px); padding: 16px; }
+.invite-add-one h3 { font-size: 14px; margin: 0 0 10px; }
+.invite-add-fields { display: flex; gap: 8px; flex-wrap: wrap; }
+.invite-add-fields input { flex: 1 1 160px; min-width: 0; }
+.invite-add-one .field-inline { margin-top: 8px; font-size: 13px; }
+.invite-add-bulk summary { cursor: pointer; font-size: 14px; font-weight: 700; }
+.invite-add-bulk[open] summary { margin-bottom: 10px; }
+.invite-detail .console-table tr.is-off > td { color: var(--muted); }
+@media (max-width: 900px) { .invite-add { grid-template-columns: 1fr; } }
+
+/* 함께 보낸 자료, on the guest's invitation. */
+.invitation-material { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; }
+.invitation-material small { display: block; color: var(--muted); font-size: 12px; }
+.invitation-material strong { font-size: 15px; }
+.invitation-material .btn-secondary { flex: none; }
+.invitation-material > div { flex: 1; min-width: 0; }
+.access-card .invitation-material .btn-secondary { width: auto; flex: none; padding: 10px 16px; white-space: nowrap; }
+.invite-add-fields input { padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 14px; outline: none; background: white; }
+.invite-add-fields input:focus { border-color: var(--blue); }

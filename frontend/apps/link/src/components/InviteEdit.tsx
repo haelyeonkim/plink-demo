@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import FormHead from '@shared/components/FormHead';
 import InvitationCard from './InvitationCard';
-import { deadlineInstant, fetchInvitations, fetchLink, fetchLinks, saveInvitation } from '../api';
+import { deadlineInstant, fetchInvitation, fetchLinks, saveInvitation } from '../api';
 import { useAuth } from '@shared/auth';
 import type { ProtectedLink } from '../types';
 import { ADMISSION_LABEL, NOTICE_PRESETS, mapUrl, type Admission } from '../invitationNotices';
@@ -20,17 +20,18 @@ const EMPTY = { eventTitle: '', startsAt: '', place: '', message: '', replyBy: '
 type Draft = typeof EMPTY;
 
 /**
- * 초대장 만들기 / 초대장 수정: its own page, on the same frame as 링크 추가, rather than a
- * box opened inside the list. A new invitation is put on a link that has none yet.
+ * 초대장 만들기 / 초대장 수정: its own page, on the same frame as 링크 추가. An invitation
+ * stands on its own; a protected link can go along with it as material.
  */
 export default function InviteEdit() {
-  const { linkId: param } = useParams();
+  const { inviteId: param } = useParams();
   const editing = param !== undefined;
-  const linkId = editing ? Number(param) : null;
+  const inviteId = editing ? Number(param) : null;
   const navigate = useNavigate();
   const [links, setLinks] = useState<ProtectedLink[]>([]);
-  const [target, setTarget] = useState<number | ''>(linkId ?? '');
-  const [linkTitle, setLinkTitle] = useState('');
+  /** The link sent along as material, or '' for none. */
+  const [material, setMaterial] = useState<number | ''>('');
+  const [loadedMaterial, setLoadedMaterial] = useState<number | null>(null);
   const [form, setForm] = useState<Draft>(EMPTY);
   /** The dates as loaded: one already set may have passed, and stays allowed unchanged. */
   const [loaded, setLoaded] = useState<Draft>(EMPTY);
@@ -48,38 +49,37 @@ export default function InviteEdit() {
     let live = true;
     (async () => {
       try {
-        if (linkId !== null) {
-          const detail = await fetchLink(linkId);
-          if (!live) return;
-          setLinkTitle(detail.title || detail.contentTitle || detail.shortCode);
+        const [all, detail] = await Promise.all([fetchLinks(), inviteId !== null ? fetchInvitation(inviteId) : null]);
+        if (!live) return;
+        setLinks(all);
+        if (detail) {
           const invitation = detail.invitation;
-          if (invitation) {
-            const draft = {
+          const draft = {
             eventTitle: invitation.eventTitle, startsAt: localInput(invitation.startsAt), place: invitation.place ?? '',
             message: invitation.message ?? '', replyBy: localInput(invitation.replyBy),
             duration: invitation.duration ?? '', fee: invitation.fee ?? '', contact: invitation.contact ?? '',
             capacity: invitation.capacity == null ? '' : String(invitation.capacity),
           };
-            setForm(draft); setLoaded(draft);
-            setAdmission(invitation.admission);
-            const presets: readonly string[] = NOTICE_PRESETS;
-            setPicked(invitation.notices.filter(line => presets.includes(line)));
-            setCustom(invitation.notices.filter(line => !presets.includes(line)));
-          }
+          setForm(draft); setLoaded(draft);
+          setAdmission(invitation.admission);
+          setMaterial(invitation.linkId ?? '');
+          setLoadedMaterial(invitation.linkId);
+          const presets: readonly string[] = NOTICE_PRESETS;
+          setPicked(invitation.notices.filter(line => presets.includes(line)));
+          setCustom(invitation.notices.filter(line => !presets.includes(line)));
         } else {
-          const [invitations, all] = await Promise.all([fetchInvitations(), fetchLinks()]);
-          if (!live) return;
-          const invited = new Set(invitations.map(row => row.linkId));
-          const free = all.filter(link => !invited.has(link.id));
-          setLinks(free);
-          if (free.length === 1) setTarget(free[0].id);
           setForm(current => current.contact ? current : { ...current, contact: accountEmail });
         }
       } catch { if (live) setError(editing ? '초대장을 불러오지 못했어요.' : '링크 목록을 불러오지 못했어요.'); }
       finally { if (live) setLoading(false); }
     })();
     return () => { live = false; };
-  }, [linkId, editing, accountEmail]);
+  }, [inviteId, editing, accountEmail]);
+
+  const expired = (link: ProtectedLink) => !!link.expiresAt && new Date(link.expiresAt).getTime() < Date.now();
+  // An expired link cannot newly go along; the one already attached stays listed so the form shows it.
+  const choosable = links.filter(link => !expired(link) || link.id === loadedMaterial);
+  const chosen = links.find(link => link.id === material);
 
   const set = (key: keyof Draft) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm(current => ({ ...current, [key]: event.target.value }));
@@ -98,20 +98,19 @@ export default function InviteEdit() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (target === '') { setError('초대장을 붙일 링크를 골라 주세요.'); return; }
     if (!form.eventTitle.trim()) { setError('행사 이름을 입력해 주세요.'); document.getElementById('invite-title')?.focus(); return; }
     if (capacityError) { setError(''); document.getElementById('invite-capacity')?.focus(); return; }
     if (startsError || replyError) { setError(''); document.getElementById(startsError ? 'invite-starts' : 'invite-reply-by')?.focus(); return; }
     setBusy(true); setError('');
     try {
-      await saveInvitation(target, {
+      const saved = await saveInvitation(inviteId, {
         eventTitle: form.eventTitle, place: form.place, message: form.message,
         startsAt: deadlineInstant(form.startsAt), replyBy: deadlineInstant(form.replyBy),
         duration: form.duration, fee: form.fee, contact: form.contact, admission, capacity: capacity ?? null,
-        notices,
+        notices, linkId: material === '' ? null : material,
       });
-      navigate(`/links/invites?open=${target}`, { state: {
-        notice: editing ? '초대장을 저장했어요. 이미 보낸 메일은 다시 나가지 않아요.' : '초대장을 만들었어요.',
+      navigate(`/links/invites?open=${saved.id}`, { state: {
+        notice: editing ? '초대장을 저장했어요. 이미 보낸 메일은 다시 나가지 않아요.' : '초대장을 만들었어요. 이제 받는 분을 추가해 보내 주세요.',
       } });
     } catch (err) {
       setError(err instanceof Error ? err.message : '저장하지 못했어요.');
@@ -126,6 +125,7 @@ export default function InviteEdit() {
     duration: form.duration.trim() || null, fee: form.fee.trim() || null, admission, notices,
     contact: form.contact.trim() || null, capacity: capacity ?? null, open: true, rsvp: null, rsvpAt: null,
     seatsLeft: admission === 'FIRST_COME' && capacity ? capacity : undefined,
+    material: chosen ? { title: chosen.title || chosen.shortCode, url: '#', available: true } : null,
   };
 
   const page = editing ? '초대장 수정' : '초대장 만들기';
@@ -133,29 +133,15 @@ export default function InviteEdit() {
     <section className="page-section page-wide form-page">
       <FormHead title={page}>
         {editing
-          ? `${linkTitle || '이 링크'}에 붙은 초대장이에요. 고쳐도 이미 보낸 메일은 다시 나가지 않아요.`
-          : '보호 링크에 초대장을 붙이면, 받는 분이 링크를 열 때 참석 여부를 알려 줘요.'}
+          ? '고쳐도 이미 보낸 메일은 다시 나가지 않아요. 받는 분이 초대장을 다시 열면 바뀐 내용이 보여요.'
+          : '행사를 적고 저장한 뒤 받는 분을 추가하면, 한 분씩 본인만 열 수 있는 초대장이 메일로 나가요.'}
       </FormHead>
 
       {loading ? <p className="console-none" role="status">불러오고 있어요.</p>
-        : !editing && links.length === 0 && !error ? (
-          <div className="form-card empty-state">
-            <p>초대장을 붙일 링크가 없어요. 모든 링크에 이미 초대장이 있거나, 아직 링크를 만들지 않았어요.</p>
-            <Link className="btn-secondary" to="/links/new">링크 추가</Link>
-          </div>
-        ) : (
+        : (
       <div className="invite-edit-layout">
       <form className="form-card" onSubmit={submit} noValidate>
         <div className="form-grid">
-        {!editing && (
-          <div className="field form-wide">
-            <label htmlFor="invite-link">보호 링크</label>
-            <select id="invite-link" value={target} onChange={event => setTarget(event.target.value ? Number(event.target.value) : '')} required>
-              <option value="">링크를 골라 주세요</option>
-              {links.map(link => <option key={link.id} value={link.id}>{link.title || link.shortCode}</option>)}
-            </select>
-          </div>
-        )}
         <div className="field form-wide">
           <label htmlFor="invite-title">행사 이름</label>
           <input id="invite-title" value={form.eventTitle} onChange={set('eventTitle')} maxLength={80} required placeholder="2027 봄 컬렉션 프리뷰" />
@@ -235,6 +221,16 @@ export default function InviteEdit() {
             min={now} max={form.startsAt || undefined} aria-invalid={!!replyError} aria-describedby="invite-reply-error" />
           <p id="invite-reply-error" className="error-text" role="alert" hidden={!replyError}>{replyError}</p>
           {!replyError && <p className="hint-text">지금 이후, 행사 일시 전으로 정해요. 마감이 지나면 받는 분이 응답할 수 없어요.</p>}
+        </div>
+        <div className="field form-wide">
+          <label htmlFor="invite-material">함께 보낼 자료 <span className="form-optional">선택</span></label>
+          <select id="invite-material" value={material} onChange={event => setMaterial(event.target.value ? Number(event.target.value) : '')}>
+            <option value="">보내지 않음</option>
+            {choosable.map(link => <option key={link.id} value={link.id}>{link.title || link.shortCode}{expired(link) ? ' (만료됨)' : ''}</option>)}
+          </select>
+          <p className="hint-text">{chosen && expired(chosen)
+            ? '이 링크는 만료됐어요. 받는 분이 자료를 열 수 없으니, 링크 관리에서 만료일을 늘려 주세요.'
+            : '보호 링크를 고르면 받는 분마다 그 링크의 개인 주소가 만들어지고, 초대장에 "자료 보기" 버튼이 생겨요.'}</p>
         </div>
         <div className="field form-wide">
           <label htmlFor="invite-contact">문의 <span className="form-optional">선택</span></label>

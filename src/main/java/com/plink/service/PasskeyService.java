@@ -44,18 +44,16 @@ public class PasskeyService {
     private final PasskeyClaim claim;
     private final ObjectMapper mapper;
     private final AttemptLimiter limiter;
-    private final LinkInvitationService invitations;
     private final int maxFailuresPerCode;
     private final int maxFailuresPerClient;
 
     public PasskeyService(LinkRepository links, LinkViewRepository views,
             LinkRecipientRepository recipients, LinkService linkService, PasskeyClaim claim, ObjectMapper mapper,
             com.plink.repository.ContentRepository contents, ContentImageService images,
-            ArtworkStatusService saleStatuses, AttemptLimiter limiter, LinkInvitationService invitations,
+            ArtworkStatusService saleStatuses, AttemptLimiter limiter,
             @Value("${plink.links.max-failures-per-code:10}") int maxFailuresPerCode,
             @Value("${plink.links.max-failures-per-client:50}") int maxFailuresPerClient) {
         this.limiter = limiter;
-        this.invitations = invitations;
         this.maxFailuresPerCode = maxFailuresPerCode;
         this.maxFailuresPerClient = maxFailuresPerClient;
         this.links = links;
@@ -234,12 +232,6 @@ public class PasskeyService {
         // of its own, so there is nothing to guess at or share.
         java.util.Map<String, Object> opened = new java.util.LinkedHashMap<>();
         opened.put("originalUrl", link.getOriginalUrl());
-        // The invitation, if the link carries one: answered here, by the person just proven.
-        LinkRecipient proven = recipients.findById(recipient.id).orElse(recipient);
-        invitations.forLink(link.getId()).ifPresent(invitation -> {
-            invitations.granted(session, proven);
-            opened.put("invitation", invitations.forRecipient(invitation, proven));
-        });
         if (link.getContentId() != null) {
             contents.findById(link.getContentId()).ifPresent(content -> {
                 opened.put("contentTitle", content.title);

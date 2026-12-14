@@ -21,7 +21,7 @@ class LinkServiceMailTest {
         try {
             List<String> bodies = new ArrayList<>();
             LinkService links = new LinkService(null, null, null, (to, subject, body) -> bodies.add(body), null,
-                new TicketProperties(), null);
+                new TicketProperties());
             ProtectedLink link = new ProtectedLink();
             link.setTitle("가을 전시");
             // 18:00 in Seoul is 09:00 UTC.

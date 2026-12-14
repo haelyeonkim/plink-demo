@@ -7,7 +7,6 @@ import { openWithPasskey, PasskeyCeremonyError, passkeyError, supportsPasskeys, 
 import ClaimConsent from '@shared/components/ClaimConsent';
 import { alreadyOnDevice, preferredChoice, rememberPasskey, type ClaimChoice } from '@shared/passkeyClaim';
 import ContentView from './ContentView';
-import InvitationCard from './InvitationCard';
 import type { AccessInfo } from '../types';
 
 /** The phone had no passkey to answer with, or the sheet was closed: the platform cannot tell them apart. */
@@ -104,14 +103,11 @@ export default function AccessLink() {
   if (opened?.content) return (
     <section className="page-section">
       {statusNotice && <p className="hint-text" role="status">{statusNotice}</p>}
-      {opened.invitation && <InvitationCard code={shortCode} slug={slug} initial={opened.invitation} />}
       <ArtworkRequestsProvider key={shortCode} code={shortCode}><ContentView title={opened.contentTitle ?? info.title ?? '공유된 콘텐츠'} body={opened.content} recipientCode={shortCode} /></ArtworkRequestsProvider>
     </section>
   );
   if (opened) return (
-    <section className="page-section">
-      {opened.invitation && <InvitationCard code={shortCode} slug={slug} initial={opened.invitation} />}
-      <div className="access-card">
+    <section className="page-section"><div className="access-card">
       <div className="access-icon success-icon"><Icon name="check" /></div><h2>패스키 확인이 완료됐어요</h2>
       <p>다음에도 같은 패스키로 이 공유 링크를 열어 주세요.</p>
       {opened.originalUrl && (
@@ -119,8 +115,7 @@ export default function AccessLink() {
           원본 링크 열기
         </a>
       )}
-      </div>
-    </section>
+    </div></section>
   );
   const unavailable = info.expired || info.exhausted;
   return (

@@ -3,11 +3,14 @@ package com.plink.model;
 import java.sql.Timestamp;
 
 /**
- * The event a protected link invites its recipients to. One per link: every address issued
- * under the link carries it, and each recipient answers for themselves.
+ * An event its owner invites people to. It stands on its own: its guests are added to it
+ * directly, and a protected link can go with it as material, but need not.
  */
-public class LinkInvitation {
-    public long linkId;
+public class Invitation {
+    public long id;
+    public String ownerSub;
+    /** The protected link sent along as material, or null for an invitation alone. */
+    public Long linkId;
     public String eventTitle, place, message;
     /** Optional details: free text, except admission (FIRST_COME or LOTTERY) and notices (one per line). */
     public String duration, fee, admission, notices, contact;

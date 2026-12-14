@@ -7,7 +7,6 @@ import com.plink.model.LinkView;
 import com.plink.model.ProtectedLink;
 import com.plink.service.LinkAddresses;
 import com.plink.service.LinkService;
-import com.plink.service.LinkInvitationService;
 import com.plink.service.ArtworkDeliveryService;
 import com.plink.account.CurrentUser;
 import com.plink.service.ContentSource;
@@ -38,8 +37,7 @@ public class LinkController {
     public LinkController(LinkService linkService, LinkAddresses addresses,
             com.plink.repository.ContentRepository contents, ArtworkDeliveryService artworkDeliveries,
             com.plink.ticket.service.PasskeyClaim claim,
-            @Value("${plink.ticket.venue-zone:Asia/Seoul}") String venueZone, LinkInvitationService invitations) {
-        this.invitations = invitations;
+            @Value("${plink.ticket.venue-zone:Asia/Seoul}") String venueZone) {
         this.linkService = linkService;
         this.addresses = addresses;
         this.contents = contents;
@@ -47,8 +45,6 @@ public class LinkController {
         this.venueZone = ZoneId.of(venueZone);
         this.claim = claim;
     }
-
-    private final LinkInvitationService invitations;
 
     private static final int MAX_TITLE = 50;
     private static final int MAX_RECIPIENT_NAMES = 500;
@@ -138,91 +134,12 @@ public class LinkController {
         }
         body.put("views", views);
 
-        Map<Long, LinkInvitationService.Standing> places = invitations.forLink(id)
-            .map(invitations::standings).orElse(Map.of());
         List<Map<String, Object>> recipients = new ArrayList<Map<String, Object>>();
         for (LinkRecipient recipient : linkService.recipients(id)) {
-            Map<String, Object> row = toRecipient(link, recipient);
-            LinkInvitationService.Standing place = places.get(recipient.id);
-            row.put("standing", place == null ? null : place.state());
-            row.put("standingPosition", place == null ? null : place.position());
-            recipients.add(row);
+            recipients.add(toRecipient(link, recipient));
         }
         body.put("recipients", recipients);
-        body.put("invitation", invitations.forLink(id).map(LinkInvitationService::forOwner).orElse(null));
         return ResponseEntity.ok(body);
-    }
-
-    /** This account's invitations, each with its recipients' answers counted. */
-    @GetMapping("/invitations")
-    public List<Map<String, Object>> listInvitations(Authentication user) {
-        List<Map<String, Object>> result = new ArrayList<Map<String, Object>>();
-        for (Map<String, Object> row : invitations.summaries(owner(user))) {
-            Map<String, Object> m = new LinkedHashMap<String, Object>();
-            m.put("linkId", ((Number) row.get("link_id")).longValue());
-            m.put("linkTitle", row.get("link_title"));
-            m.put("eventTitle", row.get("event_title"));
-            m.put("startsAt", row.get("starts_at"));
-            m.put("place", row.get("place"));
-            m.put("replyBy", row.get("reply_by"));
-            long total = number(row.get("recipients"));
-            long attending = number(row.get("attending"));
-            long declined = number(row.get("declined"));
-            m.put("recipients", total);
-            m.put("attending", attending);
-            m.put("declined", declined);
-            m.put("pending", total - attending - declined);
-            m.put("admission", row.get("admission"));
-            Object capacity = row.get("capacity");
-            m.put("capacity", capacity);
-            if ("FIRST_COME".equals(row.get("admission")) && capacity instanceof Number limit) {
-                m.put("confirmed", Math.min(attending, limit.longValue()));
-                m.put("waitlist", Math.max(0, attending - limit.longValue()));
-            }
-            result.add(m);
-        }
-        return result;
-    }
-
-    private static long number(Object value) { return value instanceof Number n ? n.longValue() : 0L; }
-
-    /** Puts an invitation on the link, or changes the one it has. */
-    @PutMapping("/{id}/invitation")
-    public Map<String, Object> saveInvitation(@PathVariable Long id, @RequestBody Map<String, Object> req,
-            Authentication user) {
-        owned(id, user);
-        com.plink.model.LinkInvitation extra = new com.plink.model.LinkInvitation();
-        extra.duration = text(req.get("duration"));
-        extra.fee = text(req.get("fee"));
-        extra.admission = text(req.get("admission"));
-        extra.contact = text(req.get("contact"));
-        Object capacity = req.get("capacity");
-        if (capacity instanceof Number number) extra.capacity = number.intValue();
-        else if (capacity instanceof String raw && !raw.isBlank()) {
-            try { extra.capacity = Integer.parseInt(raw.trim()); }
-            catch (NumberFormatException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "정원은 숫자로 입력해 주세요."); }
-        }
-        if (req.get("notices") instanceof List<?> lines) {
-            extra.notices = String.join("\n", lines.stream().filter(java.util.Objects::nonNull)
-                .map(line -> line.toString().replace('\n', ' ')).toList());
-        }
-        return LinkInvitationService.forOwner(invitations.save(id,
-            text(req.get("eventTitle")), when(req.get("startsAt"), "행사 일시를 확인해 주세요."),
-            text(req.get("place")), text(req.get("message")), when(req.get("replyBy"), "응답 마감을 확인해 주세요."),
-            extra));
-    }
-
-    @DeleteMapping("/{id}/invitation")
-    public ResponseEntity<Void> deleteInvitation(@PathVariable Long id, Authentication user) {
-        owned(id, user);
-        invitations.delete(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    /** A time as the console sends it, read like a link's deadline, with this field's own complaint. */
-    private Timestamp when(Object raw, String complaint) {
-        try { return deadline(raw); }
-        catch (ResponseStatusException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, complaint); }
     }
 
     @PostMapping
@@ -399,19 +316,14 @@ public class LinkController {
         ProtectedLink link = owned(id, user);
         boolean revoked = Boolean.TRUE.equals(req.get("revoked"))
             || "true".equalsIgnoreCase(String.valueOf(req.get("revoked")));
-        Set<Long> waiting = invitations.waiting(id);
-        LinkRecipient changed = linkService.setRecipientRevoked(id, recipientId, revoked);
-        invitations.notifyPromoted(id, waiting, null);
-        return toRecipient(link, changed);
+        return toRecipient(link, linkService.setRecipientRevoked(id, recipientId, revoked));
     }
 
     @DeleteMapping("/{id}/recipients/{recipientId}")
     public ResponseEntity<Void> deleteRecipient(@PathVariable Long id, @PathVariable Long recipientId,
             Authentication user) {
         owned(id, user);
-        Set<Long> waiting = invitations.waiting(id);
         linkService.deleteRecipient(id, recipientId);
-        invitations.notifyPromoted(id, waiting, null);
         return ResponseEntity.noContent().build();
     }
 
@@ -520,8 +432,6 @@ public class LinkController {
         m.put("viewCount", recipient.viewCount);
         m.put("createdAt", recipient.createdAt);
         m.put("claimedAt", recipient.claimedAt);
-        m.put("rsvp", recipient.rsvp);
-        m.put("rsvpAt", recipient.rsvpAt);
         return m;
     }
 }

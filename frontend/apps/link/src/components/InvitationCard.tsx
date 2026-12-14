@@ -19,8 +19,8 @@ export function formatEventTime(value: string): string {
 const ANSWERS: Array<[Rsvp, string]> = [['ATTENDING', '참석할게요'], ['DECLINED', '이번엔 어려워요']];
 
 /**
- * The invitation a recipient's link carries, on the page their passkey just opened. They
- * answer here, and may change their answer until the deadline.
+ * The invitation, on the page the guest's passkey just opened. They answer here, and may
+ * change their answer until the deadline. Material sent along opens on their own link.
  */
 export default function InvitationCard({ code, slug, initial, preview = false }: {
   code: string; slug?: string; initial: RecipientInvitation;
@@ -88,6 +88,17 @@ export default function InvitationCard({ code, slug, initial, preview = false }:
         <p className="invitation-status" role="status">응답 마감이 지났어요.{answered && ` ${answered}`}</p>
       )}
       {error && <p className="error-text" role="alert">{error}</p>}
+      {invitation.material && (
+        <div className="invitation-material">
+          <div>
+            <small>함께 보낸 자료</small>
+            <strong>{invitation.material.title || '자료'}</strong>
+          </div>
+          {invitation.material.available
+            ? <a className="btn-secondary" href={invitation.material.url} tabIndex={preview ? -1 : undefined}>자료 보기</a>
+            : <span className="muted">지금은 열 수 없어요</span>}
+        </div>
+      )}
       {invitation.contact && (
         <p className="invitation-contact">문의{' '}
           {contactHref(invitation.contact) ? <a href={contactHref(invitation.contact)!}>{invitation.contact}</a> : invitation.contact}

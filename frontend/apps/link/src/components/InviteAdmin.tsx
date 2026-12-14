@@ -1,51 +1,43 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { deleteInvitation, fetchInvitations, fetchLink, fetchLinks } from '../api';
-import type { InvitationSummary, LinkDetail, ProtectedLink } from '../types';
+import BulkImport, { type ImportResult } from '@shared/components/BulkImport';
+import { mutate } from '@shared/auth';
+import { addGuest, deleteGuest, deleteInvitation, fetchInvitation, fetchInvitations, resendGuest, setGuestRevoked } from '../api';
+import type { InvitationDetail as Detail, InvitationGuest, InvitationSummary } from '../types';
 import { formatEventTime } from './InvitationCard';
 import { ADMISSION_LABEL } from '../invitationNotices';
 
 /**
- * 초대 관리: the invitations this account's links carry, and how each recipient answered.
- * An invitation is put on a protected link; every address issued under that link carries
- * it, and the recipient answers on the page their passkey opens.
+ * 초대 관리: this account's invitations and how each guest answered. An invitation stands
+ * on its own: guests are added to it here, each gets their own address by mail, and a
+ * protected link can go along as material.
  */
 export default function InviteAdmin() {
   const [rows, setRows] = useState<InvitationSummary[]>([]);
-  const [links, setLinks] = useState<ProtectedLink[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const location = useLocation();
   const [params] = useSearchParams();
   const [notice, setNotice] = useState<string>((location.state as { notice?: string } | null)?.notice ?? '');
-  /** The link whose invitation is open: the one just saved, when coming back from the editor. */
+  /** The invitation open below its row: the one just saved, when coming back from the editor. */
   const [selected, setSelected] = useState<number | null>(params.get('open') ? Number(params.get('open')) : null);
 
   const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try {
-      const [invitations, allLinks] = await Promise.all([fetchInvitations(), fetchLinks()]);
-      setRows(invitations); setLinks(allLinks);
-    } catch { setError('초대 목록을 불러오지 못했어요.'); }
+    setError('');
+    try { setRows(await fetchInvitations()); }
+    catch { setError('초대 목록을 불러오지 못했어요.'); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-
-  const invited = new Set(rows.map(row => row.linkId));
-  const free = links.filter(link => !invited.has(link.id));
 
   return (
     <section className="page-section page-wide invite-admin">
       <div className="page-head">
         <h2><span aria-current="page">초대 관리</span><span className="count">{rows.length}</span></h2>
-        <span className="page-actions">
-          {!loading && free.length === 0
-            ? <button className="btn-primary" type="button" disabled>초대장 만들기</button>
-            : <Link className="btn-primary" to="/links/invites/new">초대장 만들기</Link>}
-        </span>
+        <span className="page-actions"><Link className="btn-primary" to="/links/invites/new">초대장 만들기</Link></span>
       </div>
       <div className="picked-bar">
-        <span className="picked-meta">보호 링크에 초대장을 붙이면, 받는 분이 링크를 열 때 참석 여부를 알려 줘요. 받는 분은 링크 관리에서 발급해요.</span>
+        <span className="picked-meta">초대장을 만들고 받는 분을 추가하면, 한 분씩 본인만 열 수 있는 초대장이 메일로 나가요. 보호 링크를 자료로 함께 보낼 수도 있어요.</span>
       </div>
       {notice && <p className="notice-text" role="status">{notice}</p>}
       {error && <p className="error-text" role="alert">{error}</p>}
@@ -53,23 +45,22 @@ export default function InviteAdmin() {
       <div className="tab-panel">
         {loading ? <p role="status">초대 목록을 불러오고 있어요.</p> : rows.length === 0 ? (
           <div className="empty-state">
-            <p>{links.length === 0 ? '먼저 보호 링크를 만들어 주세요.' : '아직 만든 초대장이 없어요.'}</p>
-            {links.length === 0
-              ? <Link className="btn-secondary" to="/links/new">링크 추가</Link>
-              : <Link className="btn-secondary" to="/links/invites/new">첫 초대장 만들기</Link>}
+            <p>아직 만든 초대장이 없어요.</p>
+            <Link className="btn-secondary" to="/links/invites/new">첫 초대장 만들기</Link>
           </div>
         ) : (
           <ul className="entity-list">
             {rows.map(row => (
-              <li key={row.linkId} className={`openable${selected === row.linkId ? ' is-open' : ''}`}>
-                <button type="button" className="invite-row" aria-expanded={selected === row.linkId}
-                  onClick={() => { setNotice(''); setSelected(selected === row.linkId ? null : row.linkId); }}>
+              <li key={row.id} className={`openable${selected === row.id ? ' is-open' : ''}`}>
+                <button type="button" className="invite-row" aria-expanded={selected === row.id}
+                  onClick={() => { setNotice(''); setSelected(selected === row.id ? null : row.id); }}>
                   <span className="entity-main">
                     <span className="entity-title">{row.eventTitle}</span>
                     <span className="entity-meta invite-meta">
-                      <span><small>링크</small>{row.linkTitle || '제목 없는 링크'}</span>
                       {row.startsAt && <span><small>일시</small>{formatEventTime(row.startsAt)}</span>}
                       {row.place && <span><small>장소</small>{row.place}</span>}
+                      {row.linkTitle && <span><small>자료</small>{row.linkTitle}</span>}
+                      <span><small>받는 분</small>{row.guests}명</span>
                     </span>
                   </span>
                   <span className="invite-counts">
@@ -81,8 +72,8 @@ export default function InviteAdmin() {
                     <span className="pill pill-wait">미응답 {row.pending}</span>
                   </span>
                 </button>
-                {selected === row.linkId && (
-                  <InvitationDetail linkId={row.linkId}
+                {selected === row.id && (
+                  <InvitationDetail id={row.id} onChanged={load}
                     onDeleted={async () => { setNotice('초대장을 삭제했어요.'); setSelected(null); await load(); }} />
                 )}
               </li>
@@ -94,71 +85,180 @@ export default function InviteAdmin() {
   );
 }
 
-/** One invitation opened: who answered what, and its details to change. */
-function InvitationDetail({ linkId, onDeleted }: {
-  linkId: number; onDeleted: () => Promise<void>;
+function answerPill(guest: InvitationGuest) {
+  if (guest.rsvp === 'ATTENDING' && guest.standing === 'CONFIRMED') return <span className="pill pill-ok">확정 {guest.standingPosition}번</span>;
+  if (guest.rsvp === 'ATTENDING' && guest.standing === 'WAITLIST') return <span className="pill pill-pending">대기 {guest.standingPosition}번</span>;
+  if (guest.rsvp === 'ATTENDING') return <span className="pill pill-ok">참석</span>;
+  if (guest.rsvp === 'DECLINED') return <span className="pill pill-off">불참</span>;
+  return <span className="pill pill-wait">미응답</span>;
+}
+
+/** One invitation opened: its details, adding guests, and who answered what. */
+function InvitationDetail({ id, onChanged, onDeleted }: {
+  id: number; onChanged: () => Promise<void>; onDeleted: () => Promise<void>;
 }) {
-  const [detail, setDetail] = useState<LinkDetail | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState('');
+  const [label, setLabel] = useState('');
+  const [notify, setNotify] = useState(true);
+  const [added, setAdded] = useState<InvitationGuest | null>(null);
+  const [copied, setCopied] = useState<number | null>(null);
 
   const load = useCallback(async () => {
-    try { setDetail(await fetchLink(linkId)); }
-    catch { setError('응답을 불러오지 못했어요.'); }
-  }, [linkId]);
+    try { setDetail(await fetchInvitation(id)); }
+    catch { setError('초대장을 불러오지 못했어요.'); }
+  }, [id]);
   useEffect(() => { void load(); }, [load]);
 
-  async function remove() {
-    if (!window.confirm('초대장을 삭제할까요? 받은 응답도 함께 지워져요.')) return;
-    setBusy(true); setError('');
-    try { await deleteInvitation(linkId); await onDeleted(); }
-    catch (err) { setError(err instanceof Error ? err.message : '삭제하지 못했어요.'); setBusy(false); }
+  async function act(work: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true); setError(''); setNotice('');
+    try { await work(); }
+    catch (err) { setError(err instanceof Error ? err.message : '요청을 처리하지 못했어요.'); }
+    finally { setBusy(false); }
   }
 
-  if (!detail) return <div className="invite-detail">{error ? <p className="error-text" role="alert">{error}</p> : <p role="status">응답을 불러오고 있어요.</p>}</div>;
-  const recipients = detail.recipients.filter(recipient => !recipient.revoked);
+  const add = () => act(async () => {
+    const guest = await addGuest(id, email.trim(), label.trim(), notify);
+    setEmail(''); setLabel(''); setAdded(guest);
+    setNotice(guest.deliveredVia === 'EMAIL' ? `${guest.email} 주소로 초대장을 보냈어요.`
+      : guest.mailFailed ? '받는 분을 추가했지만 메일을 보내지 못했어요. 아래 주소를 직접 전달해 주세요.'
+      : '받는 분을 추가했어요. 아래 주소를 전달해 주세요.');
+    await Promise.all([load(), onChanged()]);
+  });
+
+  const addBulk = async (rows: Array<Record<string, string>>, notifyAll: boolean): Promise<ImportResult> => {
+    const response = await mutate(`/api/links/invitations/${id}/guests/bulk`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ notify: notifyAll, rows }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || '여러 명을 추가하지 못했어요.');
+    setNotice(`${result.issued}명을 추가했어요${result.failed ? ` · ${result.failed}건 실패` : ''}.`
+      + (result.mailFailed ? ` 메일 ${result.mailFailed}건은 보내지 못했어요. 표에서 주소를 복사해 직접 전달해 주세요.` : ''));
+    await Promise.all([load(), onChanged()]);
+    return result;
+  };
+
+  async function copy(guest: InvitationGuest) {
+    try {
+      await navigator.clipboard.writeText(guest.url);
+      setCopied(guest.id);
+      window.setTimeout(() => setCopied(current => current === guest.id ? null : current), 1500);
+    } catch {
+      setError('주소를 복사하지 못했어요. 주소를 직접 선택해 복사해 주세요.');
+    }
+  }
+
+  const toggle = (guest: InvitationGuest) => act(async () => {
+    await setGuestRevoked(id, guest.id, !guest.revoked);
+    setNotice(guest.revoked ? `${guest.email} 초대장을 다시 열었어요.` : `${guest.email} 초대장을 비활성화했어요.`);
+    await Promise.all([load(), onChanged()]);
+  });
+
+  const resend = (guest: InvitationGuest) => act(async () => {
+    setNotice(await resendGuest(id, guest.id) ? `${guest.email} 주소로 다시 보냈어요.` : '메일을 보내지 못했어요. 주소를 복사해 직접 전달해 주세요.');
+  });
+
+  const removeGuest = (guest: InvitationGuest) => act(async () => {
+    if (!window.confirm(`${guest.email} 님을 받는 분에서 지울까요? 이 분의 응답과 자료 주소도 함께 지워져요.`)) return;
+    await deleteGuest(id, guest.id);
+    setNotice('받는 분을 지웠어요.');
+    await Promise.all([load(), onChanged()]);
+  });
+
+  const remove = () => act(async () => {
+    if (!window.confirm('초대장을 삭제할까요? 받는 분과 응답, 받는 분들의 자료 주소도 함께 지워져요.')) return;
+    await deleteInvitation(id);
+    await onDeleted();
+  });
+
+  if (!detail) return <div className="invite-detail">{error ? <p className="error-text" role="alert">{error}</p> : <p role="status">불러오고 있어요.</p>}</div>;
+  const invitation = detail.invitation;
   return (
     <div className="invite-detail">
       <div className="invite-detail-head">
         <div className="invite-info">
-          {detail.invitation?.message ? <p className="invite-message">{detail.invitation.message}</p>
-            : <p className="muted">안내 문구 없음</p>}
-          {detail.invitation && (detail.invitation.duration || detail.invitation.fee || detail.invitation.admission || detail.invitation.capacity != null
-            || detail.invitation.notices.length > 0 || detail.invitation.contact) && (
-            <dl>
-              {detail.invitation.duration && <><dt>진행 시간</dt><dd>{detail.invitation.duration}</dd></>}
-              {detail.invitation.fee && <><dt>요금</dt><dd>{detail.invitation.fee}</dd></>}
-              {detail.invitation.admission && <><dt>참가 방식</dt><dd>{ADMISSION_LABEL[detail.invitation.admission]}</dd></>}
-              {detail.invitation.capacity != null && <><dt>정원</dt><dd>{detail.invitation.capacity}명</dd></>}
-              {detail.invitation.notices.length > 0 && <><dt>안내 사항</dt><dd>{detail.invitation.notices.length}개</dd></>}
-              {detail.invitation.contact && <><dt>문의</dt><dd>{detail.invitation.contact}</dd></>}
-            </dl>
-          )}
-          {detail.invitation?.replyBy && <p className="muted">응답 마감 {formatEventTime(detail.invitation.replyBy)}{detail.invitation.open ? '' : ' · 마감됨'}</p>}
+          {invitation.message ? <p className="invite-message">{invitation.message}</p> : <p className="muted">안내 문구 없음</p>}
+          <dl>
+            {invitation.duration && <><dt>진행 시간</dt><dd>{invitation.duration}</dd></>}
+            {invitation.fee && <><dt>요금</dt><dd>{invitation.fee}</dd></>}
+            {invitation.admission && <><dt>참가 방식</dt><dd>{ADMISSION_LABEL[invitation.admission]}</dd></>}
+            {invitation.capacity != null && <><dt>정원</dt><dd>{invitation.capacity}명</dd></>}
+            {invitation.notices.length > 0 && <><dt>안내 사항</dt><dd>{invitation.notices.length}개</dd></>}
+            {invitation.contact && <><dt>문의</dt><dd>{invitation.contact}</dd></>}
+            <dt>함께 보낸 자료</dt>
+            <dd>{invitation.linkId ? <><Link to={`/links/${invitation.linkId}`}>{invitation.linkTitle || '보호 링크'}</Link>
+              {invitation.linkExpired && <span className="error-text"> · 만료됨, 받는 분이 열 수 없어요</span>}</> : '없음'}</dd>
+          </dl>
+          {invitation.replyBy && <p className="muted">응답 마감 {formatEventTime(invitation.replyBy)}{invitation.open ? '' : ' · 마감됨'}</p>}
         </div>
         <div className="invite-tools">
-          <Link className="btn-tiny" to={`/links/invites/${linkId}/edit`}>수정</Link>
-          <Link className="btn-tiny" to={`/links/${linkId}?tab=issue`}>받는 분 발급</Link>
+          <Link className="btn-tiny" to={`/links/invites/${id}/edit`}>수정</Link>
           <button className="btn-tiny btn-danger-text" type="button" disabled={busy} onClick={() => void remove()}>삭제</button>
         </div>
       </div>
+
+      <div className="invite-add">
+        <form className="invite-add-one" onSubmit={event => { event.preventDefault(); void add(); }}>
+          <h3>받는 분 추가</h3>
+          <div className="invite-add-fields">
+            <input type="email" aria-label="받는 분 이메일" placeholder="name@example.com" value={email} disabled={busy}
+              onChange={event => setEmail(event.target.value)} required />
+            <input aria-label="메모" placeholder="메모 (선택)" value={label} disabled={busy} onChange={event => setLabel(event.target.value)} />
+            <button className="btn-secondary" type="submit" disabled={busy || !email.trim()}>{notify ? '추가하고 보내기' : '추가'}</button>
+          </div>
+          <label className="field-inline">
+            <input type="checkbox" checked={notify} disabled={busy} onChange={event => setNotify(event.target.checked)} />
+            추가하면서 초대장을 메일로 보내기
+          </label>
+          {added && (
+            <div className="issued-link">
+              <code title={added.url}>{added.url}</code>
+              <button type="button" className="btn-tiny" onClick={() => void copy(added)}>{copied === added.id ? '복사됨' : '복사'}</button>
+              {added.mailFailed && <p className="error-text" role="alert">메일을 보내지 못했어요. 메일 설정을 확인하거나, 이 주소를 직접 전달해 주세요.</p>}
+              {added.materialSkipped && <p className="error-text" role="alert">자료 링크가 만료돼 이 분의 자료 주소는 만들지 못했어요.</p>}
+              <p className="hint-text">이 주소는 받는 분 한 사람의 것입니다.</p>
+            </div>
+          )}
+        </form>
+        <details className="invite-add-bulk">
+          <summary>명단으로 여러 명 추가</summary>
+          <BulkImport
+            fields={[
+              { key: 'email', label: '이메일', match: ['email', '이메일', '메일'], required: true },
+              { key: 'label', label: '메모', match: ['label', '메모', '이름', 'name', '비고'] },
+            ]}
+            sampleName="초대-받는분-양식.csv"
+            notifyLabel="추가하면서 초대장을 메일로 보내기"
+            onSubmit={addBulk} />
+        </details>
+      </div>
+
+      {notice && <p className="notice-text" role="status">{notice}</p>}
       {error && <p className="error-text" role="alert">{error}</p>}
-      {recipients.length === 0 ? (
-        <p className="muted">아직 발급한 받는 분이 없어요. 링크 관리에서 발급하면 초대장이 함께 나가요.</p>
+
+      {detail.guests.length === 0 ? (
+        <p className="muted">아직 받는 분이 없어요. 위에서 이메일을 넣어 추가하면 초대장이 나가요.</p>
       ) : (
         <div className="console-table-box">
           <table className="console-table">
-            <thead><tr><th>받는 분</th><th>응답</th><th>응답 시각</th></tr></thead>
+            <thead><tr><th>받는 분</th><th>응답</th><th>응답 시각</th><th>열람</th><th><span className="visually-hidden">관리</span></th></tr></thead>
             <tbody>
-              {recipients.map(recipient => (
-                <tr key={recipient.id}>
-                  <td className="strong">{recipient.email}{recipient.label && <small className="cell-note">{recipient.label}</small>}</td>
-                  <td>{recipient.rsvp === 'ATTENDING' && recipient.standing === 'CONFIRMED' ? <span className="pill pill-ok">확정 {recipient.standingPosition}번</span>
-                    : recipient.rsvp === 'ATTENDING' && recipient.standing === 'WAITLIST' ? <span className="pill pill-pending">대기 {recipient.standingPosition}번</span>
-                    : recipient.rsvp === 'ATTENDING' ? <span className="pill pill-ok">참석</span>
-                    : recipient.rsvp === 'DECLINED' ? <span className="pill pill-off">불참</span>
-                    : <span className="pill pill-wait">미응답</span>}</td>
-                  <td className="muted">{recipient.rsvpAt ? formatEventTime(recipient.rsvpAt) : '-'}</td>
+              {detail.guests.map(guest => (
+                <tr key={guest.id} className={guest.revoked ? 'is-off' : undefined}>
+                  <td className="strong">{guest.email}{guest.label && <small className="cell-note">{guest.label}</small>}</td>
+                  <td>{guest.revoked ? <span className="pill pill-off">비활성</span> : answerPill(guest)}</td>
+                  <td className="muted">{guest.rsvpAt ? formatEventTime(guest.rsvpAt) : '-'}</td>
+                  <td className="muted">{guest.claimed ? '본인 확인' : guest.openedAt ? '열어 봄' : '아직'}</td>
+                  <td className="row-actions">
+                    <button type="button" className="btn-tiny" onClick={() => void copy(guest)}>{copied === guest.id ? '복사됨' : '주소 복사'}</button>
+                    {!guest.revoked && <button type="button" className="btn-tiny" disabled={busy} onClick={() => void resend(guest)}>다시 보내기</button>}
+                    <button type="button" className="btn-tiny" disabled={busy} onClick={() => void toggle(guest)}>{guest.revoked ? '다시 사용' : '비활성화'}</button>
+                    <button type="button" className="btn-tiny btn-danger-text" disabled={busy} onClick={() => void removeGuest(guest)}>삭제</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
