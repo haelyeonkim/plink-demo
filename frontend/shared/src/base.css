@@ -1522,3 +1522,8 @@ body:has(.save-bar) .toast-stack { bottom: calc(96px + env(safe-area-inset-botto
   .form-submit-buttons > * { flex: 1; }
   .form-submit .btn-primary, .form-submit .btn-secondary { height: 52px; font-size: 16px; border-radius: 14px; }
 }
+
+/* A list row that opens one thing: the whole row answers, not only its name. */
+.console-table tr.row-link { cursor: pointer; }
+.console-table tbody tr.row-link:hover > td { background: #eef2fb; }
+.console-table tr.row-link:hover .event-name a { color: var(--blue); }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useRowLink } from '@shared/rowLink';
 import { clock, eventTime, eventWhen, percent, type SessionRow } from '../console/model';
 
 type Period = 'all' | 'active' | 'past';
@@ -12,6 +13,7 @@ const WHEN_LABEL = { today: '오늘', upcoming: '예정', past: '종료' } as co
  * most recent first.
  */
 export default function EventTable({ sessions, loading }: { sessions: SessionRow[]; loading: boolean }) {
+  const rowLink = useRowLink();
   const [period, setPeriod] = useState<Period>('all');
   const [query, setQuery] = useState('');
   const [showTest, setShowTest] = useState(true);
@@ -87,7 +89,7 @@ export default function EventTable({ sessions, loading }: { sessions: SessionRow
               const bound = row.boundCount ?? 0;
               const rate = percent(bound, issued);
               return (
-                <tr key={row.id} className={when === 'past' ? 'is-past' : ''}>
+                <tr key={row.id} {...rowLink(`/tickets/admin/${row.id}`)} className={`row-link ${when === 'past' ? 'is-past' : ''}`}>
                   <td><span className={`pill pill-${when === 'today' ? 'ok' : when === 'past' ? 'out' : 'in'}`}>
                     {WHEN_LABEL[when]}</span></td>
                   <td className="event-name">
