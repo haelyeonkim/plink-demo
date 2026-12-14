@@ -30,7 +30,11 @@ public class LinkAddresses {
 
     /** The issuing account's segment, absent for links owned by a Google tenancy user. */
     public Optional<String> slugFor(ProtectedLink link) {
-        String owner = link.getOwnerSub();
+        return slugForOwner(link.getOwnerSub());
+    }
+
+    /** The segment of the account behind this owner, absent for a Google tenancy user. */
+    public Optional<String> slugForOwner(String owner) {
         if (owner == null || !owner.startsWith(LOCAL_PREFIX)) return Optional.empty();
         try {
             long id = Long.parseLong(owner.substring(LOCAL_PREFIX.length()));
@@ -47,6 +51,21 @@ public class LinkAddresses {
 
     public String url(ProtectedLink link, LinkRecipient recipient) {
         return baseUrl + path(link, recipient);
+    }
+
+    /** An invitation guest's address: {@code /i/{slug}/{code}}, beside the links' {@code /s/}. */
+    public String invitePath(String owner, String code) {
+        return slugForOwner(owner).map(slug -> "/i/" + slug + "/" + code).orElse("/i/" + code);
+    }
+
+    public String inviteUrl(String owner, String code) {
+        return baseUrl + invitePath(owner, code);
+    }
+
+    /** True when a slug in an invitation's address names the account that sent it. */
+    public boolean matchesOwner(String owner, String slug) {
+        if (slug == null || slug.isBlank()) return true;
+        return slugForOwner(owner).map(slug::equals).orElse(false);
     }
 
     /** True when a slug in the address names the account that actually issued it. */

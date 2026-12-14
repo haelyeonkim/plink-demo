@@ -39,6 +39,114 @@ export interface LinkRecipient {
   mailFailed?: boolean;
 }
 
+export type Rsvp = 'ATTENDING' | 'DECLINED';
+export type Admission = 'FIRST_COME' | 'LOTTERY';
+
+/** An event its owner invites people to, standing on its own. */
+export interface Invitation {
+  eventTitle: string;
+  startsAt: string | null;
+  place: string | null;
+  message: string | null;
+  replyBy: string | null;
+  duration: string | null;
+  fee: string | null;
+  /** How places are given: first come, or by draw. */
+  admission: 'FIRST_COME' | 'LOTTERY' | null;
+  /** Notes for the guest, one per entry. */
+  notices: string[];
+  /** Who to ask: a phone number or an email, shown at the foot of the invitation. */
+  contact: string | null;
+  /** How many guests it takes, or null for no limit. */
+  capacity: number | null;
+  /** Whether answers are still taken. */
+  open: boolean;
+}
+
+/** The invitation as its owner edits it, with the link that goes along as material. */
+export interface OwnedInvitation extends Invitation {
+  id: number;
+  linkId: number | null;
+  linkTitle: string | null;
+  linkExpired: boolean;
+  updatedAt?: string;
+}
+
+export type Standing = 'CONFIRMED' | 'WAITLIST';
+
+/** What a guest sees of the invitation, with their own answer. */
+export interface RecipientInvitation extends Invitation {
+  rsvp: Rsvp | null;
+  rsvpAt: string | null;
+  /** First-come with a capacity only: places still free, and where this guest stands. */
+  seatsLeft?: number;
+  standing?: Standing | null;
+  waitlistPosition?: number | null;
+  /** Their own address on the material, when a link goes along. */
+  material?: { title: string | null; url: string; available: boolean } | null;
+}
+
+/** One person invited, as the console lists them. */
+export interface InvitationGuest {
+  id: number;
+  email: string;
+  label: string | null;
+  url: string;
+  revoked: boolean;
+  claimed: boolean;
+  openedAt: string | null;
+  rsvp: Rsvp | null;
+  rsvpAt: string | null;
+  hasMaterial: boolean;
+  standing?: Standing | null;
+  standingPosition?: number | null;
+  /** Set on the add response. */
+  deliveredVia?: string;
+  mailFailed?: boolean;
+  materialSkipped?: boolean;
+}
+
+export interface InvitationDetail {
+  invitation: OwnedInvitation;
+  guests: InvitationGuest[];
+}
+
+/** One invitation in the console's list, with its recipients' answers counted. */
+export interface InvitationSummary {
+  id: number;
+  linkId: number | null;
+  linkTitle: string | null;
+  eventTitle: string;
+  startsAt: string | null;
+  place: string | null;
+  replyBy: string | null;
+  guests: number;
+  attending: number;
+  declined: number;
+  pending: number;
+  admission: 'FIRST_COME' | 'LOTTERY' | null;
+  capacity: number | null;
+  /** First-come with a capacity only. */
+  confirmed?: number;
+  waitlist?: number;
+}
+
+export interface InvitationRequest {
+  eventTitle: string;
+  startsAt: string | null;
+  place: string;
+  message: string;
+  replyBy: string | null;
+  duration: string;
+  fee: string;
+  admission: 'FIRST_COME' | 'LOTTERY' | null;
+  notices: string[];
+  contact: string;
+  capacity: number | null;
+  /** The link that goes along as material, or null. */
+  linkId: number | null;
+}
+
 export interface LinkDetail extends ProtectedLink {
   views: LinkViewRecord[];
   recipients: LinkRecipient[];

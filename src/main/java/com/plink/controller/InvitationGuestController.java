@@ -1,0 +1,74 @@
+package com.plink.controller;
+
+import com.plink.model.Invitation;
+import com.plink.model.InvitationGuest;
+import com.plink.service.InvitationPasskeyService;
+import com.plink.service.InvitationService;
+import com.plink.service.LinkAddresses;
+import com.plink.ticket.service.PasskeyClaim;
+import com.plink.ticket.service.TicketService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.JsonNode;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/** A guest's own invitation address: what it is, opening it with a passkey, and answering. */
+@RestController
+@RequestMapping({ "/api/links/i/{code}", "/api/links/i/{slug}/{code}" })
+public class InvitationGuestController {
+    private final InvitationService invitations;
+    private final InvitationPasskeyService passkeys;
+    private final LinkAddresses addresses;
+    private final PasskeyClaim claim;
+
+    public InvitationGuestController(InvitationService invitations, InvitationPasskeyService passkeys,
+            LinkAddresses addresses, PasskeyClaim claim) {
+        this.invitations = invitations;
+        this.passkeys = passkeys;
+        this.addresses = addresses;
+        this.claim = claim;
+    }
+
+    /** Only what the page needs before the passkey: whose it is, and which ceremony to offer. */
+    @GetMapping
+    public ResponseEntity<Map<String, Object>> info(@PathVariable String code, @PathVariable(required = false) String slug) {
+        Optional<InvitationGuest> found = invitations.guestByCode(code);
+        Optional<Invitation> invitation = found.flatMap(guest -> invitations.find(guest.invitationId));
+        if (found.isEmpty() || invitation.isEmpty() || !addresses.matchesOwner(invitation.get().ownerSub, slug)) {
+            return ResponseEntity.notFound().build();
+        }
+        InvitationGuest guest = found.get();
+        invitations.recordOpen(guest);
+        Map<String, Object> body = new LinkedHashMap<String, Object>();
+        body.put("title", invitation.get().eventTitle);
+        body.put("issuedTo", TicketService.mask(guest.email));
+        body.put("claimed", guest.claimed());
+        if (!guest.claimed()) body.put("suggest", claim.suggestion(guest.email, null));
+        body.put("revoked", guest.revoked());
+        body.put("issuer", addresses.slugForOwner(invitation.get().ownerSub).orElse(null));
+        body.put("path", invitations.path(invitation.get(), guest));
+        return ResponseEntity.ok(body);
+    }
+
+    @PostMapping("/passkey/options")
+    public Map<String, Object> options(@PathVariable String code, @RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest request, HttpSession session) {
+        return passkeys.start(code, body == null ? null : body.get("choice"), request.getRemoteAddr(), session);
+    }
+
+    @PostMapping("/passkey/finish")
+    public Map<String, Object> finish(@PathVariable String code, @RequestBody JsonNode credential, HttpSession session) {
+        return passkeys.finish(code, credential, session);
+    }
+
+    @PostMapping("/rsvp")
+    public Map<String, Object> reply(@PathVariable String code, @RequestBody Map<String, Object> body, HttpSession session) {
+        Object answer = body == null ? null : body.get("answer");
+        return invitations.reply(code, answer == null ? null : answer.toString(), session);
+    }
+}

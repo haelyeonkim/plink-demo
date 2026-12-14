@@ -8,7 +8,7 @@ import type { ClaimChoice } from '../passkeyClaim';
  */
 export default function ClaimConsent({ what, preferred, agreed, onAgreed, busy, disabled, onClaim }: {
   /** What is being claimed, as the sentences name it: "링크" or "입장권". */
-  what: '링크' | '입장권';
+  what: '링크' | '입장권' | '초대장';
   preferred: ClaimChoice;
   agreed: boolean;
   onAgreed: (value: boolean) => void;
@@ -18,8 +18,9 @@ export default function ClaimConsent({ what, preferred, agreed, onAgreed, busy, 
 }) {
   const noticeId = useId();
   // 링크 ends in a vowel, 입장권 in a consonant: the particles follow.
-  const asObject = what === '링크' ? '링크를' : '입장권을';
-  const asSubject = what === '링크' ? '링크가' : '입장권이';
+  // Korean particles follow the last syllable: 링크를/링크가, 입장권을/입장권이, 초대장을/초대장이.
+  const asObject = what === '링크' ? '링크를' : `${what}을`;
+  const asSubject = what === '링크' ? '링크가' : `${what}이`;
   const other: ClaimChoice = preferred === 'new' ? 'existing' : 'new';
   const label = (choice: ClaimChoice) => choice === 'new' ? '이 휴대폰으로 받기' : '내 패스키로 받기';
   const otherLabel = other === 'existing' ? '이미 패스링크 패스키가 있어요' : '처음이에요 · 새로 만들기';
