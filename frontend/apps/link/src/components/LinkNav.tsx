@@ -21,7 +21,7 @@ export default function LinkNav({ detail, tab }: { detail: LinkDetail; tab: Link
     ['설정', [{ key: 'settings', label: '링크 설정', icon: NAV_ICONS.settings }]],
   ];
   return (
-    <ConsoleNav label="링크 메뉴" back={{ to: '/links', label: '링크 목록' }} current={tab} groups={groups}
+    <ConsoleNav label="링크 메뉴" current={tab} groups={groups}
       card={<>
         <span className={`pill pill-${state === 'active' ? 'ok' : 'out'}`}>{STATE_LABEL[state]}</span>
         <strong>{detail.title || detail.contentTitle || detail.originalUrl}</strong>

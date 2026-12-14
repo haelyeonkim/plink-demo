@@ -228,7 +228,7 @@ export default function LinkAdmin() {
       {!detail && (<>
         <div className="page-head">
           <h2><span aria-current="page">링크 관리</span><span className="count">{links.length}</span>
-            <InfoTip label="링크 목록">링크 이름을 누르면 들어갑니다. 최근에 만든 링크가 위에 놓입니다.</InfoTip></h2>
+            <InfoTip label="링크 목록">행을 누르면 들어갑니다. 최근에 만든 링크가 위에 놓입니다.</InfoTip></h2>
           <span className="page-actions">
             <Link className="btn-primary" to="/links/new">링크 추가</Link>
           </span>
@@ -500,7 +500,7 @@ export default function LinkAdmin() {
                   <p>발급한 수신자 링크 {detail.recipients.length}개와 열람 기록이 함께 사라지고 되돌릴 수 없어요.</p>
                 </div>
                 <div className="settings-body">
-                  <button className="btn-danger" type="button" onClick={() => setConfirmDelete(true)}>이 링크 삭제…</button>
+                  <button className="btn-danger" type="button" onClick={() => setConfirmDelete(true)}>이 링크 삭제</button>
                 </div>
               </section>
             </div>
