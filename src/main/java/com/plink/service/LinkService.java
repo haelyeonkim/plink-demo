@@ -190,13 +190,21 @@ public class LinkService {
             com.plink.model.LinkInvitation event = invitation.get();
             body.append("[").append(event.eventTitle).append("]에 초대합니다.\n");
             if (event.startsAt != null) body.append("일시: ").append(properties.mailTime(event.startsAt.toInstant())).append("\n");
+            if (event.duration != null) body.append("진행 시간: ").append(event.duration).append("\n");
             if (event.place != null) body.append("장소: ").append(event.place).append("\n");
+            if (event.fee != null) body.append("요금: ").append(event.fee).append("\n");
+            if (event.admissionLabel() != null) body.append("참가 방식: ").append(event.admissionLabel()).append("\n");
             if (event.message != null) body.append("\n").append(event.message).append("\n");
+            if (!event.noticeList().isEmpty()) {
+                body.append("\n안내 사항\n");
+                for (String line : event.noticeList()) body.append("- ").append(line).append("\n");
+            }
             body.append("\n아래 주소를 열고 본인 확인을 마치면 자료를 보고 참석 여부를 알려 주실 수 있어요.");
             if (event.replyBy != null) {
                 body.append("\n응답 마감: ").append(properties.mailTime(event.replyBy.toInstant()));
             }
             body.append("\n\n").append(url);
+            if (event.contact != null) body.append("\n\n문의: ").append(event.contact);
         } else {
             body.append("아래 주소를 휴대폰에서 열고 본인 확인을 마치면 문서가 열립니다.\n\n").append(url);
         }

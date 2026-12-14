@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { deleteInvitation, fetchInvitations, fetchLink, fetchLinks } from '../api';
 import type { InvitationSummary, LinkDetail, ProtectedLink } from '../types';
 import { formatEventTime } from './InvitationCard';
+import { ADMISSION_LABEL } from '../invitationNotices';
 
 /**
  * 초대 관리: the invitations this account's links carry, and how each recipient answered.
@@ -119,6 +120,16 @@ function InvitationDetail({ linkId, onDeleted }: {
         <div className="invite-info">
           {detail.invitation?.message ? <p className="invite-message">{detail.invitation.message}</p>
             : <p className="muted">안내 문구 없음</p>}
+          {detail.invitation && (detail.invitation.duration || detail.invitation.fee || detail.invitation.admission
+            || detail.invitation.notices.length > 0 || detail.invitation.contact) && (
+            <dl>
+              {detail.invitation.duration && <><dt>진행 시간</dt><dd>{detail.invitation.duration}</dd></>}
+              {detail.invitation.fee && <><dt>요금</dt><dd>{detail.invitation.fee}</dd></>}
+              {detail.invitation.admission && <><dt>참가 방식</dt><dd>{ADMISSION_LABEL[detail.invitation.admission]}</dd></>}
+              {detail.invitation.notices.length > 0 && <><dt>안내 사항</dt><dd>{detail.invitation.notices.length}개</dd></>}
+              {detail.invitation.contact && <><dt>문의</dt><dd>{detail.invitation.contact}</dd></>}
+            </dl>
+          )}
           {detail.invitation?.replyBy && <p className="muted">응답 마감 {formatEventTime(detail.invitation.replyBy)}{detail.invitation.open ? '' : ' · 마감됨'}</p>}
         </div>
         <div className="invite-tools">

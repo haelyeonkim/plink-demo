@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { replyInvitation } from '../api';
 import type { RecipientInvitation, Rsvp } from '../types';
+import { ADMISSION_LABEL } from '../invitationNotices';
+
+/** A phone number or an email as something to tap: tel: or mailto:, or plain text otherwise. */
+export function contactHref(contact: string): string | null {
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) return `mailto:${contact}`;
+  const digits = contact.replace(/[\s().-]/g, '');
+  return /^\+?\d{7,15}$/.test(digits) ? `tel:${digits}` : null;
+}
 
 export function formatEventTime(value: string): string {
   return new Date(value).toLocaleString('ko-KR', {
@@ -33,13 +41,22 @@ export default function InvitationCard({ code, slug, initial }: { code: string; 
     <div className="access-card invitation-card" aria-labelledby="invitation-title">
       <p className="secure-label">INVITATION</p>
       <h2 id="invitation-title">{invitation.eventTitle}</h2>
-      {(invitation.startsAt || invitation.place) && (
+      {(invitation.startsAt || invitation.duration || invitation.place || invitation.fee || invitation.admission) && (
         <dl className="invitation-meta">
           {invitation.startsAt && <><dt>일시</dt><dd>{formatEventTime(invitation.startsAt)}</dd></>}
+          {invitation.duration && <><dt>진행 시간</dt><dd>{invitation.duration}</dd></>}
           {invitation.place && <><dt>장소</dt><dd>{invitation.place}</dd></>}
+          {invitation.fee && <><dt>요금</dt><dd>{invitation.fee}</dd></>}
+          {invitation.admission && <><dt>참가 방식</dt><dd>{ADMISSION_LABEL[invitation.admission]}</dd></>}
         </dl>
       )}
       {invitation.message && <p className="invitation-message">{invitation.message}</p>}
+      {invitation.notices.length > 0 && (
+        <section className="invitation-notices" aria-labelledby="invitation-notices-title">
+          <h3 id="invitation-notices-title">안내 사항</h3>
+          <ul>{invitation.notices.map((line, index) => <li key={index}>{line}</li>)}</ul>
+        </section>
+      )}
       {invitation.open ? (
         <>
           <div className="invitation-answers" role="group" aria-label="참석 여부">
@@ -58,6 +75,11 @@ export default function InvitationCard({ code, slug, initial }: { code: string; 
         <p className="invitation-status" role="status">응답 마감이 지났어요.{answered && ` ${answered}`}</p>
       )}
       {error && <p className="error-text" role="alert">{error}</p>}
+      {invitation.contact && (
+        <p className="invitation-contact">문의{' '}
+          {contactHref(invitation.contact) ? <a href={contactHref(invitation.contact)!}>{invitation.contact}</a> : invitation.contact}
+        </p>
+      )}
     </div>
   );
 }

@@ -49,6 +49,14 @@ export interface Invitation {
   place: string | null;
   message: string | null;
   replyBy: string | null;
+  duration: string | null;
+  fee: string | null;
+  /** How places are given: first come, or by draw. */
+  admission: 'FIRST_COME' | 'LOTTERY' | null;
+  /** Notes for the guest, one per entry. */
+  notices: string[];
+  /** Who to ask: a phone number or an email, shown at the foot of the invitation. */
+  contact: string | null;
   /** Whether answers are still taken. */
   open: boolean;
   updatedAt?: string;
@@ -80,6 +88,11 @@ export interface InvitationRequest {
   place: string;
   message: string;
   replyBy: string | null;
+  duration: string;
+  fee: string;
+  admission: 'FIRST_COME' | 'LOTTERY' | null;
+  notices: string[];
+  contact: string;
 }
 
 export interface LinkDetail extends ProtectedLink {

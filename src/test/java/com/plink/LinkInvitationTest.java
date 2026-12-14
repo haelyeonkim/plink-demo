@@ -211,6 +211,29 @@ class LinkInvitationTest {
         assertTrue(mailbox.lastBody().contains("성수 갤러리"));
     }
 
+    @Test void theOptionalDetailsAreKeptShownAndMailed() throws Exception {
+        long linkId = createLink();
+        String startsAt = Instant.now().plus(10, ChronoUnit.DAYS).toString();
+        save(linkId, "{\"eventTitle\":\"작가와의 대화\",\"startsAt\":\"" + startsAt + "\",\"duration\":\"약 2시간\","
+            + "\"fee\":\"무료\",\"admission\":\"LOTTERY\",\"contact\":\"02-123-4567\","
+            + "\"notices\":[\"본 행사는 한국어로 진행됩니다.\",\"  \",\"주차 공간이 협소합니다.\"]}").andExpect(status().isOk());
+        JsonNode invitation = json(mvc.perform(get("/api/links/" + linkId).session(session))
+            .andReturn().getResponse().getContentAsString()).get("invitation");
+        assertEquals("약 2시간", invitation.get("duration").asText());
+        assertEquals("LOTTERY", invitation.get("admission").asText());
+        assertEquals(2, invitation.get("notices").size(), "빈 줄은 빠져야 합니다");
+        assertEquals("02-123-4567", invitation.get("contact").asText());
+
+        mailbox.clear();
+        issue(linkId, "detail@example.com");
+        String body = mailbox.lastBody();
+        assertTrue(body.contains("진행 시간: 약 2시간") && body.contains("요금: 무료") && body.contains("참가 방식: 추첨"), body);
+        assertTrue(body.contains("- 주차 공간이 협소합니다.") && body.contains("문의: 02-123-4567"), body);
+
+        save(linkId, "{\"eventTitle\":\"행사\",\"admission\":\"SOMETIMES\"}").andExpect(status().isBadRequest());
+        save(linkId, "{\"eventTitle\":\"행사\",\"notices\":[\"" + "가".repeat(181) + "\"]}").andExpect(status().isBadRequest());
+    }
+
     @Test void removingTheInvitationClearsItsAnswers() throws Exception {
         long linkId = createLink();
         invite(linkId, null);

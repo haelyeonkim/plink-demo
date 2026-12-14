@@ -178,9 +178,19 @@ public class LinkController {
     public Map<String, Object> saveInvitation(@PathVariable Long id, @RequestBody Map<String, Object> req,
             Authentication user) {
         owned(id, user);
+        com.plink.model.LinkInvitation extra = new com.plink.model.LinkInvitation();
+        extra.duration = text(req.get("duration"));
+        extra.fee = text(req.get("fee"));
+        extra.admission = text(req.get("admission"));
+        extra.contact = text(req.get("contact"));
+        if (req.get("notices") instanceof List<?> lines) {
+            extra.notices = String.join("\n", lines.stream().filter(java.util.Objects::nonNull)
+                .map(line -> line.toString().replace('\n', ' ')).toList());
+        }
         return LinkInvitationService.forOwner(invitations.save(id,
             text(req.get("eventTitle")), when(req.get("startsAt"), "행사 일시를 확인해 주세요."),
-            text(req.get("place")), text(req.get("message")), when(req.get("replyBy"), "응답 마감을 확인해 주세요.")));
+            text(req.get("place")), text(req.get("message")), when(req.get("replyBy"), "응답 마감을 확인해 주세요."),
+            extra));
     }
 
     @DeleteMapping("/{id}/invitation")

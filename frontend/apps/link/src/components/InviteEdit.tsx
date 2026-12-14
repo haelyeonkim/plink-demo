@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import FormHead from '@shared/components/FormHead';
 import { deadlineInstant, fetchInvitations, fetchLink, fetchLinks, saveInvitation } from '../api';
+import { useAuth } from '@shared/auth';
 import type { ProtectedLink } from '../types';
+import { ADMISSION_LABEL, NOTICE_PRESETS, type Admission } from '../invitationNotices';
 
 /** An instant as a datetime-local input shows it, in this browser's zone. */
 function localInput(value: string | null | undefined): string {
@@ -12,7 +14,7 @@ function localInput(value: string | null | undefined): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-const EMPTY = { eventTitle: '', startsAt: '', place: '', message: '', replyBy: '' };
+const EMPTY = { eventTitle: '', startsAt: '', place: '', message: '', replyBy: '', duration: '', fee: '', contact: '' };
 
 type Draft = typeof EMPTY;
 
@@ -31,6 +33,12 @@ export default function InviteEdit() {
   const [form, setForm] = useState<Draft>(EMPTY);
   /** The dates as loaded: one already set may have passed, and stays allowed unchanged. */
   const [loaded, setLoaded] = useState<Draft>(EMPTY);
+  const [admission, setAdmission] = useState<Admission | null>(null);
+  /** Ticked notes from the presets, and lines typed in, kept apart until saved. */
+  const [picked, setPicked] = useState<string[]>([]);
+  const [custom, setCustom] = useState<string[]>([]);
+  const { session } = useAuth();
+  const accountEmail = session?.user?.email ?? '';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -48,8 +56,13 @@ export default function InviteEdit() {
             const draft = {
             eventTitle: invitation.eventTitle, startsAt: localInput(invitation.startsAt), place: invitation.place ?? '',
             message: invitation.message ?? '', replyBy: localInput(invitation.replyBy),
+            duration: invitation.duration ?? '', fee: invitation.fee ?? '', contact: invitation.contact ?? '',
           };
             setForm(draft); setLoaded(draft);
+            setAdmission(invitation.admission);
+            const presets: readonly string[] = NOTICE_PRESETS;
+            setPicked(invitation.notices.filter(line => presets.includes(line)));
+            setCustom(invitation.notices.filter(line => !presets.includes(line)));
           }
         } else {
           const [invitations, all] = await Promise.all([fetchInvitations(), fetchLinks()]);
@@ -58,12 +71,13 @@ export default function InviteEdit() {
           const free = all.filter(link => !invited.has(link.id));
           setLinks(free);
           if (free.length === 1) setTarget(free[0].id);
+          setForm(current => current.contact ? current : { ...current, contact: accountEmail });
         }
       } catch { if (live) setError(editing ? '초대장을 불러오지 못했어요.' : '링크 목록을 불러오지 못했어요.'); }
       finally { if (live) setLoading(false); }
     })();
     return () => { live = false; };
-  }, [linkId, editing]);
+  }, [linkId, editing, accountEmail]);
 
   const set = (key: keyof Draft) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm(current => ({ ...current, [key]: event.target.value }));
@@ -86,6 +100,8 @@ export default function InviteEdit() {
       await saveInvitation(target, {
         eventTitle: form.eventTitle, place: form.place, message: form.message,
         startsAt: deadlineInstant(form.startsAt), replyBy: deadlineInstant(form.replyBy),
+        duration: form.duration, fee: form.fee, contact: form.contact, admission,
+        notices: [...NOTICE_PRESETS.filter(line => picked.includes(line)), ...custom.map(line => line.trim()).filter(Boolean)],
       });
       navigate(`/links/invites?open=${target}`, { state: {
         notice: editing ? '초대장을 저장했어요. 이미 보낸 메일은 다시 나가지 않아요.' : '초대장을 만들었어요.',
@@ -134,20 +150,64 @@ export default function InviteEdit() {
             <p id="invite-starts-error" className="error-text" role="alert" hidden={!startsError}>{startsError}</p>
           </div>
           <div className="field">
+            <label htmlFor="invite-duration">진행 시간 <span className="form-optional">선택</span></label>
+            <input id="invite-duration" value={form.duration} onChange={set('duration')} maxLength={60} placeholder="약 2시간" />
+          </div>
+          <div className="field">
             <label htmlFor="invite-place">장소 <span className="form-optional">선택</span></label>
             <input id="invite-place" value={form.place} onChange={set('place')} maxLength={120} placeholder="성수 갤러리 2층" />
           </div>
+          <div className="field">
+            <label htmlFor="invite-fee">요금 <span className="form-optional">선택</span></label>
+            <input id="invite-fee" value={form.fee} onChange={set('fee')} maxLength={60} placeholder="무료 / 20,000원" />
+          </div>
+          <fieldset className="field form-wide invite-choice">
+            <legend>참가 방식 <span className="form-optional">선택</span></legend>
+            <div className="segmented" role="radiogroup" aria-label="참가 방식">
+              {([null, 'FIRST_COME', 'LOTTERY'] as const).map(value => (
+                <label key={value ?? 'none'} className={admission === value ? 'on' : ''}>
+                  <input type="radio" name="invite-admission" checked={admission === value} onChange={() => setAdmission(value)} />
+                  {value ? ADMISSION_LABEL[value] : '정하지 않음'}
+                </label>
+              ))}
+            </div>
+          </fieldset>
         <div className="field form-wide">
           <label htmlFor="invite-message">안내 문구 <span className="form-optional">선택</span></label>
           <textarea id="invite-message" value={form.message} onChange={set('message')} maxLength={500} rows={3}
             placeholder="먼저 보시고, 오실 수 있는지 알려 주세요." />
         </div>
+        <fieldset className="field form-wide invite-notices">
+          <legend>안내 사항 <span className="form-optional">선택 · 여러 개 고를 수 있어요</span></legend>
+          {NOTICE_PRESETS.map(line => (
+            <label key={line} className="form-check invite-notice">
+              <input type="checkbox" checked={picked.includes(line)}
+                onChange={event => setPicked(current => event.target.checked ? [...current, line] : current.filter(item => item !== line))} />
+              <span>{line}</span>
+            </label>
+          ))}
+          {custom.map((line, index) => (
+            <div key={index} className="invite-notice-custom">
+              <input aria-label={`직접 입력한 안내 사항 ${index + 1}`} value={line} maxLength={180} placeholder="안내 사항을 적어 주세요"
+                onChange={event => setCustom(current => current.map((item, at) => at === index ? event.target.value : item))} />
+              <button type="button" className="btn-tiny" onClick={() => setCustom(current => current.filter((_, at) => at !== index))}>빼기</button>
+            </div>
+          ))}
+          {picked.length + custom.length < 10 && (
+            <button type="button" className="btn-tiny invite-notice-add" onClick={() => setCustom(current => [...current, ''])}>+ 직접 입력</button>
+          )}
+        </fieldset>
         <div className="field form-wide">
           <label htmlFor="invite-reply-by">응답 마감 <span className="form-optional">선택</span></label>
           <input id="invite-reply-by" type="datetime-local" value={form.replyBy} onChange={set('replyBy')}
             min={now} max={form.startsAt || undefined} aria-invalid={!!replyError} aria-describedby="invite-reply-error" />
           <p id="invite-reply-error" className="error-text" role="alert" hidden={!replyError}>{replyError}</p>
           {!replyError && <p className="hint-text">지금 이후, 행사 일시 전으로 정해요. 마감이 지나면 받는 분이 응답할 수 없어요.</p>}
+        </div>
+        <div className="field form-wide">
+          <label htmlFor="invite-contact">문의 <span className="form-optional">선택</span></label>
+          <input id="invite-contact" value={form.contact} onChange={set('contact')} maxLength={120} placeholder="전화번호 또는 이메일" />
+          <p className="hint-text">초대장 맨 아래에 보여요. 처음엔 내 계정 이메일이 들어가 있어요.</p>
         </div>
         </div>
         {error && <p className="error-text" role="alert">{error}</p>}

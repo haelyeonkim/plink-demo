@@ -1895,3 +1895,27 @@ select.artwork-status {
 .invite-meta > span { display: inline-flex; align-items: baseline; gap: 5px; }
 .invite-meta > span + span::before { content: ''; width: 1px; height: 11px; background: #d5d9e3; margin: 0 10px; align-self: center; }
 .invite-meta small { font-size: 11.5px; font-weight: 700; color: #9aa2b4; }
+
+/* 초대장 만들기: the choice of admission, and the notes to tick or type. */
+.form-card fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+.form-card fieldset.field > legend { font-size: 14px; font-weight: 700; color: var(--ink); padding: 0; margin-bottom: 8px; }
+.invite-notices { display: grid; gap: 8px; }
+.invite-notice { align-items: flex-start; line-height: 1.55; word-break: keep-all; }
+.invite-notice input { margin-top: 2px; }
+.invite-notice-custom { display: flex; gap: 8px; align-items: center; }
+.invite-notice-custom input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; font-size: 14px; border: 1px solid #d9dcea; border-radius: 12px; }
+.invite-notices .btn-tiny { margin: 0; }
+.invite-notice-add { justify-self: start; }
+
+/* The recipient's invitation: its notes as a list, and who to ask at its foot. */
+.invitation-notices { margin: 0 0 18px; padding: 14px 16px; background: #f5f6fa; border-radius: 12px; font-size: 13.5px; line-height: 1.6; }
+.invitation-notices h3 { margin: 0 0 6px; font-size: 13.5px; }
+.invitation-notices ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; word-break: keep-all; }
+.invitation-contact { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid #eef0f5; font-size: 13px; color: var(--muted); }
+.invitation-contact a { color: var(--ink); font-weight: 600; }
+.invite-info dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+.invite-info dt { color: var(--muted); }
+.invite-info dd { margin: 0; }
+.form-card .invite-notices label.form-check { display: flex; gap: 10px; font-size: 14px; font-weight: 500; color: var(--ink); margin: 0; cursor: pointer; }
+.form-card .invite-notices label.form-check input { margin-top: 3px; }
+.invite-notice-custom .btn-tiny { height: 42px; padding: 0 14px; }
