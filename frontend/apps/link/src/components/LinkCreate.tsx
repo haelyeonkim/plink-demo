@@ -96,16 +96,17 @@ export default function LinkCreate() {
   }
 
   return (
-    <section className="page-section">
-      <h2>
-        <Link className="crumb-link" to="/links">링크 관리</Link>
-        <img className="crumb-sep" src="/icons/chevron-right.svg" alt="" width="16" height="16" />
-        <span className="crumb" aria-current="page">링크 추가</span>
-        <InfoTip label="링크 추가">
-          만든 뒤 수신자마다 개인 주소를 하나씩 발급해 전달합니다. 링크를 처음 열고 패스키를 등록한
-          사람에게 귀속되며, 다른 사람에게 전달해도 열리지 않습니다.
-        </InfoTip>
-      </h2>
+    <section className="page-section page-wide">
+      <div className="page-head">
+        <h2>
+          <Link className="crumb-link" to="/links">링크 관리</Link>
+          <img className="crumb-sep" src="/icons/chevron-right.svg" alt="" width="16" height="16" />
+          <span className="crumb" aria-current="page">링크 추가</span>
+        </h2>
+      </div>
+      <div className="picked-bar">
+        <span className="picked-meta">만든 뒤 받는 사람마다 개인 주소를 하나씩 발급해요. 처음 열고 패스키를 등록한 사람에게만 열리고, 다른 사람에게 넘겨도 열리지 않아요.</span>
+      </div>
 
       <form className="create-form" onSubmit={submit}>
         <div className="field">
@@ -214,11 +215,14 @@ export default function LinkCreate() {
           링크는 이미 생성되었습니다. 중복 생성하지 않고 수신자 발급 결과를 확인해 주세요.{' '}
           <Link className="crumb-link" to={`/links/${createdLinkId}?tab=links`}>생성된 링크 관리로 이동</Link>
         </p>}
-        <button className="btn-primary link-create-submit" type="submit"
+        <div className="form-actions">
+        <button className="btn-primary" type="submit"
           disabled={busy || createdLinkId !== null || validation.errors.length > 0 || (target === 'artworks' && selectedWorks.length === 0)}>
           {busy ? '만드는 중…' : addresses.length > 0 ? `링크 만들고 ${addresses.length}명 발급`
             : target === 'artworks' ? `선택 작품 ${selectedWorks.length}점으로 링크 만들기` : '링크 만들기'}
         </button>
+        <Link className="btn-secondary" to="/links">취소</Link>
+        </div>
       </form>
     </section>
   );

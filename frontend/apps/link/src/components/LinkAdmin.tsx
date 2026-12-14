@@ -224,7 +224,7 @@ export default function LinkAdmin() {
   const claimed = detail?.recipients.filter(r => r.claimed).length ?? 0;
 
   return (
-    <section className="page-section page-wide console">
+    <section className={`page-section page-wide console${detail ? '' : ' console-index'}`}>
       {!detail && (<>
         <div className="page-head">
           <h2><span aria-current="page">링크 관리</span><span className="count">{links.length}</span>
