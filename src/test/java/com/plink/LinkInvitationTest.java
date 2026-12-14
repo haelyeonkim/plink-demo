@@ -149,6 +149,11 @@ class LinkInvitationTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertEquals("ATTENDING", answered.get("rsvp").asText());
 
+        // The same answer again keeps its first time: a first-come order holds.
+        String first = recipients.findByCode(code).orElseThrow().rsvpAt.toString();
+        Thread.sleep(20);
+        answer(browser, code, "ATTENDING").andExpect(status().isOk());
+        assertEquals(first, recipients.findByCode(code).orElseThrow().rsvpAt.toString());
         // A later answer replaces the earlier one.
         answer(browser, code, "DECLINED").andExpect(status().isOk());
         JsonNode detail = json(mvc.perform(get("/api/links/" + linkId).session(session))
@@ -209,6 +214,7 @@ class LinkInvitationTest {
         assertTrue(mailbox.sent.get(0)[1].contains("2027 봄 프리뷰"), "제목에 행사 이름이 있어야 합니다");
         assertTrue(mailbox.lastBody().contains("참석 여부"), "본문에 참석 여부 안내가 있어야 합니다: " + mailbox.lastBody());
         assertTrue(mailbox.lastBody().contains("성수 갤러리"));
+        assertTrue(mailbox.lastBody().contains("지도: https://map.naver.com/p/search/%EC%84%B1%EC%88%98"), mailbox.lastBody());
     }
 
     @Test void theOptionalDetailsAreKeptShownAndMailed() throws Exception {

@@ -9,3 +9,8 @@ export const NOTICE_PRESETS = [
 
 export const ADMISSION_LABEL = { FIRST_COME: '선착순', LOTTERY: '추첨' } as const;
 export type Admission = keyof typeof ADMISSION_LABEL;
+
+/** A Naver Map search for the place as written: no address to paste, and nothing to go stale. */
+export function mapUrl(place: string): string {
+  return `https://map.naver.com/p/search/${encodeURIComponent(place.trim())}`;
+}

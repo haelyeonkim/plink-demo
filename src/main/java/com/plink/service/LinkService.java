@@ -191,7 +191,12 @@ public class LinkService {
             body.append("[").append(event.eventTitle).append("]에 초대합니다.\n");
             if (event.startsAt != null) body.append("일시: ").append(properties.mailTime(event.startsAt.toInstant())).append("\n");
             if (event.duration != null) body.append("진행 시간: ").append(event.duration).append("\n");
-            if (event.place != null) body.append("장소: ").append(event.place).append("\n");
+            if (event.place != null) {
+                body.append("장소: ").append(event.place).append("\n");
+                body.append("지도: https://map.naver.com/p/search/")
+                    .append(java.net.URLEncoder.encode(event.place, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20"))
+                    .append("\n");
+            }
             if (event.fee != null) body.append("요금: ").append(event.fee).append("\n");
             if (event.admissionLabel() != null) body.append("참가 방식: ").append(event.admissionLabel()).append("\n");
             if (event.message != null) body.append("\n").append(event.message).append("\n");

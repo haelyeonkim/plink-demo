@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import FormHead from '@shared/components/FormHead';
+import InvitationCard from './InvitationCard';
 import { deadlineInstant, fetchInvitations, fetchLink, fetchLinks, saveInvitation } from '../api';
 import { useAuth } from '@shared/auth';
 import type { ProtectedLink } from '../types';
-import { ADMISSION_LABEL, NOTICE_PRESETS, type Admission } from '../invitationNotices';
+import { ADMISSION_LABEL, NOTICE_PRESETS, mapUrl, type Admission } from '../invitationNotices';
 
 /** An instant as a datetime-local input shows it, in this browser's zone. */
 function localInput(value: string | null | undefined): string {
@@ -101,7 +102,7 @@ export default function InviteEdit() {
         eventTitle: form.eventTitle, place: form.place, message: form.message,
         startsAt: deadlineInstant(form.startsAt), replyBy: deadlineInstant(form.replyBy),
         duration: form.duration, fee: form.fee, contact: form.contact, admission,
-        notices: [...NOTICE_PRESETS.filter(line => picked.includes(line)), ...custom.map(line => line.trim()).filter(Boolean)],
+        notices,
       });
       navigate(`/links/invites?open=${target}`, { state: {
         notice: editing ? '초대장을 저장했어요. 이미 보낸 메일은 다시 나가지 않아요.' : '초대장을 만들었어요.',
@@ -111,6 +112,14 @@ export default function InviteEdit() {
       setBusy(false);
     }
   }
+
+  const notices = [...NOTICE_PRESETS.filter(line => picked.includes(line)), ...custom.map(line => line.trim()).filter(Boolean)];
+  const previewed = {
+    eventTitle: form.eventTitle.trim() || '행사 이름', startsAt: deadlineInstant(form.startsAt),
+    place: form.place.trim() || null, message: form.message.trim() || null, replyBy: deadlineInstant(form.replyBy),
+    duration: form.duration.trim() || null, fee: form.fee.trim() || null, admission, notices,
+    contact: form.contact.trim() || null, open: true, rsvp: null, rsvpAt: null,
+  };
 
   const page = editing ? '초대장 수정' : '초대장 만들기';
   return (
@@ -128,6 +137,7 @@ export default function InviteEdit() {
             <Link className="btn-secondary" to="/links/new">링크 추가</Link>
           </div>
         ) : (
+      <div className="invite-edit-layout">
       <form className="form-card" onSubmit={submit} noValidate>
         <div className="form-grid">
         {!editing && (
@@ -156,6 +166,7 @@ export default function InviteEdit() {
           <div className="field">
             <label htmlFor="invite-place">장소 <span className="form-optional">선택</span></label>
             <input id="invite-place" value={form.place} onChange={set('place')} maxLength={120} placeholder="성수 갤러리 2층" />
+            {form.place.trim() && <p className="hint-text">받는 분에겐 <a href={mapUrl(form.place)} target="_blank" rel="noopener noreferrer">네이버 지도 검색</a> 링크가 함께 나가요. 눌러서 맞는 곳이 나오는지 확인해 보세요.</p>}
           </div>
           <div className="field">
             <label htmlFor="invite-fee">요금 <span className="form-optional">선택</span></label>
@@ -218,6 +229,11 @@ export default function InviteEdit() {
           </div>
         </div>
       </form>
+      <aside className="invite-preview" aria-label="받는 분이 보게 될 초대장">
+        <p className="invite-preview-label">미리보기 · 받는 분이 보게 될 초대장</p>
+        <InvitationCard code="" initial={previewed} preview />
+      </aside>
+      </div>
         )}
     </section>
   );

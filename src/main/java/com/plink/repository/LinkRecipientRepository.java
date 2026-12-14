@@ -51,9 +51,13 @@ public class LinkRecipientRepository {
     }
 
     /** Records one recipient's answer to the invitation, replacing any earlier one. */
+    /**
+     * Records an answer. The same answer given again keeps its first time, so a guest who taps
+     * 참석 twice keeps their place in a first-come order.
+     */
     public void setRsvp(long id, String rsvp) {
-        jdbc.update("UPDATE link_recipient SET rsvp = ?, rsvp_at = ? WHERE id = ?",
-            rsvp, new java.sql.Timestamp(System.currentTimeMillis()), id);
+        jdbc.update("UPDATE link_recipient SET rsvp = ?, rsvp_at = ? WHERE id = ? AND (rsvp IS NULL OR rsvp <> ?)",
+            rsvp, new java.sql.Timestamp(System.currentTimeMillis()), id, rsvp);
     }
 
     public Optional<LinkRecipient> findById(long id) {
