@@ -44,6 +44,7 @@ class LinkInvitationTest {
     @Autowired RecordingEmail.Mailbox mailbox;
     @Autowired LinkInvitationService invitations;
     @Autowired LinkRecipientRepository recipients;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private static final String EMAIL = "invites@example.com";
     private static final String PASSWORD = "a-long-enough-password";
@@ -157,9 +158,34 @@ class LinkInvitationTest {
 
     @Test void answersStopAtTheDeadline() throws Exception {
         long linkId = createLink();
-        invite(linkId, Instant.now().minus(1, ChronoUnit.HOURS).toString());
+        invite(linkId, Instant.now().plus(1, ChronoUnit.HOURS).toString());
+        // The deadline passes: set it in the past behind the console's back.
+        jdbc.update("UPDATE link_invitation SET reply_by = ? WHERE link_id = ?",
+            java.sql.Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS)), linkId);
         String code = issue(linkId, "late@example.com").get("shortCode").asText();
         answer(openedBy(code), code, "ATTENDING").andExpect(status().isConflict());
+    }
+
+    @Test void datesBeingSetMustLieAhead() throws Exception {
+        long linkId = createLink();
+        String past = Instant.now().minus(1, ChronoUnit.DAYS).toString();
+        String soon = Instant.now().plus(1, ChronoUnit.DAYS).toString();
+        String later = Instant.now().plus(5, ChronoUnit.DAYS).toString();
+        save(linkId, "{\"eventTitle\":\"행사\",\"startsAt\":\"" + past + "\"}").andExpect(status().isBadRequest());
+        save(linkId, "{\"eventTitle\":\"행사\",\"replyBy\":\"" + past + "\"}").andExpect(status().isBadRequest());
+        save(linkId, "{\"eventTitle\":\"행사\",\"startsAt\":\"" + soon + "\",\"replyBy\":\"" + later + "\"}")
+            .andExpect(status().isBadRequest());
+        save(linkId, "{\"eventTitle\":\"행사\",\"startsAt\":\"" + later + "\",\"replyBy\":\"" + soon + "\"}")
+            .andExpect(status().isOk());
+        // Once the event has passed, its other details can still be changed.
+        java.sql.Timestamp gone = java.sql.Timestamp.from(Instant.now().minus(2, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MINUTES));
+        jdbc.update("UPDATE link_invitation SET starts_at = ?, reply_by = NULL WHERE link_id = ?", gone, linkId);
+        save(linkId, "{\"eventTitle\":\"행사 (지난 회차)\",\"startsAt\":\"" + gone.toInstant() + "\"}").andExpect(status().isOk());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions save(long linkId, String body) throws Exception {
+        return mvc.perform(put("/api/links/" + linkId + "/invitation").session(session).with(csrf())
+            .contentType("application/json").content(body));
     }
 
     @Test void aRevokedAddressCannotAnswer() throws Exception {

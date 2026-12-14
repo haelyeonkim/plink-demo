@@ -65,10 +65,10 @@ export default function InviteAdmin() {
                   onClick={() => { setNotice(''); setSelected(selected === row.linkId ? null : row.linkId); }}>
                   <span className="entity-main">
                     <span className="entity-title">{row.eventTitle}</span>
-                    <span className="entity-meta">
-                      <span>{row.linkTitle || '제목 없는 링크'}</span>
-                      {row.startsAt && <span>{formatEventTime(row.startsAt)}</span>}
-                      {row.place && <span>{row.place}</span>}
+                    <span className="entity-meta invite-meta">
+                      <span><small>링크</small>{row.linkTitle || '제목 없는 링크'}</span>
+                      {row.startsAt && <span><small>일시</small>{formatEventTime(row.startsAt)}</span>}
+                      {row.place && <span><small>장소</small>{row.place}</span>}
                     </span>
                   </span>
                   <span className="invite-counts">
@@ -115,14 +115,17 @@ function InvitationDetail({ linkId, onDeleted }: {
   const recipients = detail.recipients.filter(recipient => !recipient.revoked);
   return (
     <div className="invite-detail">
-      <div className="invite-actions">
-        {detail.invitation?.message && <p className="invite-message">{detail.invitation.message}</p>}
-        {detail.invitation?.replyBy && <p className="muted">응답 마감 {formatEventTime(detail.invitation.replyBy)}{detail.invitation.open ? '' : ' · 마감됨'}</p>}
-        <span className="button-row">
-          <Link className="btn-secondary" to={`/links/invites/${linkId}/edit`}>초대장 수정</Link>
-          <Link className="btn-secondary" to={`/links/${linkId}`}>받는 분 발급하기</Link>
-          <button className="btn-secondary btn-danger-text" type="button" disabled={busy} onClick={() => void remove()}>삭제</button>
-        </span>
+      <div className="invite-detail-head">
+        <div className="invite-info">
+          {detail.invitation?.message ? <p className="invite-message">{detail.invitation.message}</p>
+            : <p className="muted">안내 문구 없음</p>}
+          {detail.invitation?.replyBy && <p className="muted">응답 마감 {formatEventTime(detail.invitation.replyBy)}{detail.invitation.open ? '' : ' · 마감됨'}</p>}
+        </div>
+        <div className="invite-tools">
+          <Link className="btn-tiny" to={`/links/invites/${linkId}/edit`}>수정</Link>
+          <Link className="btn-tiny" to={`/links/${linkId}?tab=issue`}>받는 분 발급</Link>
+          <button className="btn-tiny btn-danger-text" type="button" disabled={busy} onClick={() => void remove()}>삭제</button>
+        </div>
       </div>
       {error && <p className="error-text" role="alert">{error}</p>}
       {recipients.length === 0 ? (

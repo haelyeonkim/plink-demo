@@ -29,6 +29,8 @@ export default function InviteEdit() {
   const [target, setTarget] = useState<number | ''>(linkId ?? '');
   const [linkTitle, setLinkTitle] = useState('');
   const [form, setForm] = useState<Draft>(EMPTY);
+  /** The dates as loaded: one already set may have passed, and stays allowed unchanged. */
+  const [loaded, setLoaded] = useState<Draft>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,10 +44,13 @@ export default function InviteEdit() {
           if (!live) return;
           setLinkTitle(detail.title || detail.contentTitle || detail.shortCode);
           const invitation = detail.invitation;
-          if (invitation) setForm({
+          if (invitation) {
+            const draft = {
             eventTitle: invitation.eventTitle, startsAt: localInput(invitation.startsAt), place: invitation.place ?? '',
             message: invitation.message ?? '', replyBy: localInput(invitation.replyBy),
-          });
+          };
+            setForm(draft); setLoaded(draft);
+          }
         } else {
           const [invitations, all] = await Promise.all([fetchInvitations(), fetchLinks()]);
           if (!live) return;
@@ -63,10 +68,19 @@ export default function InviteEdit() {
   const set = (key: keyof Draft) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm(current => ({ ...current, [key]: event.target.value }));
 
+  const now = localInput(new Date().toISOString());
+  const startsError = form.startsAt && form.startsAt !== loaded.startsAt && form.startsAt < now
+    ? '행사 일시는 지금 이후로 골라 주세요.' : '';
+  const replyError = form.replyBy && form.replyBy !== loaded.replyBy && form.replyBy < now
+    ? '응답 마감은 지금 이후로 골라 주세요.'
+    : form.replyBy && form.startsAt && form.replyBy > form.startsAt ? '응답 마감은 행사 일시 전으로 골라 주세요.' : '';
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
     if (target === '') { setError('초대장을 붙일 링크를 골라 주세요.'); return; }
+    if (!form.eventTitle.trim()) { setError('행사 이름을 입력해 주세요.'); document.getElementById('invite-title')?.focus(); return; }
+    if (startsError || replyError) { setError(''); document.getElementById(startsError ? 'invite-starts' : 'invite-reply-by')?.focus(); return; }
     setBusy(true); setError('');
     try {
       await saveInvitation(target, {
@@ -85,7 +99,7 @@ export default function InviteEdit() {
   const page = editing ? '초대장 수정' : '초대장 만들기';
   return (
     <section className="page-section page-wide form-page">
-      <FormHead trail={[['초대 관리', '/links/invites']]} title={page}>
+      <FormHead title={page}>
         {editing
           ? `${linkTitle || '이 링크'}에 붙은 초대장이에요. 고쳐도 이미 보낸 메일은 다시 나가지 않아요.`
           : '보호 링크에 초대장을 붙이면, 받는 분이 링크를 열 때 참석 여부를 알려 줘요.'}
@@ -98,7 +112,7 @@ export default function InviteEdit() {
             <Link className="btn-secondary" to="/links/new">링크 추가</Link>
           </div>
         ) : (
-      <form className="form-card" onSubmit={submit}>
+      <form className="form-card" onSubmit={submit} noValidate>
         <div className="form-grid">
         {!editing && (
           <div className="field form-wide">
@@ -115,7 +129,9 @@ export default function InviteEdit() {
         </div>
           <div className="field">
             <label htmlFor="invite-starts">일시 <span className="form-optional">선택</span></label>
-            <input id="invite-starts" type="datetime-local" value={form.startsAt} onChange={set('startsAt')} />
+            <input id="invite-starts" type="datetime-local" value={form.startsAt} onChange={set('startsAt')}
+              min={now} aria-invalid={!!startsError} aria-describedby="invite-starts-error" />
+            <p id="invite-starts-error" className="error-text" role="alert" hidden={!startsError}>{startsError}</p>
           </div>
           <div className="field">
             <label htmlFor="invite-place">장소 <span className="form-optional">선택</span></label>
@@ -128,7 +144,10 @@ export default function InviteEdit() {
         </div>
         <div className="field form-wide">
           <label htmlFor="invite-reply-by">응답 마감 <span className="form-optional">선택</span></label>
-          <input id="invite-reply-by" type="datetime-local" value={form.replyBy} onChange={set('replyBy')} />
+          <input id="invite-reply-by" type="datetime-local" value={form.replyBy} onChange={set('replyBy')}
+            min={now} max={form.startsAt || undefined} aria-invalid={!!replyError} aria-describedby="invite-reply-error" />
+          <p id="invite-reply-error" className="error-text" role="alert" hidden={!replyError}>{replyError}</p>
+          {!replyError && <p className="hint-text">지금 이후, 행사 일시 전으로 정해요. 마감이 지나면 받는 분이 응답할 수 없어요.</p>}
         </div>
         </div>
         {error && <p className="error-text" role="alert">{error}</p>}

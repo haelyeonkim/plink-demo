@@ -55,8 +55,20 @@ public class LinkInvitationService {
         if (where != null && where.length() > MAX_PLACE) throw bad("장소는 " + MAX_PLACE + "자 이내로 입력해 주세요.");
         String note = trimmed(message);
         if (note != null && note.length() > MAX_MESSAGE) throw bad("안내 문구는 " + MAX_MESSAGE + "자 이내로 입력해 주세요.");
+        // A date already set may lie in the past by now and stays as it is; a date being set
+        // has to be ahead, or the invitation would open already closed.
+        Optional<LinkInvitation> before = invitations.findByLink(linkId);
+        Timestamp now = new Timestamp(System.currentTimeMillis());
+        if (startsAt != null && startsAt.before(now)
+                && !startsAt.equals(before.map(old -> old.startsAt).orElse(null))) {
+            throw bad("행사 일시는 지금 이후로 정해 주세요.");
+        }
+        if (replyBy != null && replyBy.before(now)
+                && !replyBy.equals(before.map(old -> old.replyBy).orElse(null))) {
+            throw bad("응답 마감은 지금 이후로 정해 주세요.");
+        }
         if (startsAt != null && replyBy != null && replyBy.after(startsAt)) {
-            throw bad("응답 마감은 행사 시작 전으로 정해 주세요.");
+            throw bad("응답 마감은 행사 일시 전으로 정해 주세요.");
         }
         LinkInvitation invitation = new LinkInvitation();
         invitation.linkId = linkId;
