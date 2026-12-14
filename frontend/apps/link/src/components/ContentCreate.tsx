@@ -154,7 +154,7 @@ export default function ContentCreate() {
   if (!editing && !source) {
     return (
       <section className="page-section page-wide form-page">
-        <FormHead trail={[['콘텐츠 관리', '/links/contents']]} title="새 콘텐츠 만들기">
+        <FormHead title="새 콘텐츠 만들기">
           시작할 방법을 고르세요. 가져온 내용은 내 계정에 저장되고, 나중에 다시 열어 고칠 수 있어요.
         </FormHead>
         <div className="content-source-grid">
@@ -178,7 +178,7 @@ export default function ContentCreate() {
   if (!editing && source !== 'manual' && !imported) {
     return (
       <section className="page-section page-wide form-page">
-        <FormHead trail={[['콘텐츠 관리', '/links/contents'], ['새 콘텐츠 만들기', '/links/contents/new']]}
+        <FormHead
           title={source === 'url' ? '웹페이지에서 가져오기' : 'PDF에서 가져오기'}>
           가져온 작품은 내 콘텐츠에 저장되고, 이어서 고칠 수 있어요.
         </FormHead>
@@ -216,7 +216,6 @@ export default function ContentCreate() {
   return (
     <section className="page-section page-wide form-page">
       <FormHead
-        trail={editing ? [['콘텐츠 관리', '/links/contents']] : [['콘텐츠 관리', '/links/contents'], ['새 콘텐츠 만들기', '/links/contents/new']]}
         title={editing ? (exhibition || '제목 없음') : '직접 작성'}
         actions={<button className="btn-primary" onClick={save} disabled={busy || uploading !== null}>
           {busy ? '저장 중…' : editing ? '저장' : '콘텐츠 저장'}

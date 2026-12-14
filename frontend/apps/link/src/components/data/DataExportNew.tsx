@@ -140,7 +140,7 @@ export default function DataExportNew() {
 
   return (
     <section className="page-section page-wide data-page form-page">
-      <FormHead trail={[['내보내기', '/admin/data/exports']]} title="주최측에 보낼 데이터 만들기">
+      <FormHead title="주최측에 보낼 데이터 만들기">
         고른 데이터만 파일로 만들고, 정해진 기간 동안만 열리는 링크로 전해요.
       </FormHead>
       {eventsError && <p className="error-text" role="alert">{eventsError}</p>}

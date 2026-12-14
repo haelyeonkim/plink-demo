@@ -41,7 +41,7 @@ export default function SessionCreate() {
 
   return (
     <section className="page-section page-wide form-page">
-      <FormHead trail={[['이벤트 관리', '/tickets']]} title="이벤트 추가">
+      <FormHead title="이벤트 추가">
         이름과 시작 시각만 있으면 만들 수 있어요. 재입장·얼굴 정책과 발급 항목은 만든 뒤 이벤트 설정에서 정해요.
       </FormHead>
 

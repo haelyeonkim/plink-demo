@@ -285,7 +285,11 @@ export default function AdminArtworkRequests() {
         {ACTIVE.includes(key) && <small>{counts.active ? ((counts[key] || 0) / counts.active * 100).toFixed(1) : '0'}%</small>}
       </button>)}
     </div>
-    <p className="hint-text">링크별 수신자 × 작품 기준 · 중복 상태는 구매의사 → 홀딩 → 관심 순으로 집계합니다. 전체 반응은 판매 완료·취소 요청·현재 반응 없음을 제외합니다.</p>
+    <ul className="hint-text request-count-help">
+      <li>받는 사람 한 명이 작품 하나에 보인 반응을 1건으로 셉니다. 같은 사람이라도 다른 링크로 받았다면 따로 셉니다.</li>
+      <li>한 사람이 같은 작품에 관심·홀딩·구매의사를 함께 보였다면, 가장 진행된 하나(구매의사 › 홀딩 › 관심)로만 셉니다.</li>
+      <li><b>전체 반응</b>은 아직 응대할 반응만 셉니다. 판매 완료, 판매 취소 요청, 현재 반응 없음은 빠져요.</li>
+    </ul>
     <div className="admin-artwork-filters">
       <label className="filter-field"><span>요청 상태</span><select value={filter} onChange={event => setFilter(event.target.value)}>
         {Object.entries(states).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
