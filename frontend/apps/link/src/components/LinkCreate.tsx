@@ -98,7 +98,7 @@ export default function LinkCreate() {
 
   return (
     <section className="page-section page-wide form-page">
-      <FormHead trail={[['링크 관리', '/links']]} title="링크 추가">
+      <FormHead title="링크 추가">
         만든 뒤 받는 사람마다 개인 주소를 하나씩 발급해요. 처음 열고 패스키를 등록한 사람에게만 열리고, 다른 사람에게 넘겨도 열리지 않아요.
       </FormHead>
 
