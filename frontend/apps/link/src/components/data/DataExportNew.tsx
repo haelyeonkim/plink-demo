@@ -1,5 +1,6 @@
+import FormHead from '@shared/components/FormHead';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { mutate } from '@shared/auth';
 import { useEvents } from './useEvents';
 import {
@@ -138,10 +139,10 @@ export default function DataExportNew() {
   }
 
   return (
-    <section className="page-section page-wide data-page">
-      <Link className="data-back" to="/admin/data/exports">‹ 내보내기 목록</Link>
-      <h2>주최측에 보낼 데이터 만들기</h2>
-      <p className="section-desc">고른 데이터만 파일로 만들고, 정해진 기간 동안만 열리는 링크로 전해요.</p>
+    <section className="page-section page-wide data-page form-page">
+      <FormHead trail={[['내보내기', '/admin/data/exports']]} title="주최측에 보낼 데이터 만들기">
+        고른 데이터만 파일로 만들고, 정해진 기간 동안만 열리는 링크로 전해요.
+      </FormHead>
       {eventsError && <p className="error-text" role="alert">{eventsError}</p>}
 
       <form className="export-form" onSubmit={submit}>

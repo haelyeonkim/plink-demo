@@ -1,4 +1,5 @@
 import Icon from '@shared/components/Icon';
+import FormHead from '@shared/components/FormHead';
 import InfoTip from '@shared/components/InfoTip';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -96,20 +97,14 @@ export default function LinkCreate() {
   }
 
   return (
-    <section className="page-section page-wide">
-      <div className="page-head">
-        <h2>
-          <Link className="crumb-link" to="/links">링크 관리</Link>
-          <img className="crumb-sep" src="/icons/chevron-right.svg" alt="" width="16" height="16" />
-          <span className="crumb" aria-current="page">링크 추가</span>
-        </h2>
-      </div>
-      <div className="picked-bar">
-        <span className="picked-meta">만든 뒤 받는 사람마다 개인 주소를 하나씩 발급해요. 처음 열고 패스키를 등록한 사람에게만 열리고, 다른 사람에게 넘겨도 열리지 않아요.</span>
-      </div>
+    <section className="page-section page-wide form-page">
+      <FormHead trail={[['링크 관리', '/links']]} title="링크 추가">
+        만든 뒤 받는 사람마다 개인 주소를 하나씩 발급해요. 처음 열고 패스키를 등록한 사람에게만 열리고, 다른 사람에게 넘겨도 열리지 않아요.
+      </FormHead>
 
-      <form className="create-form" onSubmit={submit}>
-        <div className="field">
+      <form className="form-card" onSubmit={submit}>
+        <div className="form-grid">
+        <div className="field form-wide">
           <label htmlFor="link-target">무엇을 열까요</label>
           <select id="link-target" value={target}
             onChange={event => setTarget(event.target.value as 'url' | 'content' | 'artworks')}>
@@ -119,7 +114,7 @@ export default function LinkCreate() {
           </select>
         </div>
         {target === 'url' ? (
-          <div className="field">
+          <div className="field form-wide">
             <label htmlFor="originalUrl">원본 주소</label>
             <input id="originalUrl" name="originalUrl" type="url" required
               placeholder="https://example.com/my-document" aria-describedby="original-url-notice" />
@@ -128,7 +123,7 @@ export default function LinkCreate() {
             </p>
           </div>
         ) : target === 'content' ? (
-          <div className="field">
+          <div className="field form-wide">
             <label htmlFor="link-content">콘텐츠
               <InfoTip label="콘텐츠">여기서 만든 콘텐츠는 주소가 따로 없고, 수신자의 패스키로만 열립니다.</InfoTip></label>
             <select id="link-content" value={contentId} required
@@ -143,7 +138,7 @@ export default function LinkCreate() {
               <Link to="/links/contents/new">콘텐츠 만들기</Link>
             </p>
           </div>
-        ) : <div className="field">
+        ) : <div className="field form-wide">
           <label id="artwork-picker-label">전달할 작품 ({selectedWorks.length}점 선택)</label>
           {artworks.length === 0 ? <p className="hint-text">
             저장된 작품이 없어요. <Link to="/links/contents/new">URL 또는 PDF에서 작품 가져오기</Link>
@@ -163,12 +158,12 @@ export default function LinkCreate() {
             })}
           </div>}
         </div>}
-        <div className="field">
-          <label htmlFor="title">제목</label>
+        <div className="field form-wide">
+          <label htmlFor="title">제목 <span className="form-optional">선택</span></label>
           <input id="title" name="title" placeholder="예: Q3 브랜드 리뉴얼 제안서" />
         </div>
         <div className="field">
-          <label htmlFor="maxViews">최대 열람</label>
+          <label htmlFor="maxViews">최대 열람 <span className="form-optional">선택</span></label>
           <input id="maxViews" name="maxViews" type="number" min={0} placeholder="0 = 제한 없음" />
         </div>
         <div className="field">
@@ -184,8 +179,8 @@ export default function LinkCreate() {
             </button>
           </div>
         </div>
-        <div className="field">
-          <label htmlFor="recipients">수신자 이메일 (선택)
+        <div className="field form-wide">
+          <label htmlFor="recipients">수신자 이메일 <span className="form-optional">선택</span>
             <InfoTip label="수신자 이메일">
               여기에 적으면 링크를 만들면서 <b>사람마다 개인 주소를 하나씩</b> 발급합니다. 비워 두면
               링크만 만들고 나중에 발급할 수 있어요. 엑셀에서 복사한 표도 붙여넣을 수 있습니다.
@@ -200,13 +195,7 @@ export default function LinkCreate() {
             </ul>}
           </div>
         </div>
-        {addresses.length > 0 && (
-          <label className="field-inline">
-            <input type="checkbox" checked={notify}
-              onChange={event => setNotify(event.target.checked)} />
-            발급하면서 {addresses.length}명에게 메일로 보내기
-          </label>
-        )}
+        </div>
         {error && <p className="error-text" role="alert">{error}</p>}
         {issuanceErrors.length > 0 && <ul className="error-text">
           {issuanceErrors.map((message, index) => <li key={index}>{message}</li>)}
@@ -215,13 +204,24 @@ export default function LinkCreate() {
           링크는 이미 생성되었습니다. 중복 생성하지 않고 수신자 발급 결과를 확인해 주세요.{' '}
           <Link className="crumb-link" to={`/links/${createdLinkId}?tab=links`}>생성된 링크 관리로 이동</Link>
         </p>}
-        <div className="form-actions">
-        <button className="btn-primary" type="submit"
-          disabled={busy || createdLinkId !== null || validation.errors.length > 0 || (target === 'artworks' && selectedWorks.length === 0)}>
-          {busy ? '만드는 중…' : addresses.length > 0 ? `링크 만들고 ${addresses.length}명 발급`
-            : target === 'artworks' ? `선택 작품 ${selectedWorks.length}점으로 링크 만들기` : '링크 만들기'}
-        </button>
-        <Link className="btn-secondary" to="/links">취소</Link>
+        <div className="form-submit">
+          <div className="form-submit-note">
+            {addresses.length > 0 && (
+              <label className="form-check">
+                <input type="checkbox" checked={notify}
+                  onChange={event => setNotify(event.target.checked)} />
+                발급하면서 {addresses.length}명에게 메일로 보내기
+              </label>
+            )}
+          </div>
+          <div className="form-submit-buttons">
+            <Link className="btn-secondary" to="/links">취소</Link>
+            <button className="btn-primary" type="submit"
+              disabled={busy || createdLinkId !== null || validation.errors.length > 0 || (target === 'artworks' && selectedWorks.length === 0)}>
+              {busy ? '만드는 중…' : addresses.length > 0 ? `링크 만들고 ${addresses.length}명 발급`
+                : target === 'artworks' ? `선택 작품 ${selectedWorks.length}점으로 링크 만들기` : '링크 만들기'}
+            </button>
+          </div>
         </div>
       </form>
     </section>

@@ -1,4 +1,5 @@
 import ArtworkPriceFields from './ArtworkPriceFields';
+import FormHead from '@shared/components/FormHead';
 import InfoTip from '@shared/components/InfoTip';
 import ArtworkPrice from './ArtworkPrice';
 import { priceDraft, type PriceDraft } from '../artworkPrice';
@@ -152,16 +153,10 @@ export default function ContentCreate() {
 
   if (!editing && !source) {
     return (
-      <section className="page-section page-wide">
-        <div className="page-head">
-          <h2>
-            <Link className="crumb-link" to="/links/contents">콘텐츠 관리</Link><img className="crumb-sep" src="/icons/chevron-right.svg" alt="" width="16" height="16" />
-            <span className="crumb" aria-current="page">새 콘텐츠 만들기</span>
-          </h2>
-        </div>
-        <div className="picked-bar">
-          <span className="picked-meta">시작할 방법을 선택하세요. 가져온 내용은 내 계정에 자동 저장되며, 나중에 다시 열어 수정할 수 있습니다.</span>
-        </div>
+      <section className="page-section page-wide form-page">
+        <FormHead trail={[['콘텐츠 관리', '/links/contents']]} title="새 콘텐츠 만들기">
+          시작할 방법을 고르세요. 가져온 내용은 내 계정에 저장되고, 나중에 다시 열어 고칠 수 있어요.
+        </FormHead>
         <div className="content-source-grid">
           <Link to="/links/contents/new?source=manual" className="content-source-card">
             <h3>직접 작성</h3>
@@ -182,18 +177,13 @@ export default function ContentCreate() {
 
   if (!editing && source !== 'manual' && !imported) {
     return (
-      <section className="page-section page-wide">
-        <div className="page-head">
-          <h2><Link className="crumb-link" to="/links/contents">콘텐츠 관리</Link><img className="crumb-sep" src="/icons/chevron-right.svg" alt="" width="16" height="16" />
-            <Link className="crumb crumb-link" to="/links/contents/new">새 콘텐츠 만들기</Link><img className="crumb-sep" src="/icons/chevron-right.svg" alt="" width="16" height="16" />
-            <span className="crumb" aria-current="page">{source === 'url' ? '웹페이지에서 가져오기' : 'PDF에서 가져오기'}</span>
-          </h2>
-        </div>
-        <div className="picked-bar">
-          <span className="picked-meta">가져온 작품은 내 콘텐츠에 자동 저장되며, 이후 수정할 수 있습니다.</span>
-        </div>
+      <section className="page-section page-wide form-page">
+        <FormHead trail={[['콘텐츠 관리', '/links/contents'], ['새 콘텐츠 만들기', '/links/contents/new']]}
+          title={source === 'url' ? '웹페이지에서 가져오기' : 'PDF에서 가져오기'}>
+          가져온 작품은 내 콘텐츠에 저장되고, 이어서 고칠 수 있어요.
+        </FormHead>
         {error && <p className="error-text" role="alert">{error}</p>}
-        <div className="tab-panel import-panel">
+        <form className="form-card import-panel" onSubmit={event => { event.preventDefault(); void runImport(); }}>
           {source === 'url' ? (
             <div className="field">
               <label htmlFor="import-url">공개 웹페이지 URL
@@ -211,36 +201,28 @@ export default function ContentCreate() {
                 onChange={event => setFile(event.target.files?.[0] ?? null)} />
             </div>
           )}
-          <button className="btn-primary" disabled={busy || (source === 'url' ? !url.trim() : !file)}
-            onClick={() => void runImport()}>{busy ? '작품을 분석하는 중…' : '작품 정보 가져오기'}</button>
-        </div>
+          <div className="form-submit">
+            <div className="form-submit-buttons">
+              <Link className="btn-secondary" to="/links/contents/new">취소</Link>
+              <button className="btn-primary" type="submit" disabled={busy || (source === 'url' ? !url.trim() : !file)}>
+                {busy ? '작품을 분석하는 중…' : '작품 정보 가져오기'}</button>
+            </div>
+          </div>
+        </form>
       </section>
     );
   }
 
   return (
-    <section className="page-section page-wide">
-      <div className="page-head">
-        <h2>
-          <Link className="crumb-link" to="/links/contents">콘텐츠 관리</Link><img className="crumb-sep" src="/icons/chevron-right.svg" alt="" width="16" height="16" />
-          {editing ? <span className="crumb" aria-current="page">{exhibition || '제목 없음'}</span> : <>
-            <Link className="crumb crumb-link" to="/links/contents/new">새 콘텐츠 만들기</Link>
-            <img className="crumb-sep" src="/icons/chevron-right.svg" alt="" width="16" height="16" />
-            <span className="crumb" aria-current="page">직접 작성</span>
-          </>}
-        </h2>
-        <span className="page-actions">
-          <button className="btn-primary" onClick={save} disabled={busy || uploading !== null}>
-            {busy ? '저장 중…' : editing ? '저장' : '콘텐츠 저장'}
-          </button>
-        </span>
-      </div>
-
-      <div className="picked-bar">
-        <span className="picked-meta">
-          {editing ? '저장된 콘텐츠를 편집하고 있어요.' : '새 콘텐츠를 작성하고 있어요.'}
-        </span>
-      </div>
+    <section className="page-section page-wide form-page">
+      <FormHead
+        trail={editing ? [['콘텐츠 관리', '/links/contents']] : [['콘텐츠 관리', '/links/contents'], ['새 콘텐츠 만들기', '/links/contents/new']]}
+        title={editing ? (exhibition || '제목 없음') : '직접 작성'}
+        actions={<button className="btn-primary" onClick={save} disabled={busy || uploading !== null}>
+          {busy ? '저장 중…' : editing ? '저장' : '콘텐츠 저장'}
+        </button>}>
+        {editing ? '저장된 콘텐츠를 고치고 있어요.' : '전시 정보와 작품을 적으면, 받는 사람이 볼 화면을 함께 미리 볼 수 있어요.'}
+      </FormHead>
 
       {notice && <p className="notice-text" role="status">{notice}</p>}
       {error && <p className="error-text" role="alert">{error}</p>}

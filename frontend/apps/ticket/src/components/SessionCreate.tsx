@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import FormHead from '@shared/components/FormHead';
 import InfoTip from '@shared/components/InfoTip';
 import { mutate } from '@shared/auth';
 
@@ -39,40 +40,42 @@ export default function SessionCreate() {
   }
 
   return (
-    <section className="page-section">
-      <h2>
-        <Link className="crumb-link" to="/tickets">이벤트 관리</Link>
-        <img className="crumb-sep" src="/icons/chevron-right.svg" alt="" width="16" height="16" />
-        <span className="crumb" aria-current="page">이벤트 추가</span>
-      </h2>
+    <section className="page-section page-wide form-page">
+      <FormHead trail={[['이벤트 관리', '/tickets']]} title="이벤트 추가">
+        이름과 시작 시각만 있으면 만들 수 있어요. 재입장·얼굴 정책과 발급 항목은 만든 뒤 이벤트 설정에서 정해요.
+      </FormHead>
 
-      <form className="create-form" onSubmit={submit}>
-        <div className="field">
-          <label htmlFor="name">이벤트 이름</label>
-          <input id="name" name="name" required placeholder="2026 봄 콘서트 1회차" />
-        </div>
-        <div className="field">
-          <label htmlFor="venue">장소</label>
-          <input id="venue" name="venue" placeholder="서울 데모홀" />
-        </div>
-        <div className="form-row">
+      <form className="form-card" onSubmit={submit}>
+        <div className="form-grid">
+          <div className="field form-wide">
+            <label htmlFor="name">이벤트 이름</label>
+            <input id="name" name="name" required placeholder="2026 봄 콘서트 1회차" />
+          </div>
+          <div className="field form-wide">
+            <label htmlFor="venue">장소 <span className="form-optional">선택</span></label>
+            <input id="venue" name="venue" placeholder="서울 데모홀" />
+          </div>
           <div className="field">
             <label htmlFor="startsAt">시작 시각</label>
             <input id="startsAt" name="startsAt" type="datetime-local" required />
           </div>
           <div className="field">
-            <label htmlFor="gateOpensAt">개찰 시각 (선택)
+            <label htmlFor="gateOpensAt">개찰 시각 <span className="form-optional">선택</span>
               <InfoTip label="개찰 시각">
-                개찰 시각을 지정하면 그 전에는 입장이 거부됩니다. 재입장·얼굴 정책은 만든 뒤 설정 탭에서
-                조정할 수 있어요.
+                개찰 시각을 지정하면 그 전에는 입장이 거부됩니다.
               </InfoTip></label>
             <input id="gateOpensAt" name="gateOpensAt" type="datetime-local" />
           </div>
         </div>
         {error && <p className="error-text" role="alert">{error}</p>}
-        <button className="btn-primary" type="submit" disabled={busy}>
-          {busy ? '만드는 중…' : '이벤트 만들기'}
-        </button>
+        <div className="form-submit">
+          <div className="form-submit-buttons">
+            <Link className="btn-secondary" to="/tickets">취소</Link>
+            <button className="btn-primary" type="submit" disabled={busy}>
+              {busy ? '만드는 중…' : '이벤트 만들기'}
+            </button>
+          </div>
+        </div>
       </form>
     </section>
   );
