@@ -302,7 +302,15 @@
   padding: 2px 6px;
 }
 .btn-delete:hover { color: #e74c3c; }
-.link-create-submit { margin-top: 24px; }
+/* A form's own buttons: what it does, then the way back, on one row under the fields. */
+.form-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 24px; }
+.form-actions .btn-primary, .form-actions .btn-secondary {
+  width: auto; margin: 0; padding: 0 18px; font-size: 14px; height: 44px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+/* The link list sits on the same edges as every other page; only a link opened into
+   the side-bar console packs tighter. */
+@media (min-width: 801px) { .page-section.console.console-index { padding: 14px 24px 48px; } }
 .entity-meta .claimed { color: #29a77f; font-weight: 600; }
 .issued-to { color: #8b93a7; font-weight: 600; }
 
