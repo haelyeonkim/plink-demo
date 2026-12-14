@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useRowLink } from '@shared/rowLink';
 import type { ProtectedLink } from '../types';
 
 type Period = 'all' | 'active' | 'expired';
@@ -24,6 +25,7 @@ export function shortDate(value: string | null): string {
  * the newest first. Laid out the way the ticket console lists its events.
  */
 export default function LinkTable({ links, loading }: { links: ProtectedLink[]; loading: boolean }) {
+  const rowLink = useRowLink();
   const [period, setPeriod] = useState<Period>('all');
   const [query, setQuery] = useState('');
   const rows = [...links].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -84,7 +86,7 @@ export default function LinkTable({ links, loading }: { links: ProtectedLink[]; 
               const state = linkState(row);
               const rate = row.recipientCount > 0 ? Math.round((row.claimedCount / row.recipientCount) * 100) : 0;
               return (
-                <tr key={row.id} className={state !== 'active' ? 'is-past' : ''}>
+                <tr key={row.id} {...rowLink(`/links/${row.id}`)} className={`row-link ${state !== 'active' ? 'is-past' : ''}`}>
                   <td><span className={`pill pill-${state === 'active' ? 'ok' : 'out'}`}>{STATE_LABEL[state]}</span></td>
                   <td className="event-name">
                     <Link to={`/links/${row.id}`}>{row.title || row.contentTitle || row.originalUrl}</Link>
