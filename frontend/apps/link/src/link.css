@@ -302,12 +302,6 @@
   padding: 2px 6px;
 }
 .btn-delete:hover { color: #e74c3c; }
-/* A form's own buttons: what it does, then the way back, on one row under the fields. */
-.form-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 24px; }
-.form-actions .btn-primary, .form-actions .btn-secondary {
-  width: auto; margin: 0; padding: 0 18px; font-size: 14px; height: 44px; box-sizing: border-box;
-  display: inline-flex; align-items: center; justify-content: center;
-}
 /* The link list sits on the same edges as every other page; only a link opened into
    the side-bar console packs tighter. */
 @media (min-width: 801px) { .page-section.console.console-index { padding: 14px 24px 48px; } }
@@ -377,6 +371,7 @@
 }
 .expiry-input { display: flex; align-items: stretch; gap: 4px; }
 .expiry-input input { flex: 1; min-width: 0; }
+.form-card .expiry-clear { flex-basis: 46px; border-radius: 12px; border-color: #d9dcea; }
 .expiry-clear {
   display: inline-flex; align-items: center; justify-content: center;
   flex: 0 0 44px; height: 46px; padding: 0;
@@ -964,7 +959,6 @@ select.artwork-status {
 .data-pager .data-tool { height: 36px; font-weight: 600; font-size: 13.5px; }
 
 /* Export: what goes in, to whom, and for how long. */
-.data-back { font-size: 14px; font-weight: 700; color: var(--blue); display: inline-block; margin-bottom: 6px; }
 .export-form { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; margin-top: 18px; }
 .export-steps { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .export-summary { flex: 1 1 300px; max-width: 360px; }
@@ -1853,3 +1847,10 @@ select.artwork-status {
 .import-panel { max-width: none; }
 .import-panel > .field { max-width: 720px; }
 .content-source-card { min-height: 0; }
+
+/* 추가 pages in the event console's tone: cards lose their outline and take the large radius. */
+.form-page .content-source-card, .form-page .tab-panel, .form-page .data-card { border-color: transparent; border-radius: var(--r-lg, 20px); }
+.form-page .content-source-card { padding: 24px 26px; }
+.form-page .content-source-card h3 { font-size: 18px; letter-spacing: -0.02em; }
+.form-page .import-panel { max-width: 760px; }
+.form-page .import-panel > .field { max-width: none; }
