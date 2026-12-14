@@ -35,6 +35,8 @@ export interface LinkRecipient {
   claimedAt: string | null;
   /** Set on the issue response: EMAIL when the address was mailed, LINK when not. */
   deliveredVia?: string;
+  /** Asked to mail it, and the mail did not go. */
+  mailFailed?: boolean;
   /** Their answer to the link's invitation, null until they answer. */
   rsvp?: Rsvp | null;
   rsvpAt?: string | null;

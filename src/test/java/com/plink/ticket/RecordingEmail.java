@@ -17,15 +17,18 @@ public class RecordingEmail {
 
     public static class Mailbox implements EmailSender {
         public final List<String[]> sent = new CopyOnWriteArrayList<>();
+        /** When set, the relay refuses every message, as an unreachable mail server does. */
+        public volatile boolean refuse;
 
         @Override public boolean send(String to, String subject, String body) {
+            if (refuse) return false;
             sent.add(new String[] { to, subject, body });
             return true;
         }
 
         @Override public String from() { return "no-reply@test.local"; }
 
-        public void clear() { sent.clear(); }
+        public void clear() { sent.clear(); refuse = false; }
 
         public String lastBody() {
             if (sent.isEmpty()) throw new AssertionError("No mail was sent");
