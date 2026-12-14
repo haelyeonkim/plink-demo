@@ -246,6 +246,8 @@ public class LinkController {
         boolean delivered = notify
             && linkService.notifyRecipient(link, recipient, addresses.url(link, recipient));
         body.put("deliveredVia", delivered ? "EMAIL" : "LINK");
+        // Asked to mail and it did not go: the console must say so, not just show the address.
+        body.put("mailFailed", notify && !delivered);
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
@@ -267,7 +269,7 @@ public class LinkController {
         }
         boolean notify = !"false".equalsIgnoreCase(String.valueOf(req.get("notify")));
         List<Map<String, Object>> results = new ArrayList<Map<String, Object>>();
-        int issued = 0;
+        int issued = 0, mailFailed = 0;
         for (int index = 0; index < list.size(); index++) {
             Map<String, Object> row = list.get(index) instanceof Map<?, ?> map ? castRow(map)
                 : new LinkedHashMap<String, Object>();
@@ -283,6 +285,7 @@ public class LinkController {
                 outcome.put("ok", true);
                 outcome.put("url", addresses.url(link, recipient));
                 outcome.put("deliveredVia", delivered ? "EMAIL" : "LINK");
+                if (notify && !delivered) mailFailed++;
                 issued++;
             } catch (ResponseStatusException refused) {
                 outcome.put("ok", false);
@@ -295,6 +298,7 @@ public class LinkController {
         }
         Map<String, Object> summary = new LinkedHashMap<String, Object>();
         summary.put("issued", issued);
+        summary.put("mailFailed", mailFailed);
         summary.put("failed", results.size() - issued);
         summary.put("results", results);
         return summary;

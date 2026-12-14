@@ -162,6 +162,11 @@ public class LinkService {
                 || address.endsWith("@") || address.contains(" ")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "수신자 이메일을 입력해 주세요.");
         }
+        // An expired link opens for nobody: an address issued on it would reach a dead end.
+        if (linkRepository.findById(linkId).map(ProtectedLink::isExpired).orElse(false)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "만료된 링크에는 발급할 수 없어요. 링크 설정에서 만료일을 늘린 뒤 발급해 주세요.");
+        }
         String trimmed = label == null ? null : label.trim();
         if (trimmed != null && trimmed.length() > 255) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "수신자 메모는 255자 이내로 입력해 주세요.");
