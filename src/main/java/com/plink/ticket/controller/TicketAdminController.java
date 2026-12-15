@@ -19,6 +19,7 @@ import com.plink.ticket.service.GateSetupService;
 import com.plink.ticket.service.Secrets;
 import com.plink.ticket.service.TextCipher;
 import com.plink.ticket.service.AdmissionService;
+import com.plink.ticket.service.RevenueService;
 import com.plink.ticket.service.TicketService;
 import com.plink.account.CurrentUser;
 import org.springframework.security.core.Authentication;
@@ -63,6 +64,7 @@ public class TicketAdminController {
     private final com.plink.ticket.venue.VenueService venue;
     private final com.plink.ticket.repository.FaceRepository faceRows;
     private final com.plink.ticket.schedule.ScheduleService schedule;
+    private final RevenueService revenue;
 
     public TicketAdminController(EventSessionRepository sessions, TicketRepository tickets, GateRepository gates,
             AdmissionRepository admissions, TicketService ticketService, GateAuthService gateAuth,
@@ -79,7 +81,9 @@ public class TicketAdminController {
             com.plink.ticket.service.InviteService invites,
             com.plink.ticket.venue.VenueService venue,
             com.plink.ticket.repository.FaceRepository faceRows,
-            com.plink.ticket.schedule.ScheduleService schedule) {
+            com.plink.ticket.schedule.ScheduleService schedule,
+            RevenueService revenue) {
+        this.revenue = revenue;
         this.schedule = schedule;
         this.faceRows = faceRows;
         this.venue = venue;
@@ -200,9 +204,23 @@ public class TicketAdminController {
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> issueTicket(@PathVariable long id, @RequestBody Map<String, Object> body) {
         boolean notify = !"false".equalsIgnoreCase(String.valueOf(body.get("notify")));
-        return ticketService.issue(id, text(body.get("email"), null), blankToNull(body.get("seat")),
+        Long price = priceOf(body);
+        Map<String, Object> issued = ticketService.issue(id, text(body.get("email"), null), blankToNull(body.get("seat")),
             blankToNull(body.get("tier")), blankToNull(body.get("phone")), notify, fieldValues(id, body),
             passOf(id, body));
+        if (price != null) revenue.record(((Number) issued.get("ticketId")).longValue(), price);
+        return issued;
+    }
+
+    /**
+     * The amount a row says this ticket sold for, read before anything is issued so a bad
+     * amount refuses the row rather than leaving a ticket at the wrong price. Absent, the
+     * event's price list decides.
+     */
+    private static Long priceOf(Map<String, Object> row) {
+        Object raw = row.get("price") != null ? row.get("price")
+            : row.get("입장료") != null ? row.get("입장료") : row.get("금액");
+        return RevenueService.amount(raw);
     }
 
     /** The pass a row names: by id from the form, or by name from a spreadsheet's 입장권 종류 column. */
@@ -257,9 +275,11 @@ public class TicketAdminController {
             outcome.put("row", index + 1);
             outcome.put("email", text(row.get("email"), ""));
             try {
+                Long price = priceOf(row);
                 Map<String, Object> ticket = ticketService.issue(id, text(row.get("email"), null),
                     blankToNull(row.get("seat")), blankToNull(row.get("tier")),
                     blankToNull(row.get("phone")), notify, fieldValues(id, row), passOf(id, row));
+                if (price != null) revenue.record(((Number) ticket.get("ticketId")).longValue(), price);
                 outcome.put("ok", true);
                 outcome.put("ticketId", ticket.get("ticketId"));
                 outcome.put("ticketRef", ticket.get("ticketRef"));
@@ -726,6 +746,7 @@ public class TicketAdminController {
         row.put("ticketRef", ticket.ticketRef);
         row.put("seat", ticket.seat);
         row.put("tier", ticket.tier);
+        row.put("priceAmount", ticket.priceAmount);
         row.put("attributes", readAttributes(ticket.attributes));
         row.put("status", ticket.status);
         row.put("issuedToEmail", email(ticket.issuedToEmail, plain));

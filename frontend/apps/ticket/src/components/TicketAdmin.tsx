@@ -7,6 +7,7 @@ import { mutate } from '@shared/auth';
 import IssuedLink from './IssuedLink';
 import ConfirmDialog from '@shared/components/ConfirmDialog';
 import CatalogEditor from './CatalogEditor';
+import RevenueReport, { PriceDialog, PriceSettings, fetchPrices, won, type PriceList } from './Revenue';
 import type { ImportResult } from '@shared/components/BulkImport';
 import IssuePanel, { type IssueInput, type IssueMode, type MailedResult } from './IssuePanel';
 import EventTable from './EventTable';
@@ -44,11 +45,15 @@ function overviewTitle(session: SessionRow): string {
 }
 
 const TAB_TITLES: Record<Tab, string> = {
-  overview: '개요', stats: '통계', tickets: '발급 현황', issue: '입장권 발급', movements: '실시간 입·퇴장',
+  overview: '개요', stats: '통계', tickets: '발급 현황', issue: '입장권 발급', revenue: '매출', movements: '실시간 입·퇴장',
   gates: '게이트', booths: '부스', coupons: '쿠폰', chat: '장내 채팅', ads: '알림판', venue: '행사장 정보', settings: '이벤트 설정',
 };
 /** What a screen's actions mean, behind an "i" beside its title. */
 const TAB_HELP: Partial<Record<Tab, ReactNode>> = {
+  revenue: <>
+    <p>입장권마다 기록된 입장료를 더한 매출이에요. Passlink는 결제를 받지 않아요. 가격은 이벤트 설정 › 입장료에서 정하고, 할인처럼 다르게 받은 금액은 발급 현황에서 골라 기록해요.</p>
+    <p>입장 기준 매출은 게이트를 한 번이라도 통과한 입장권만, 노쇼 금액은 한 번도 오지 않은 입장권만 더한 값이에요.</p>
+  </>,
   stats: <>
     <p>이 이벤트에서 쌓인 숫자만 모아 보여요. 연락처 같은 개인정보는 들어 있지 않아요.</p>
     <p>입장한 사람은 한 번이라도 입장한 입장권 수예요. 평균 체류는 입장해서 퇴장할 때까지 한 번 머문 시간의 평균이고, 아직 장내에 있는 사람은 빼고 계산해요.</p>
@@ -72,13 +77,13 @@ const TAB_HELP: Partial<Record<Tab, ReactNode>> = {
   </>,
 };
 /** Settings is one page of sections; these are its sections, in order. */
-type SettingsTab = 'event' | 'schedule' | 'policy' | 'face' | 'crowd' | 'invite' | 'fields';
+type SettingsTab = 'event' | 'schedule' | 'policy' | 'face' | 'crowd' | 'invite' | 'fields' | 'price';
 /** The settings forms that wait for the save bar, in the order they are saved. */
 type SettingsKey = 'details' | 'policy' | 'face' | 'crowd' | 'invite';
 const SETTINGS_ORDER: SettingsKey[] = ['details', 'policy', 'face', 'crowd', 'invite'];
 const SETTINGS_TABS: Array<[SettingsTab, string]> = [
   ['event', '이벤트 정보'], ['schedule', '일정'], ['policy', '재입장 · 퇴장'], ['face', '얼굴 입장'], ['crowd', '혼잡도'], ['invite', '초대'],
-  ['fields', '발급 항목'],
+  ['fields', '발급 항목'], ['price', '입장료'],
 ];
 /**
  * The settings page is one long scroll; this is its table of contents. It stays at the top
@@ -259,6 +264,16 @@ export default function TicketAdmin() {
     }
   }, []);
   useEffect(() => { setTicketDay(''); setSchedule(null); if (selected !== null) void loadSchedule(selected); }, [selected, loadSchedule]);
+  // The event's price list, for the 입장료 column and the issue form's hint.
+  const [prices, setPrices] = useState<PriceList | null>(null);
+  useEffect(() => {
+    setPrices(null);
+    if (selected === null) return;
+    let live = true;
+    fetchPrices(selected).then(next => { if (live) setPrices(next); }).catch(() => {});
+    return () => { live = false; };
+  }, [selected]);
+  const [priceFor, setPriceFor] = useState<number[] | null>(null);
   // The page number belongs to one search: it is kept with the search it was chosen in,
   // so a new search reads its first page at once instead of the old page number first.
   const [ticketPaging, setTicketPaging] = useState({ key: '', page: 0 });
@@ -559,7 +574,7 @@ export default function TicketAdmin() {
     const id = selected;
     const result = await read(await mutate(`/api/admin/sessions/${selected}/tickets`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: input.email, phone: input.phone, values: input.values, notify: input.notify, pass: input.pass }),
+      body: JSON.stringify({ email: input.email, phone: input.phone, values: input.values, notify: input.notify, pass: input.pass, price: input.price }),
     }));
     // The result card says what happened, so no toast repeats it - but only under the
     // event it was issued in.
@@ -641,6 +656,19 @@ export default function TicketAdmin() {
       : `${result.changed}장을 다시 사용할 수 있어요.`);
     setChecked(new Set());
     setConfirmBulkOff(null);
+    await loadSession(selected!);
+  });
+
+  /** Records what the chosen tickets sold for; null leaves them unrecorded. */
+  const setManyPrice = (ticketIds: number[], amount: number | null) => act(async () => {
+    const result = await read(await mutate(`/api/admin/sessions/${selected}/tickets/price`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticketIds, amount }),
+    }));
+    setNotice(amount == null ? `${result.changed}장의 입장료를 미기록으로 바꿨어요.`
+      : `${result.changed}장의 입장료를 ${won(amount)}으로 기록했어요.`);
+    setChecked(new Set());
+    setPriceFor(null);
     await loadSession(selected!);
   });
 
@@ -1294,6 +1322,7 @@ export default function TicketAdmin() {
             <EventOverview session={session} summary={summary} occupancy={occupancy} gates={gates} />
           )}
           {tab === 'stats' && <EventStats session={session} refresh={summary} />}
+          {tab === 'revenue' && <RevenueReport session={session} />}
           {tab === 'chat' && (
             <ConsoleChat sessionId={session.id} tick={roomTick} onNotice={setNotice} onError={setError} />
           )}
@@ -1305,7 +1334,7 @@ export default function TicketAdmin() {
           )}
 
       {session && tab === 'issue' && (
-        <IssuePanel session={session} fields={fieldList} passes={schedule?.passes ?? []} days={schedule?.days ?? []} takenSeats={takenSeats} counts={counts} busy={busy}
+        <IssuePanel session={session} fields={fieldList} prices={prices} passes={schedule?.passes ?? []} days={schedule?.days ?? []} takenSeats={takenSeats} counts={counts} busy={busy}
           mode={issueMode} onMode={setIssueMode}
           issued={issued?.from === 'issue' ? issued : null} onIssue={issueTicket} onContinue={() => setIssued(null)}
           onBulk={issueBulk} onMail={mailIssued} checkTaken={checkTaken} onShowTickets={showIssued} />
@@ -1329,7 +1358,10 @@ export default function TicketAdmin() {
         // field; what the tickets carry is still shown, in a column of its own.
         const looseSeat = takenSeats.size > 0 && !fieldList.some(field => field.kind === 'SEAT');
         const looseTier = usedTiers.size > 0 && !fieldList.some(field => field.kind === 'TIER');
-        const columns = 7 + fieldList.length + (hasPasses ? 1 : 0) + (looseSeat ? 1 : 0) + (looseTier ? 1 : 0);
+        // The amount column shows once the event prices its tickets, or a ticket carries one.
+        const hasPrices = (prices != null && (prices.base != null || Object.keys(prices.tiers).length > 0))
+          || rows.some(row => row.priceAmount != null);
+        const columns = 7 + fieldList.length + (hasPasses ? 1 : 0) + (looseSeat ? 1 : 0) + (looseTier ? 1 : 0) + (hasPrices ? 1 : 0);
         const open = openTicket;
         return (
         <div className="console-stack">
@@ -1367,6 +1399,7 @@ export default function TicketAdmin() {
               <button type="button" disabled={!anyOn || givingBooths.length === 0}
                 onClick={() => openCouponSheet(null, undefined, picked.filter(row => row.status !== 'REVOKED').map(row => row.ticketId))}>
                 쿠폰 주기</button>
+              <button type="button" disabled={busy} onClick={() => setPriceFor(ids)}>입장료 기록</button>
               {anyOff && (
                 <button type="button" onClick={() => setManyRevoked(picked.filter(row => row.status === 'REVOKED').map(row => row.ticketId), false)}>
                   다시 사용하기</button>
@@ -1393,6 +1426,7 @@ export default function TicketAdmin() {
                     {looseSeat && <th>좌석</th>}
                     {looseTier && <th>등급</th>}
                     {fieldList.map(field => <th key={field.id}>{field.label}</th>)}
+                    {hasPrices && <th className="num">입장료</th>}
                     <th>상태</th><th>입장 상태</th><th>받는 사람</th><th>전달</th><th className="link-col" aria-label="링크" />
                   </tr>
                 </thead>
@@ -1415,6 +1449,7 @@ export default function TicketAdmin() {
                         {looseSeat && <td className="field-col">{row.seat ?? '–'}</td>}
                         {looseTier && <td className="field-col">{row.tier ?? '–'}</td>}
                         {fieldList.map(field => <td key={field.id} className="field-col">{valueOf(row, field) ?? '–'}</td>)}
+                        {hasPrices && <td className="num price-col">{row.priceAmount == null ? <span className="muted">미기록</span> : won(row.priceAmount)}</td>}
                         <td className="state-col"><span className={`pill pill-${state.tone}`}>{state.label}</span></td>
                         {/* One line: where the holder is and since when, so a row stays one row high. */}
                         <td className="presence-col">
@@ -2166,6 +2201,19 @@ export default function TicketAdmin() {
             </div>
               </div>
             </section>
+            <section id="settings-price" className="settings-section" aria-labelledby="settings-price-title">
+              <div className="settings-side">
+                <h3 id="settings-price-title">입장료
+                  <InfoTip label="입장료">
+                    <p>입장권 한 장이 얼마에 팔렸는지 기록해 매출 보고서를 만들어요. 결제는 지금처럼 예매처·현장에서 받아요.</p>
+                    <p>발급할 때 등급 가격이, 없으면 기본 입장료가 기록돼요. 발급 화면이나 발급 현황에서 장마다 다른 금액을 적을 수도 있어요.</p>
+                  </InfoTip></h3>
+              </div>
+              <div className="settings-body">
+                <PriceSettings sessionId={session.id} tiers={fieldList.find(field => field.kind === 'TIER')?.values ?? []}
+                  onNotice={text => { setNotice(text); void fetchPrices(session.id).then(setPrices).catch(() => {}); }} onError={setError} />
+              </div>
+            </section>
             <section id="settings-delete" className="settings-section danger" aria-labelledby="settings-delete-title">
               <div className="settings-side">
                 <h3 id="settings-delete-title">이벤트 삭제</h3>
@@ -2563,6 +2611,9 @@ export default function TicketAdmin() {
         }}
         onCancel={() => setConfirmGate(null)}
       />
+
+      <PriceDialog count={priceFor?.length ?? null} busy={busy}
+        onSave={amount => { if (priceFor) setManyPrice(priceFor, amount); }} onCancel={() => setPriceFor(null)} />
 
       <ConfirmDialog
         open={confirmBulkOff != null}

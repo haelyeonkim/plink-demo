@@ -69,6 +69,7 @@ export const NAV_ICONS = {
   overview: 'M4 13h6V4H4zM14 20h6v-9h-6zM14 4v4h6V4zM4 20h6v-4H4z',
   stats: 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
   list: 'M4 6h16M4 12h16M4 18h10',
+  revenue: 'M4 5l3 14 5-11 5 11 3-14M3 10h18M3 14h18',
   add: 'M12 5v14M5 12h14',
   movements: 'M7 7h11l-3-3M17 17H6l3 3',
   gates: 'M5 4h14v16H5zM9 9h6v6H9z',

@@ -58,6 +58,7 @@ public class TicketService {
     private final String baseUrl;
 
     private final com.plink.ticket.schedule.ScheduleService schedule;
+    private final RevenueService revenue;
 
     public TicketService(TicketRepository tickets, TicketFieldRepository fields,
             EventSessionRepository sessions,
@@ -69,7 +70,9 @@ public class TicketService {
             com.plink.ticket.schedule.ScheduleService schedule,
             com.plink.ticket.community.CommunityRepository community,
             com.plink.ticket.repository.FaceRepository faces,
+            RevenueService revenue,
             @Value("${plink.auth.base-url}") String baseUrl) {
+        this.revenue = revenue;
         this.schedule = schedule;
         this.faces = faces;
         this.community = community;
@@ -172,6 +175,9 @@ public class TicketService {
         Issued issued = transactions.execute(status -> {
             if (invitation != null) invitation.admit().run();
             Issued created = create(sessionId, email, seat, tier, rawPhone, values);
+            // What it sold for, as far as the event's price list says: a holder's guest
+            // comes free; anything else costs its tier's price, or the base price.
+            if (invitation != null) revenue.record(created.id, 0L); else revenue.applyListPrice(created.id);
             if (invitation != null) tickets.markInvited(created.id, invitation.inviterId(), invitation.name());
             // An invitee comes on the days the person who asked them comes.
             Long pass = invitation != null

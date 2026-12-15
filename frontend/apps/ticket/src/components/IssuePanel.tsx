@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { listPrice, won, type PriceList } from './Revenue';
 import QRCode from 'qrcode';
 import InfoTip from '@shared/components/InfoTip';
 import ConfirmDialog from '@shared/components/ConfirmDialog';
@@ -15,6 +16,8 @@ export interface IssueInput {
   email: string; phone: string; values: Record<string, string>; notify: boolean;
   /** The pass the ticket is for; null admits every day. */
   pass: number | null;
+  /** What it sold for, when not the price list's; null leaves it to the list. */
+  price: number | null;
 }
 
 /** "DAY 1, DAY 3", or 전 일정, for a pass. */
@@ -30,10 +33,12 @@ export function passDays(pass: PassRow | null | undefined, days: ScheduleDay[]):
  */
 export default function IssuePanel({
   session, fields, takenSeats, counts, busy, mode, onMode, issued, onIssue, onContinue, onBulk, onMail, checkTaken, onShowTickets,
-  passes = [], days = [],
+  passes = [], days = [], prices = null,
 }: {
   session: SessionRow;
   fields: TicketFieldRow[];
+  /** The event's price list, which an issued ticket is recorded at unless told otherwise. */
+  prices?: PriceList | null;
   /** The event's passes, when it runs over days and sells some of them. */
   passes?: PassRow[];
   days?: ScheduleDay[];
@@ -101,10 +106,10 @@ export default function IssuePanel({
       <div role="tabpanel" id="issue-panel-single" aria-labelledby="issue-tab-single" hidden={mode !== 'single'}>
         {issued
           ? <IssueDone issued={issued} fields={fields} onContinue={onContinue} onShowTickets={onShowTickets} />
-          : <SingleForm fields={fields} takenSeats={takenSeats} busy={busy} onIssue={onIssue} passes={passes} days={days} />}
+          : <SingleForm fields={fields} takenSeats={takenSeats} busy={busy} onIssue={onIssue} passes={passes} days={days} prices={prices} />}
       </div>
       <div role="tabpanel" id="issue-panel-bulk" aria-labelledby="issue-tab-bulk" hidden={mode !== 'bulk'}>
-        <BulkIssue fields={fields} passes={passes} onBulk={onBulk} onMail={onMail} checkTaken={checkTaken} onShowTickets={() => onShowTickets()} />
+        <BulkIssue fields={fields} passes={passes} priced={prices != null && (prices.base != null || Object.keys(prices.tiers).length > 0)} onBulk={onBulk} onMail={onMail} checkTaken={checkTaken} onShowTickets={() => onShowTickets()} />
       </div>
     </div>
   );
@@ -135,11 +140,16 @@ function DownloadIcon() {
 }
 
 /** One ticket: the event's own fields, and whether the link goes out by mail. */
-function SingleForm({ fields, takenSeats, busy, onIssue, passes, days }: {
+function SingleForm({ fields, takenSeats, busy, onIssue, passes, days, prices }: {
   fields: TicketFieldRow[]; takenSeats: Set<string>; busy: boolean; onIssue: (input: IssueInput) => Promise<boolean>;
-  passes: PassRow[]; days: ScheduleDay[];
+  passes: PassRow[]; days: ScheduleDay[]; prices: PriceList | null;
 }) {
   const [notify, setNotify] = useState(true);
+  // The tier chosen so far, so the amount box can say what the price list would record.
+  const tierField = fields.find(field => field.kind === 'TIER');
+  const [tier, setTier] = useState('');
+  const [price, setPrice] = useState('');
+  const listed = listPrice(prices, tier || null);
   const [pass, setPass] = useState<number | null>(null);
   const chosen = passes.find(p => p.id === pass) ?? null;
   const [hasPhone, setHasPhone] = useState(false);
@@ -151,7 +161,9 @@ function SingleForm({ fields, takenSeats, busy, onIssue, passes, days }: {
     for (const [key, value] of data.entries()) {
       if (key.startsWith('field:') && String(value).trim()) values[key.slice(6)] = String(value).trim();
     }
-    void onIssue({ email: String(data.get('email') ?? ''), phone: String(data.get('phone') ?? ''), values, notify, pass });
+    const amount = price ? Number(price.replace(/,/g, '')) : null;
+    void onIssue({ email: String(data.get('email') ?? ''), phone: String(data.get('phone') ?? ''), values, notify, pass, price: amount })
+      .then(done => { if (done) setPrice(''); });
   }
 
   return (
@@ -160,6 +172,7 @@ function SingleForm({ fields, takenSeats, busy, onIssue, passes, days }: {
         onChange={event => {
           const target = event.target as unknown as HTMLInputElement;
           if (target.name === 'phone') setHasPhone(target.value.trim().length > 0);
+          if (tierField && target.name === `field:${tierField.label}`) setTier(target.value.trim());
         }}>
         <div className="issue-grid">
           <div className="field issue-wide">
@@ -197,6 +210,16 @@ function SingleForm({ fields, takenSeats, busy, onIssue, passes, days }: {
               )}
             </div>
           ))}
+          <div className="field issue-price">
+            <label htmlFor="ticket-price">입장료 <span className="issue-optional">
+              {listed != null ? `비워 두면 ${won(listed)}` : '선택 · 매출 보고서용'}</span></label>
+            <div className="amount-input">
+              <input id="ticket-price" inputMode="numeric" autoComplete="off" value={price}
+                placeholder={listed != null ? listed.toLocaleString() : '예: 15,000'}
+                onChange={event => { const digits = event.target.value.replace(/\D/g, '').slice(0, 9); setPrice(digits ? Number(digits).toLocaleString() : ''); }} />
+              <span>원</span>
+            </div>
+          </div>
           <div className="field issue-phone">
             <label htmlFor="ticket-phone">휴대폰 <span className="issue-optional">선택 · 문자로도 보내요</span></label>
             <input id="ticket-phone" name="phone" type="tel" inputMode="tel" autoComplete="off" placeholder="01012345678" />
@@ -338,9 +361,11 @@ export interface MailedResult { sent: number; skipped: Array<{ ticketId: number;
  * then what came of it - with the rows that did not go out ready to fix and upload again.
  * The validation and the request are BulkImport's; only the screens are arranged here.
  */
-function BulkIssue({ fields, passes, onBulk, onMail, checkTaken, onShowTickets }: {
+function BulkIssue({ fields, passes, priced = false, onBulk, onMail, checkTaken, onShowTickets }: {
   fields: TicketFieldRow[];
   passes: PassRow[];
+  /** The event has a price list, so an empty 입장료 cell is recorded at it. */
+  priced?: boolean;
   onBulk: (rows: Array<Record<string, string>>, notify: boolean) => Promise<ImportResult>;
   onMail: (ticketIds: number[]) => Promise<MailedResult>;
   checkTaken: (emails: string[]) => Promise<Set<string>>;
@@ -356,6 +381,8 @@ function BulkIssue({ fields, passes, onBulk, onMail, checkTaken, onShowTickets }
     { key: 'phone', label: '휴대폰', match: ['phone', '휴대폰', '전화', '연락처'] },
     // A pass by its name; an empty cell is an every-day ticket.
     ...(passes.length > 0 ? [{ key: '입장권 종류', label: '입장권 종류', match: ['입장권 종류', '종류', 'pass', '패스'] }] : []),
+    // What each person paid, for the revenue report; empty follows the event's price list.
+    { key: 'price', label: '입장료', match: ['입장료', '금액', '가격', '결제 금액', 'price', 'amount'] },
   ];
   const [step, setStep] = useState<Step>(1);
   const [text, setText] = useState('');
@@ -490,7 +517,7 @@ function BulkIssue({ fields, passes, onBulk, onMail, checkTaken, onShowTickets }
               ))}
             </ul>
             <p className="issue-columns-hint">
-              {tierField ? `${tierField.label}은 ${tierField.values.join(', ')} 중 하나. ` : ''}열 순서는 상관없어요.
+              {tierField ? `${tierField.label}은 ${tierField.values.join(', ')} 중 하나. ` : ''}입장료는 숫자로 적고, {priced ? '비워 두면 가격표대로 기록돼요' : '비워 두면 기록하지 않아요'}. 열 순서는 상관없어요.
             </p>
             <button type="button" className="btn-secondary issue-sample"
               onClick={() => downloadSample('입장권-발급-양식.csv', importFields)}><DownloadIcon />양식 내려받기</button>

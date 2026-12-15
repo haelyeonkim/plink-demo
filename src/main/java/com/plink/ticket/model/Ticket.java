@@ -29,6 +29,8 @@ public class Ticket {
     public Timestamp inviteResentAt;
     /** The days this ticket admits, by its pass; null admits every day of the event. */
     public Long passId;
+    /** What it sold for, as recorded; null when nothing was. */
+    public Long priceAmount;
 
     public boolean bound() { return "BOUND".equals(status); }
 

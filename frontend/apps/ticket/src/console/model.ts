@@ -42,6 +42,8 @@ export interface TicketRow {
   pass?: string | null;
   issuedToEmail: string; holderEmail: string | null; reissueCount: number;
   tier: string | null;
+  /** What it sold for, as recorded; null when nothing was. */
+  priceAmount?: number | null;
   inside: boolean; entryCount: number; reentryCount: number;
   lastEventAt: string | null; lastExitAt: string | null; insideSince: string | null;
   phone: string | null; deliveredVia: string | null;

@@ -71,7 +71,7 @@ public class ExportDatasets {
             pii("email", "이메일"), col("status", "상태"), col("redeemedAt", "사용 시각"), col("redeemedGate", "사용한 단말"))),
         new Dataset("TICKETS", "발급 · 등록 현황", "입장권 한 장에 한 줄", false, List.of(
             col("ticketRef", "입장권 번호"), pii("email", "받은 이메일"), pii("holderEmail", "등록한 이메일"),
-            pii("phone", "휴대폰"), col("tier", "등급"), col("seat", "좌석"), col("status", "상태"),
+            pii("phone", "휴대폰"), col("tier", "등급"), col("seat", "좌석"), col("price", "입장료"), col("status", "상태"),
             col("createdAt", "발급 시각"), col("boundAt", "등록 시각"), col("deliveredVia", "전달 방법"),
             col("invitedBy", "초대한 입장권"), col("entries", "입장 횟수"), col("firstEntry", "첫 입장"),
             col("lastExit", "마지막 퇴장"), extra("attributes", "추가 항목"))),
@@ -225,6 +225,8 @@ public class ExportDatasets {
                 row.put("phone", rs.getString("phone"));
                 row.put("tier", rs.getString("tier"));
                 row.put("seat", rs.getString("seat"));
+                long price = rs.getLong("price_amount");
+                row.put("price", rs.wasNull() ? "" : String.valueOf(price));
                 row.put("status", rs.getString("status"));
                 row.put("createdAt", time(rs.getTimestamp("created_at")));
                 row.put("boundAt", time(rs.getTimestamp("bound_at")));

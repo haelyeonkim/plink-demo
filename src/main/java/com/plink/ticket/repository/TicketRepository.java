@@ -52,6 +52,8 @@ public class TicketRepository {
         t.inviteResentAt = rs.getTimestamp("invite_resent_at");
         long pass = rs.getLong("pass_id");
         t.passId = rs.wasNull() ? null : pass;
+        long price = rs.getLong("price_amount");
+        t.priceAmount = rs.wasNull() ? null : price;
         return t;
     };
 
