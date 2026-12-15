@@ -200,8 +200,9 @@ public class LinkService {
 
     /** Whether a relay is configured at all, for the settings screen. */
     /** Records that this recipient opened their address, once. */
-    public void recordOpen(long linkId, long recipientId) {
-        linkViewRepository.saveInitialOpen(linkId, recipientId);
+    /** The first open of a recipient's address, under the masked address it went to, as a passkey open is. */
+    public void recordOpen(long linkId, LinkRecipient recipient) {
+        linkViewRepository.saveInitialOpen(linkId, recipient.id, com.plink.ticket.service.TicketService.mask(recipient.email));
     }
 
     public boolean mailConfigured() { return mail.configured(); }

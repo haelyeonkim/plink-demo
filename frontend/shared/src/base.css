@@ -1245,6 +1245,13 @@ select, .field select, select.artwork-status {
 .timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .timeline li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .timeline .cell-note { width: 100%; margin-left: 50px; }
+/* Rows that line up as columns, however long each row's time or label reads. */
+.timeline.timeline-cols { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); column-gap: 10px; row-gap: 8px; }
+.timeline.timeline-cols li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; flex-wrap: nowrap; }
+.timeline.timeline-cols li > * { min-width: 0; }
+.timeline.timeline-cols .muted { font-variant-numeric: tabular-nums; }
+.timeline.timeline-cols .pill { justify-self: start; }
+.timeline.timeline-cols li > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ticket-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid #eef0f5; padding-top: 12px; }
 .ticket-detail-actions .btn-secondary { width: auto; margin: 0; padding: 8px 12px; font-size: 13px; }
 .ticket-detail-danger { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid #eef0f5; padding-top: 12px; }

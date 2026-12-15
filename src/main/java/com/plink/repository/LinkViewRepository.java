@@ -17,6 +17,7 @@ public class LinkViewRepository {
         LinkView view = new LinkView();
         view.setId(rs.getLong("id"));
         view.setLinkId(rs.getLong("link_id"));
+        view.setRecipientId(rs.getObject("recipient_id", Long.class));
         view.setViewerName(rs.getString("viewer_name"));
         view.setViewedAt(rs.getTimestamp("viewed_at"));
         view.setEventType(rs.getString("event_type"));
@@ -54,10 +55,10 @@ public class LinkViewRepository {
      * the same person finding the message again, and a row per refresh would bury the
      * one fact the sender wants: it arrived.
      */
-    public void saveInitialOpen(Long linkId, Long recipientId) {
+    public void saveInitialOpen(Long linkId, Long recipientId, String viewerName) {
         Integer seen = jdbc.queryForObject(
             "SELECT COUNT(*) FROM link_view WHERE recipient_id = ? AND event_type = 'INITIAL_OPEN'",
             Integer.class, recipientId);
-        if (seen == null || seen == 0) save(linkId, recipientId, null, "INITIAL_OPEN");
+        if (seen == null || seen == 0) save(linkId, recipientId, viewerName, "INITIAL_OPEN");
     }
 }

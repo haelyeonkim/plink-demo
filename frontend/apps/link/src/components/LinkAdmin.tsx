@@ -391,7 +391,7 @@ export default function LinkAdmin() {
                   <div className="console-table-box flat">
                     <table className="console-table">
                       <thead>
-                        <tr><th>수신자</th><th>무슨 일</th><th>시각</th><th>경과</th></tr>
+                        <tr><th>수신자</th><th>구분</th><th>시각</th><th>경과</th></tr>
                       </thead>
                       <tbody>
                         {detail.views.map((view, index) => {
@@ -399,8 +399,8 @@ export default function LinkAdmin() {
                           const opened = view.eventType === 'INITIAL_OPEN';
                           return (
                             <tr key={index}>
-                              <td data-label="수신자">{view.viewerName || (opened ? '-' : '수신자')}</td>
-                              <td data-label="무슨 일">
+                              <td data-label="수신자">{view.viewerName || <span className="muted">삭제된 수신자</span>}</td>
+                              <td data-label="구분">
                                 <span className={`pill pill-${opened ? 'wait' : 'ok'}`}>
                                   {opened ? '링크 열림' : '패스키 인증'}
                                 </span>

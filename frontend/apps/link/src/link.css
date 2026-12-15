@@ -1443,7 +1443,8 @@ select.artwork-status {
 .ft-flow-icon svg { width: 24px; height: 24px; }
 .ft-flow li b { display: block; font-size: 18px; letter-spacing: -0.02em; }
 .ft-flow li small { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
-.ft-flow-dot { position: absolute; top: 47px; left: calc(100% - 4px); width: 24px; height: 2px; background: repeating-linear-gradient(90deg, var(--blue) 0 4px, transparent 4px 8px); z-index: 1; }
+/* Spans only the gap between two steps, never reaching into either card. */
+.ft-flow-dot { position: absolute; top: 47px; left: 100%; width: 16px; height: 2px; background: repeating-linear-gradient(90deg, var(--blue) 0 4px, transparent 4px 8px); z-index: 1; }
 @media (max-width: 860px) { .ft-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ft-flow li:nth-child(2) .ft-flow-dot, .ft-flow-dot { display: none; } }
 @media (max-width: 480px) { .ft-flow { grid-template-columns: 1fr; } }
 

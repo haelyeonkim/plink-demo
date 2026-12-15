@@ -225,7 +225,13 @@ class LinkRecipientTest {
         mvc.perform(get("/api/links/" + linkId).session(session))
             .andExpect(jsonPath("$.views.length()").value(1))
             .andExpect(jsonPath("$.views[0].eventType").value("INITIAL_OPEN"))
-            .andExpect(jsonPath("$.views[0].viewerName").doesNotExist());
+            // Whose address it was, masked as a passkey open is.
+            .andExpect(jsonPath("$.views[0].viewerName").value(com.plink.ticket.service.TicketService.mask("kim@example.com")));
+
+        // An open recorded before opens carried a name still says whose it was.
+        jdbc.update("UPDATE link_view SET viewer_name = NULL WHERE link_id = ?", linkId);
+        mvc.perform(get("/api/links/" + linkId).session(session))
+            .andExpect(jsonPath("$.views[0].viewerName").value(com.plink.ticket.service.TicketService.mask("kim@example.com")));
     }
 
     @Test void aDeletedAddressStopsResolving() throws Exception {
