@@ -33,10 +33,11 @@ public class LinkController {
     private final ArtworkDeliveryService artworkDeliveries;
     private final ZoneId venueZone;
     private final com.plink.ticket.service.PasskeyClaim claim;
+    private final com.plink.service.PasskeyService passkeys;
 
     public LinkController(LinkService linkService, LinkAddresses addresses,
             com.plink.repository.ContentRepository contents, ArtworkDeliveryService artworkDeliveries,
-            com.plink.ticket.service.PasskeyClaim claim,
+            com.plink.ticket.service.PasskeyClaim claim, com.plink.service.PasskeyService passkeys,
             @Value("${plink.ticket.venue-zone:Asia/Seoul}") String venueZone) {
         this.linkService = linkService;
         this.addresses = addresses;
@@ -44,6 +45,7 @@ public class LinkController {
         this.artworkDeliveries = artworkDeliveries;
         this.venueZone = ZoneId.of(venueZone);
         this.claim = claim;
+        this.passkeys = passkeys;
     }
 
     private static final int MAX_TITLE = 50;
@@ -329,7 +331,7 @@ public class LinkController {
 
     @GetMapping({ "/s/{shortCode}", "/s/{slug}/{shortCode}" })
     public ResponseEntity<Map<String, Object>> accessLink(@PathVariable String shortCode,
-            @PathVariable(required = false) String slug) {
+            @PathVariable(required = false) String slug, jakarta.servlet.http.HttpServletRequest request) {
         Optional<LinkRecipient> optRecipient = linkService.recipientByCode(shortCode);
         if (!optRecipient.isPresent()) {
             return ResponseEntity.notFound().build();
@@ -372,6 +374,9 @@ public class LinkController {
         body.put("claimed", recipient.claimed());
         // Whoever opens the address sees only who it was meant for, never the full address.
         body.put("issuedTo", com.plink.ticket.service.TicketService.mask(recipient.email));
+        // Material of an invitation this session's passkey just opened: the page opens it
+        // without asking for the same passkey again.
+        if (!recipient.revoked() && passkeys.granted(recipient, link, request.getSession(false))) body.put("granted", true);
         return ResponseEntity.ok(body);
     }
 

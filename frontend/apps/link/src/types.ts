@@ -174,6 +174,8 @@ export interface AccessInfo {
   /** Whether the visitor still has to prove which address this was sent to. */
   /** For an unclaimed link, which way to offer first; only a hint, the passkey decides. */
   suggest?: 'new' | 'existing';
+  /** The material of an invitation this browser's passkey just opened: no second ceremony. */
+  granted?: boolean;
   expiresAt?: string | null;
   maxViews?: number;
   viewCount?: number;

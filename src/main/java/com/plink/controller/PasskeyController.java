@@ -23,6 +23,12 @@ public class PasskeyController {
         return service.start(code, body.get("password"), body.get("choice"), request.getRemoteAddr(), session);
     }
 
+    /** Opens without a ceremony, when this session's invitation passkey already stands for the person. */
+    @PostMapping("/session")
+    public Map<String, Object> session(@PathVariable String code, HttpSession session) {
+        return service.openGranted(code, session);
+    }
+
     @PostMapping("/finish")
     public Map<String, Object> finish(@PathVariable String code, @RequestBody JsonNode credential,
             HttpSession session) {

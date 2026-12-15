@@ -3,7 +3,7 @@ import Icon from '@shared/components/Icon';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { accessLink } from '../api';
-import { openWithPasskey, PasskeyCeremonyError, passkeyError, supportsPasskeys, type Opened } from '../passkey';
+import { openGranted, openWithPasskey, PasskeyCeremonyError, passkeyError, supportsPasskeys, type Opened } from '../passkey';
 import ClaimConsent from '@shared/components/ClaimConsent';
 import { alreadyOnDevice, preferredChoice, rememberPasskey, type ClaimChoice } from '@shared/passkeyClaim';
 import ContentView from './ContentView';
@@ -31,12 +31,18 @@ export default function AccessLink() {
   useEffect(() => {
     let active = true;
     setInfo(null); setOpened(null); setError(''); setLoading(true); setPassword(''); setAgreed(false);
-    accessLink(shortCode, slug).then(data => {
+    accessLink(shortCode, slug).then(async data => {
       if (!active) return;
-      setInfo(data);
       // An address handed out before issuers had their own segment still works; move
       // the visitor onto the canonical one so what they see is what they were sent.
-      if (!slug && data.issuer && data.path) navigate(data.path, { replace: true });
+      if (!slug && data.issuer && data.path) { setInfo(data); navigate(data.path, { replace: true }); return; }
+      // The material of an invitation this session's passkey has just opened: open it
+      // without asking for the same passkey again. Refused, the page asks as usual.
+      if (data.granted && !data.expired && !data.exhausted) {
+        try { const result = await openGranted(shortCode, slug); if (active) setOpened(result); }
+        catch { /* fall back to the passkey */ }
+      }
+      if (active) setInfo(data);
     })
       .catch(() => { if (active) setError('링크를 찾을 수 없어요. 전달받은 주소를 확인해 주세요.'); })
       .finally(() => { if (active) setLoading(false); });

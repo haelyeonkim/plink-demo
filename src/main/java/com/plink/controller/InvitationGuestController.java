@@ -34,9 +34,14 @@ public class InvitationGuestController {
         this.claim = claim;
     }
 
-    /** Only what the page needs before the passkey: whose it is, and which ceremony to offer. */
+    /**
+     * What the page needs before the passkey: whose it is, and which ceremony to offer. Once
+     * the guest's passkey has opened it in this browser session, the invitation itself too,
+     * so coming back to the page does not ask again.
+     */
     @GetMapping
-    public ResponseEntity<Map<String, Object>> info(@PathVariable String code, @PathVariable(required = false) String slug) {
+    public ResponseEntity<Map<String, Object>> info(@PathVariable String code, @PathVariable(required = false) String slug,
+            HttpServletRequest request) {
         Optional<InvitationGuest> found = invitations.guestByCode(code);
         Optional<Invitation> invitation = found.flatMap(guest -> invitations.find(guest.invitationId));
         if (found.isEmpty() || invitation.isEmpty() || !addresses.matchesOwner(invitation.get().ownerSub, slug)) {
@@ -52,6 +57,9 @@ public class InvitationGuestController {
         body.put("revoked", guest.revoked());
         body.put("issuer", addresses.slugForOwner(invitation.get().ownerSub).orElse(null));
         body.put("path", invitations.path(invitation.get(), guest));
+        if (!guest.revoked() && guest.claimed() && invitations.isGranted(request.getSession(false), guest.id)) {
+            body.put("invitation", invitations.forGuest(invitation.get(), guest));
+        }
         return ResponseEntity.ok(body);
     }
 

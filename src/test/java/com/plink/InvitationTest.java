@@ -50,6 +50,7 @@ class InvitationTest {
     @Autowired InvitationGuestRepository guests;
     @Autowired LinkRecipientRepository recipients;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.plink.ticket.repository.HolderRepository holders;
 
     private static final String EMAIL = "invites@example.com";
     private static final String PASSWORD = "a-long-enough-password";
@@ -259,6 +260,58 @@ class InvitationTest {
                 .contentType("application/json").content("{\"originalUrl\":\"https://example.com/x\",\"title\":\"남의 것\"}"))
             .andExpect(status().isCreated())).get("id").asLong();
         create("{\"eventTitle\":\"새 행사\",\"linkId\":" + theirs + "}").andExpect(status().isBadRequest());
+    }
+
+    /** The passkey of a person who has just proven this guest's address, as the real ceremony leaves it. */
+    private MockHttpSession provenBy(String code, String email) {
+        var guest = guests.findByCode(code).orElseThrow();
+        long holder = holders.create(email, java.util.UUID.randomUUID().toString());
+        guests.bindIfUnclaimed(guest.id, holder);
+        var bound = guests.findById(guest.id).orElseThrow();
+        invitations.boundTo(bound, holder);
+        MockHttpSession browser = new MockHttpSession();
+        invitations.granted(browser, bound);
+        return browser;
+    }
+
+    @Test void anOpenedInvitationAndItsMaterialDoNotAskForThePasskeyAgain() throws Exception {
+        long linkId = json(mvc.perform(post("/api/links").session(session).with(csrf()).contentType("application/json")
+                .content("{\"originalUrl\":\"https://example.com/doc\",\"title\":\"제안서\"}"))
+            .andExpect(status().isCreated())).get("id").asLong();
+        long id = invitation(",\"linkId\":" + linkId);
+        String code = codeOf(addGuest(id, "again@example.com"));
+        String material = recipients.findByLink(linkId).get(0).shortCode;
+
+        // Another browser, or none at all, sees only what the page needs before the passkey.
+        JsonNode stranger = json(mvc.perform(get("/api/links/i/" + code)).andExpect(status().isOk()));
+        assertTrue(stranger.get("invitation") == null, stranger.toString());
+        JsonNode link = json(mvc.perform(get("/api/links/s/" + material)).andExpect(status().isOk()));
+        assertTrue(link.get("granted") == null, link.toString());
+        mvc.perform(post("/api/links/s/" + material + "/passkey/session").session(new MockHttpSession()).with(csrf()))
+            .andExpect(status().isForbidden());
+
+        // Coming back to the page in the browser that opened it shows the invitation again.
+        MockHttpSession browser = provenBy(code, "again@example.com");
+        JsonNode back = json(mvc.perform(get("/api/links/i/" + code).session(browser)).andExpect(status().isOk()));
+        assertEquals("2027 봄 프리뷰", back.get("invitation").get("eventTitle").asText());
+        assertEquals("제안서", back.get("invitation").get("material").get("title").asText());
+
+        // Its material opens in that browser without a second ceremony, and counts as an open.
+        link = json(mvc.perform(get("/api/links/s/" + material).session(browser)).andExpect(status().isOk()));
+        assertTrue(link.get("granted").asBoolean(), link.toString());
+        JsonNode opened = json(mvc.perform(post("/api/links/s/" + material + "/passkey/session").session(browser).with(csrf()))
+            .andExpect(status().isOk()));
+        assertEquals("https://example.com/doc", opened.get("originalUrl").asText());
+        assertEquals(1, jdbc.queryForObject("SELECT view_count FROM protected_link WHERE id = ?", Integer.class, linkId));
+
+        // Switched off, neither opens on the session any more.
+        long guestId = guests.findByCode(code).orElseThrow().id;
+        mvc.perform(post("/api/links/invitations/" + id + "/guests/" + guestId + "/status").session(session).with(csrf())
+                .contentType("application/json").content("{\"revoked\":true}")).andExpect(status().isOk());
+        back = json(mvc.perform(get("/api/links/i/" + code).session(browser)).andExpect(status().isOk()));
+        assertTrue(back.get("invitation") == null, back.toString());
+        mvc.perform(post("/api/links/s/" + material + "/passkey/session").session(browser).with(csrf()))
+            .andExpect(status().isGone());
     }
 
     @Test void firstComeConfirmsUpToTheCapacityAndMailsWhoeverMovesUp() throws Exception {
