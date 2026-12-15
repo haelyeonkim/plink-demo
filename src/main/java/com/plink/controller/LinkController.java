@@ -126,10 +126,17 @@ public class LinkController {
         ProtectedLink link = owned(id, user);
         Map<String, Object> body = toSummary(link);
 
+        // Opens recorded before they carried a name still say whose address it was, while
+        // that recipient is there to ask.
+        Map<Long, String> whose = new java.util.HashMap<Long, String>();
+        for (LinkRecipient recipient : linkService.recipients(id)) {
+            whose.put(recipient.id, com.plink.ticket.service.TicketService.mask(recipient.email));
+        }
         List<Map<String, Object>> views = new ArrayList<Map<String, Object>>();
         for (LinkView v : linkService.getViews(id)) {
             Map<String, Object> vm = new LinkedHashMap<String, Object>();
-            vm.put("viewerName", v.getViewerName());
+            vm.put("viewerName", v.getViewerName() != null ? v.getViewerName()
+                : v.getRecipientId() == null ? null : whose.get(v.getRecipientId()));
             vm.put("viewedAt", v.getViewedAt());
             vm.put("eventType", v.getEventType());
             views.add(vm);
@@ -348,7 +355,7 @@ public class LinkController {
         }
         // Opening the address is itself worth recording: it tells the sender the message
         // arrived, which the passkey event alone cannot.
-        linkService.recordOpen(link.getId(), recipient.id);
+        linkService.recordOpen(link.getId(), recipient);
         // Every open, not only the first one the table above keeps.
         ActivityLog.emit(Activity.of(Activity.LINK, "link.opened").summary(link.getTitle())
             .actor("ANON", null, recipient.email).put("link", link.getId()).put("recipient", recipient.id)

@@ -16,6 +16,11 @@ public class LinkView {
     public Long getLinkId() { return linkId; }
     public void setLinkId(Long linkId) { this.linkId = linkId; }
 
+    /** Whose address it was; null once that recipient has been deleted. */
+    private Long recipientId;
+    public Long getRecipientId() { return recipientId; }
+    public void setRecipientId(Long recipientId) { this.recipientId = recipientId; }
+
     public String getViewerName() { return viewerName; }
     public void setViewerName(String viewerName) { this.viewerName = viewerName; }
 

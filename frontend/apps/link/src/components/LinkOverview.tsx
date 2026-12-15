@@ -93,14 +93,14 @@ export default function LinkOverview({ detail }: { detail: LinkDetail }) {
             <Link to="?tab=views">전체 기록</Link>
           </div>
           {detail.views.length === 0 ? <p className="console-none">아직 열람 기록이 없어요.</p> : (
-            <ul className="timeline">
+            <ul className="timeline timeline-cols">
               {detail.views.slice(0, 6).map((view, index) => {
                 const opened = view.eventType === 'INITIAL_OPEN';
                 return (
                   <li key={index}>
                     <span className="muted">{ago(view.viewedAt)}</span>
                     <span className={`pill pill-${opened ? 'wait' : 'ok'}`}>{opened ? '링크 열림' : '패스키 인증'}</span>
-                    <span>{view.viewerName || '수신자'}</span>
+                    <span>{view.viewerName || '삭제된 수신자'}</span>
                   </li>
                 );
               })}
