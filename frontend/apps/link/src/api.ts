@@ -4,7 +4,7 @@ import type {
   ProtectedLink, LinkDetail, AccessInfo, CreateLinkRequest, LinkRecipient,
   ContentSummary, ContentDocument, ExhibitionBody, ContentImportResult, ArtworkRecord,
   ArtworkDeliveryRequest, ArtworkDelivery, InvitationSummary, InvitationDetail, InvitationGuest, InvitationRequest,
-  OwnedInvitation, RecipientInvitation, Rsvp,
+  OwnedInvitation, RecipientInvitation, Rsvp, SavedInvitation,
 } from './types';
 
 const BASE = '/api/links';
@@ -186,7 +186,7 @@ export async function fetchInvitation(id: number): Promise<InvitationDetail> {
 }
 
 /** Writes a new invitation, or changes the one with this id. */
-export async function saveInvitation(id: number | null, req: InvitationRequest): Promise<OwnedInvitation> {
+export async function saveInvitation(id: number | null, req: InvitationRequest): Promise<SavedInvitation> {
   const res = await mutate(id == null ? INVITES : `${INVITES}/${id}`, {
     method: id == null ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req),
   });

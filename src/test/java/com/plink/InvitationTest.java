@@ -314,6 +314,55 @@ class InvitationTest {
             .andExpect(status().isGone());
     }
 
+    @Test void aChangeIsMailedToGuestsOnlyWhenAskedAndOnlyWhatChanged() throws Exception {
+        long id = invitation("");
+        String starts = json(mvc.perform(get("/api/links/invitations/" + id).session(session))).get("invitation").get("startsAt").asText();
+        String still = "still-" + System.nanoTime() + "@example.com";
+        String gone = "gone-" + System.nanoTime() + "@example.com";
+        addGuest(id, still);
+        long goneId = guests.findByCode(codeOf(addGuest(id, gone))).orElseThrow().id;
+        mvc.perform(post("/api/links/invitations/" + id + "/guests/" + goneId + "/status").session(session).with(csrf())
+                .contentType("application/json").content("{\"revoked\":true}")).andExpect(status().isOk());
+        String same = "{\"eventTitle\":\"2027 봄 프리뷰\",\"startsAt\":\"" + starts + "\",\"message\":\"오셔서 먼저 보세요.\",";
+
+        // Not asked: saved, nobody mailed.
+        mailbox.clear();
+        JsonNode quiet = json(update(id, same + "\"place\":\"한남 갤러리\"}").andExpect(status().isOk()));
+        assertTrue(quiet.get("changed").asBoolean());
+        assertEquals(0, quiet.get("notified").asInt());
+        assertTrue(mailbox.sent.isEmpty(), "알리지 않기로 했으면 메일이 나가면 안 됩니다");
+
+        // Asked: everyone still invited hears what changed, and only that.
+        JsonNode told = json(update(id, same + "\"place\":\"성수 갤러리\",\"fee\":\"무료\",\"notifyGuests\":true}")
+            .andExpect(status().isOk()));
+        assertEquals(1, told.get("notified").asInt());
+        assertEquals(0, told.get("notifyFailed").asInt());
+        assertEquals(1, mailbox.sent.size(), "비활성화한 분에게는 보내지 않아야 합니다");
+        String[] mail = mailbox.sent.get(0);
+        assertEquals(still, mail[0]);
+        assertEquals("[2027 봄 프리뷰] 초대장 내용이 바뀌었어요", mail[1]);
+        assertTrue(mail[2].contains("- 장소: 한남 갤러리 → 성수 갤러리"), mail[2]);
+        assertTrue(mail[2].contains("- 요금: 없음 → 무료"), mail[2]);
+        assertTrue(!mail[2].contains("행사 이름") && !mail[2].contains("일시:"), mail[2]);
+        assertTrue(mail[2].contains("/i/"), mail[2]);
+
+        // Asked, but nothing a guest sees changed: no mail.
+        mailbox.clear();
+        JsonNode unchanged = json(update(id, same + "\"place\":\"성수 갤러리\",\"fee\":\"무료\",\"notifyGuests\":true}")
+            .andExpect(status().isOk()));
+        assertTrue(!unchanged.get("changed").asBoolean());
+        assertTrue(mailbox.sent.isEmpty());
+
+        // A mail that does not go is counted, and the change still stands.
+        mailbox.refuse = true;
+        JsonNode failed = json(update(id, same + "\"place\":\"성수 갤러리\",\"fee\":\"5,000원\",\"notifyGuests\":true}")
+            .andExpect(status().isOk()));
+        assertEquals(0, failed.get("notified").asInt());
+        assertEquals(1, failed.get("notifyFailed").asInt());
+        assertEquals("5,000원", failed.get("fee").asText());
+        mailbox.clear();
+    }
+
     @Test void firstComeConfirmsUpToTheCapacityAndMailsWhoeverMovesUp() throws Exception {
         String startsAt = future(10);
         long id = json(create("{\"eventTitle\":\"선착순 행사\",\"startsAt\":\"" + startsAt

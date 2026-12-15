@@ -4,7 +4,7 @@ import FormHead from '@shared/components/FormHead';
 import InvitationCard from './InvitationCard';
 import { deadlineInstant, fetchInvitation, fetchLinks, saveInvitation } from '../api';
 import { useAuth } from '@shared/auth';
-import type { ProtectedLink } from '../types';
+import type { ProtectedLink, SavedInvitation } from '../types';
 import { ADMISSION_LABEL, NOTICE_PRESETS, mapUrl, type Admission } from '../invitationNotices';
 
 /** An instant as a datetime-local input shows it, in this browser's zone. */
@@ -23,6 +23,19 @@ type Draft = typeof EMPTY;
  * 초대장 만들기 / 초대장 수정: its own page, on the same frame as 링크 추가. An invitation
  * stands on its own; a protected link can go along with it as material.
  */
+/** What the list says after a save: made, saved, and - when asked - how telling the guests went. */
+function savedNotice(editing: boolean, asked: boolean, saved: SavedInvitation): string {
+  if (!editing) return '초대장을 만들었어요. 이제 받는 분을 추가해 보내 주세요.';
+  if (!asked) return '초대장을 저장했어요. 받은 분께 따로 알리지 않았어요.';
+  if (saved.changed === false) return '바뀐 내용이 없어서 알림 메일을 보내지 않았어요.';
+  const failed = saved.notifyFailed ?? 0;
+  if (failed > 0) {
+    const sent = saved.notified ?? 0;
+    return `초대장을 저장했어요. ${sent > 0 ? `변경 알림 메일 ${sent}건을 보냈고, ${failed}건은` : `변경 알림 메일 ${failed}건을`} 보내지 못했어요. 메일 설정을 확인하거나 받는 분께 직접 알려 주세요.`;
+  }
+  return `초대장을 저장하고, 받은 분 ${saved.notified ?? 0}명에게 변경 알림 메일을 보냈어요.`;
+}
+
 export default function InviteEdit() {
   const { inviteId: param } = useParams();
   const editing = param !== undefined;
@@ -44,6 +57,9 @@ export default function InviteEdit() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Guests still invited, who a change could be mailed to; whether to mail them is asked each time.
+  const [invited, setInvited] = useState(0);
+  const [notifyGuests, setNotifyGuests] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -54,6 +70,7 @@ export default function InviteEdit() {
         setLinks(all);
         if (detail) {
           const invitation = detail.invitation;
+          setInvited(detail.guests.filter(guest => !guest.revoked).length);
           const draft = {
             eventTitle: invitation.eventTitle, startsAt: localInput(invitation.startsAt), place: invitation.place ?? '',
             message: invitation.message ?? '', replyBy: localInput(invitation.replyBy),
@@ -108,10 +125,9 @@ export default function InviteEdit() {
         startsAt: deadlineInstant(form.startsAt), replyBy: deadlineInstant(form.replyBy),
         duration: form.duration, fee: form.fee, contact: form.contact, admission, capacity: capacity ?? null,
         notices, linkId: material === '' ? null : material,
+        notifyGuests: editing && invited > 0 && notifyGuests,
       });
-      navigate(`/links/invites?open=${saved.id}`, { state: {
-        notice: editing ? '초대장을 저장했어요. 이미 보낸 메일은 다시 나가지 않아요.' : '초대장을 만들었어요. 이제 받는 분을 추가해 보내 주세요.',
-      } });
+      navigate(`/links/invites?open=${saved.id}`, { state: { notice: savedNotice(editing, notifyGuests && invited > 0, saved) } });
     } catch (err) {
       setError(err instanceof Error ? err.message : '저장하지 못했어요.');
       setBusy(false);
@@ -240,6 +256,15 @@ export default function InviteEdit() {
         </div>
         {error && <p className="error-text" role="alert">{error}</p>}
         <div className="form-submit">
+          <div className="form-submit-note">
+            {editing && invited > 0 && (
+              <label className="form-check">
+                <input type="checkbox" checked={notifyGuests} disabled={busy}
+                  onChange={event => setNotifyGuests(event.target.checked)} />
+                받은 분 {invited}명에게 변경 사항을 메일로 알리기
+              </label>
+            )}
+          </div>
           <div className="form-submit-buttons">
             <Link className="btn-secondary" to="/links/invites">취소</Link>
             <button className="btn-primary" type="submit" disabled={busy}>{busy ? '저장하고 있어요…' : editing ? '저장' : '초대장 만들기'}</button>
