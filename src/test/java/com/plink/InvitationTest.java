@@ -363,6 +363,89 @@ class InvitationTest {
         mailbox.clear();
     }
 
+    private ResultActions issueTickets(long id, String body) throws Exception {
+        return mvc.perform(post("/api/links/invitations/" + id + "/tickets").session(session).with(csrf())
+            .contentType("application/json").content(body));
+    }
+
+    private String ticketOf(long id, String email) throws Exception {
+        for (JsonNode row : json(mvc.perform(get("/api/links/invitations/" + id).session(session))).get("guests")) {
+            if (row.get("email").asText().equals(email)) return row.get("ticket").isNull() ? null : row.get("ticket").asText();
+        }
+        throw new AssertionError("no guest " + email);
+    }
+
+    @Test void confirmedGuestsAreIssuedEntryTicketsOnTheOrganisersWord() throws Exception {
+        long id = invitation(",\"admission\":\"FIRST_COME\",\"capacity\":1");
+        String first = "first-" + System.nanoTime() + "@example.com", second = "second-" + System.nanoTime() + "@example.com";
+        String firstCode = codeOf(addGuest(id, first)), secondCode = codeOf(addGuest(id, second));
+        MockHttpSession a = openedBy(firstCode), b = openedBy(secondCode);
+        answer(a, firstCode, "ATTENDING").andExpect(status().isOk());
+        answer(b, secondCode, "ATTENDING").andExpect(status().isOk());
+
+        // Nothing to issue on until an event is chosen or made.
+        issueTickets(id, "{}").andExpect(status().isBadRequest());
+
+        // A new event from the invitation itself: only the confirmed guest gets a ticket.
+        mailbox.clear();
+        JsonNode run = json(issueTickets(id, "{\"createEvent\":true}").andExpect(status().isOk()));
+        assertEquals("2027 봄 프리뷰", run.get("sessionName").asText());
+        assertEquals(1, run.get("issued").asInt());
+        assertEquals("ISSUED", ticketOf(id, first));
+        assertEquals(null, ticketOf(id, second));
+        assertEquals(1, mailbox.sent.size());
+        assertEquals(first, mailbox.sent.get(0)[0]);
+        assertEquals("[2027 봄 프리뷰] 입장권이 발급되었어요", mailbox.sent.get(0)[1]);
+        JsonNode detail = json(mvc.perform(get("/api/links/invitations/" + id).session(session)));
+        assertEquals(run.get("sessionId").asLong(), detail.get("invitation").get("ticketSessionId").asLong());
+
+        // The guest finds their ticket on the invitation.
+        JsonNode seen = json(answer(a, firstCode, "ATTENDING").andExpect(status().isOk()));
+        assertTrue(seen.get("ticket").get("url").asText().contains("/tickets/" + run.get("sessionId").asLong() + "/"), seen.toString());
+
+        // Pressing again issues nothing twice.
+        assertEquals(0, json(issueTickets(id, "{}").andExpect(status().isOk())).get("issued").asInt());
+        // Nor can the event change under tickets already out.
+        issueTickets(id, "{\"createEvent\":true}").andExpect(status().isBadRequest());
+
+        // Saying no switches the ticket off; whoever moves up is issued on the next press.
+        answer(a, firstCode, "DECLINED").andExpect(status().isOk());
+        assertEquals("REVOKED", ticketOf(id, first));
+        assertTrue(json(answer(a, firstCode, "DECLINED")).get("ticket").isNull());
+        JsonNode next = json(issueTickets(id, "{\"notify\":false}").andExpect(status().isOk()));
+        assertEquals(1, next.get("issued").asInt());
+        assertEquals("ISSUED", ticketOf(id, second));
+
+        // A guest switched off loses the ticket, and gets the same one back once on again.
+        long secondId = guests.findByCode(secondCode).orElseThrow().id;
+        String status = "/api/links/invitations/" + id + "/guests/" + secondId + "/status";
+        mvc.perform(post(status).session(session).with(csrf()).contentType("application/json").content("{\"revoked\":true}"))
+            .andExpect(status().isOk());
+        assertEquals("REVOKED", ticketOf(id, second));
+        mvc.perform(post(status).session(session).with(csrf()).contentType("application/json").content("{\"revoked\":false}"))
+            .andExpect(status().isOk());
+        assertEquals(1, json(issueTickets(id, "{}").andExpect(status().isOk())).get("restored").asInt());
+        assertEquals("ISSUED", ticketOf(id, second));
+
+        // Removing the guest switches their ticket off for good.
+        long ticketId = guests.findById(secondId).orElseThrow().ticketId;
+        mvc.perform(delete("/api/links/invitations/" + id + "/guests/" + secondId).session(session).with(csrf()))
+            .andExpect(status().isNoContent());
+        assertEquals("REVOKED", jdbc.queryForObject("SELECT status FROM ticket WHERE id = ?", String.class, ticketId));
+    }
+
+    @Test void issuingTicketsTakesTheTicketScope() throws Exception {
+        String email = "links-only-" + System.nanoTime() + "@example.com";
+        accounts.create(email, PASSWORD, null, true, false, false);
+        MockHttpSession linksOnly = signedIn(email);
+        long id = json(mvc.perform(post("/api/links/invitations").session(linksOnly).with(csrf())
+                .contentType("application/json").content("{\"eventTitle\":\"링크만\",\"startsAt\":\"" + future(5) + "\"}"))
+            .andExpect(status().isCreated())).get("id").asLong();
+        mvc.perform(post("/api/links/invitations/" + id + "/tickets").session(linksOnly).with(csrf())
+                .contentType("application/json").content("{\"createEvent\":true}"))
+            .andExpect(status().isForbidden());
+    }
+
     @Test void firstComeConfirmsUpToTheCapacityAndMailsWhoeverMovesUp() throws Exception {
         String startsAt = future(10);
         long id = json(create("{\"eventTitle\":\"선착순 행사\",\"startsAt\":\"" + startsAt

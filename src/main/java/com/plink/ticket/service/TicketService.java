@@ -110,6 +110,17 @@ public class TicketService {
         return baseUrl + "/tickets/" + sessionId + "/" + token;
     }
 
+    /**
+     * The ticket's own link, from the token kept sealed for it - what an invitation shows
+     * the guest it was issued to. Empty for a ticket switched off or one whose link cannot
+     * be recovered.
+     */
+    public java.util.Optional<String> linkFor(Ticket ticket) {
+        if (ticket.revoked() || ticket.tokenCipher == null) return java.util.Optional.empty();
+        String token = cipher.open(ticket.tokenCipher);
+        return token == null ? java.util.Optional.empty() : java.util.Optional.of(urlFor(ticket.sessionId, token));
+    }
+
     public Map<String, Object> issue(long sessionId, String email, String seat, String tier) {
         return issue(sessionId, email, seat, tier, null);
     }

@@ -257,3 +257,29 @@ export async function replyInvitation(code: string, slug: string | undefined, an
   if (!res.ok) throw await reason(res, '응답을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.');
   return res.json();
 }
+
+/** A ticket event an invitation can issue entry tickets on. */
+export interface TicketEventOption { id: number; name: string; startsAt: string; testEvent?: boolean }
+
+/** The ticket console's events; only an account that may issue tickets can read them. */
+export async function fetchTicketEvents(): Promise<TicketEventOption[]> {
+  const res = await fetch('/api/admin/sessions');
+  if (!res.ok) throw new Error('입장 이벤트 목록을 불러오지 못했어요.');
+  return res.json();
+}
+
+/** What one press of "issue tickets" came to. */
+export interface TicketRun {
+  sessionId: number; sessionName: string;
+  issued: number; restored: number; linked: number; mailFailed: number; failed: string[];
+}
+
+/** Issues entry tickets to every confirmed guest without one, on the chosen or a new event. */
+export async function issueInvitationTickets(id: number,
+    req: { sessionId?: number; createEvent?: boolean; notify: boolean }): Promise<TicketRun> {
+  const res = await mutate(`${INVITES}/${id}/tickets`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req),
+  });
+  if (!res.ok) throw await reason(res, '입장권을 발급하지 못했어요.');
+  return res.json();
+}

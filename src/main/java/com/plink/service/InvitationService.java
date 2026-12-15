@@ -54,10 +54,18 @@ public class InvitationService {
     private final LinkAddresses addresses;
     private final EmailSender mail;
     private final TicketProperties properties;
+    private final com.plink.ticket.service.TicketService tickets;
+    private final com.plink.ticket.repository.TicketRepository ticketRows;
+    private final com.plink.ticket.repository.EventSessionRepository sessions;
 
     public InvitationService(InvitationRepository invitations, InvitationGuestRepository guests, LinkRepository links,
             LinkRecipientRepository recipients, LinkService linkService, LinkAddresses addresses, EmailSender mail,
-            TicketProperties properties) {
+            TicketProperties properties, com.plink.ticket.service.TicketService tickets,
+            com.plink.ticket.repository.TicketRepository ticketRows,
+            com.plink.ticket.repository.EventSessionRepository sessions) {
+        this.tickets = tickets;
+        this.ticketRows = ticketRows;
+        this.sessions = sessions;
         this.invitations = invitations;
         this.guests = guests;
         this.links = links;
@@ -198,6 +206,7 @@ public class InvitationService {
         }
         notifyPromoted(result, waiting, null);
         if (before == null) return new Saved(result, true, 0, 0);
+        syncTickets(result);
         List<String> changes = changes(before, result);
         if (changes.isEmpty() || !notifyGuests) return new Saved(result, !changes.isEmpty(), 0, 0);
         int told = 0, failed = 0;
@@ -270,7 +279,10 @@ public class InvitationService {
 
     /** Removes the invitation, its guests, and the addresses made for them on its material. */
     public void delete(Invitation invitation) {
-        for (InvitationGuest guest : guests.findByInvitation(invitation.id)) dropMaterial(guest);
+        for (InvitationGuest guest : guests.findByInvitation(invitation.id)) {
+            dropMaterial(guest);
+            revokeTicket(guest);
+        }
         invitations.delete(invitation.id);
     }
 
@@ -347,6 +359,7 @@ public class InvitationService {
                 recipients.updateStatus(recipient.id, revoked ? "REVOKED" : recipient.claimed() ? "BOUND" : "ISSUED"));
         }
         notifyPromoted(invitation, waiting, null);
+        syncTickets(invitation);
         return guests.findById(guest.id).orElseThrow();
     }
 
@@ -354,8 +367,10 @@ public class InvitationService {
         InvitationGuest guest = guest(invitation, guestId);
         Set<Long> waiting = waiting(invitation);
         dropMaterial(guest);
+        revokeTicket(guest);
         guests.delete(guest.id);
         notifyPromoted(invitation, waiting, null);
+        syncTickets(invitation);
     }
 
     /** Mails the invitation to this guest again. */
@@ -372,6 +387,9 @@ public class InvitationService {
         body.put("linkTitle", link.map(ProtectedLink::getTitle).orElse(null));
         body.put("linkExpired", link.map(ProtectedLink::isExpired).orElse(false));
         body.put("updatedAt", invitation.updatedAt);
+        body.put("ticketSessionId", invitation.ticketSessionId);
+        body.put("ticketSessionName", invitation.ticketSessionId == null ? null
+            : sessions.findById(invitation.ticketSessionId).map(session -> session.name).orElse(null));
         return body;
     }
 
@@ -401,6 +419,9 @@ public class InvitationService {
         row.put("rsvp", guest.rsvp);
         row.put("rsvpAt", guest.rsvpAt);
         row.put("hasMaterial", guest.linkRecipientId != null);
+        // ISSUED until they register it, BOUND after, REVOKED when switched off.
+        row.put("ticket", guest.ticketId == null ? null
+            : ticketRows.findById(guest.ticketId).map(ticket -> ticket.status).orElse(null));
         return row;
     }
 
@@ -473,6 +494,7 @@ public class InvitationService {
         guests.setRsvp(guest.id, answer);
         // The one answering sees where they stand on the page; whoever moved up because of it is mailed.
         notifyPromoted(invitation, waiting, guest.id);
+        syncTickets(invitation);
         return forGuest(invitation, guests.findById(guest.id).orElseThrow());
     }
 
@@ -490,7 +512,113 @@ public class InvitationService {
             body.put("waitlistPosition", mine != null && Standing.WAITLIST.equals(mine.state()) ? mine.position() : null);
         }
         body.put("material", materialFor(invitation, guest));
+        body.put("ticket", ticketFor(guest));
         return body;
+    }
+
+    /** The guest's entry ticket, while it can be used: where it opens and whether they have registered it. */
+    private Map<String, Object> ticketFor(InvitationGuest guest) {
+        if (guest.ticketId == null || guest.revoked()) return null;
+        Optional<com.plink.ticket.model.Ticket> ticket = ticketRows.findById(guest.ticketId);
+        Optional<String> url = ticket.flatMap(tickets::linkFor);
+        if (url.isEmpty()) return null;
+        Map<String, Object> view = new LinkedHashMap<String, Object>();
+        view.put("url", url.get());
+        view.put("claimed", ticket.get().claimed());
+        return view;
+    }
+
+    // ---- Entry tickets ---------------------------------------------------------------------
+
+    /**
+     * Whether this guest has a place: said yes and, under a first-come limit, is among the
+     * confirmed. Only they hold an entry ticket.
+     */
+    private static boolean admitted(Invitation invitation, InvitationGuest guest, Map<Long, Standing> places) {
+        if (guest.revoked() || !ATTENDING.equals(guest.rsvp)) return false;
+        if (!invitation.firstComeWithLimit()) return true;
+        Standing place = places.get(guest.id);
+        return place != null && Standing.CONFIRMED.equals(place.state());
+    }
+
+    /** What one press of the button came to. */
+    public record TicketRun(long sessionId, String sessionName, int issued, int restored, int linked,
+            int mailFailed, List<String> failed) {}
+
+    /**
+     * Issues an entry ticket on the invitation's ticket event to every guest who has a place
+     * and holds none yet. The event is the one already attached; or {@code sessionId}, which
+     * attaches it; or, with {@code createEvent}, a new one made from the invitation's own
+     * name, date and place. A guest whose ticket was switched off gets it back; one who
+     * already holds a ticket there under the same address is matched to it rather than
+     * issued a second.
+     */
+    public TicketRun issueTickets(Invitation invitation, Long sessionId, boolean createEvent, boolean notify) {
+        Long target = invitation.ticketSessionId;
+        List<InvitationGuest> all = guests.findByInvitation(invitation.id);
+        boolean anyTicket = all.stream().anyMatch(guest -> guest.ticketId != null);
+        if (createEvent || (sessionId != null && !sessionId.equals(target))) {
+            if (anyTicket) throw bad("이미 입장권을 발급한 뒤에는 이벤트를 바꿀 수 없어요.");
+            if (createEvent) {
+                if (invitation.startsAt == null) throw bad("새 입장 이벤트를 만들려면 초대장의 행사 일시를 먼저 정해 주세요.");
+                target = sessions.insert(invitation.eventTitle, invitation.place, invitation.startsAt, null);
+            } else {
+                target = sessions.findById(sessionId).map(session -> session.id)
+                    .orElseThrow(() -> bad("입장권을 발급할 이벤트를 다시 골라 주세요."));
+            }
+            invitations.setTicketSession(invitation.id, target);
+        }
+        if (target == null) throw bad("입장권을 발급할 이벤트를 골라 주세요.");
+        long event = target;
+        com.plink.ticket.model.EventSession session = sessions.findById(event)
+            .orElseThrow(() -> bad("입장권을 발급할 이벤트를 다시 골라 주세요."));
+
+        Map<Long, Standing> places = standings(invitation);
+        int issued = 0, restored = 0, linked = 0, mailFailed = 0;
+        List<String> failed = new ArrayList<String>();
+        for (InvitationGuest guest : all) {
+            if (!admitted(invitation, guest, places)) continue;
+            try {
+                Optional<com.plink.ticket.model.Ticket> held = guest.ticketId == null ? Optional.empty()
+                    : ticketRows.findById(guest.ticketId).filter(ticket -> ticket.sessionId == event);
+                if (held.isPresent()) {
+                    if (held.get().revoked()) {
+                        tickets.setRevoked(held.get().id, false);
+                        restored++;
+                    }
+                    continue;
+                }
+                List<com.plink.ticket.model.Ticket> live = ticketRows.findLiveBySessionAndEmail(event, guest.email);
+                if (!live.isEmpty()) {
+                    guests.setTicket(guest.id, live.get(0).id);
+                    linked++;
+                    continue;
+                }
+                Map<String, Object> made = tickets.issue(event, guest.email, null, null, null, notify);
+                guests.setTicket(guest.id, ((Number) made.get("ticketId")).longValue());
+                issued++;
+                if (notify && "LINK".equals(made.get("deliveredVia"))) mailFailed++;
+            } catch (ResponseStatusException refused) {
+                failed.add(guest.email + ": " + refused.getReason());
+            }
+        }
+        return new TicketRun(event, session.name, issued, restored, linked, mailFailed, failed);
+    }
+
+    /** Switches off the ticket of every guest who no longer has a place: said no, switched off, or moved to the waitlist. */
+    private void syncTickets(Invitation stale) {
+        Invitation invitation = invitations.findById(stale.id).orElse(null);
+        if (invitation == null) return;
+        Map<Long, Standing> places = standings(invitation);
+        for (InvitationGuest guest : guests.findByInvitation(invitation.id)) {
+            if (guest.ticketId != null && !admitted(invitation, guest, places)) revokeTicket(guest);
+        }
+    }
+
+    private void revokeTicket(InvitationGuest guest) {
+        if (guest.ticketId == null) return;
+        ticketRows.findById(guest.ticketId).filter(ticket -> !ticket.revoked())
+            .ifPresent(ticket -> tickets.setRevoked(ticket.id, true));
     }
 
     /** The guest's own address on the material, while both are usable. */

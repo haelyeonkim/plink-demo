@@ -70,6 +70,9 @@ export interface OwnedInvitation extends Invitation {
   linkTitle: string | null;
   linkExpired: boolean;
   updatedAt?: string;
+  /** The ticket event its confirmed guests are issued entry tickets for. */
+  ticketSessionId?: number | null;
+  ticketSessionName?: string | null;
 }
 
 export type Standing = 'CONFIRMED' | 'WAITLIST';
@@ -84,6 +87,8 @@ export interface RecipientInvitation extends Invitation {
   waitlistPosition?: number | null;
   /** Their own address on the material, when a link goes along. */
   material?: { title: string | null; url: string; available: boolean } | null;
+  /** Their entry ticket, once the organiser has issued one: where it opens, and whether it is registered. */
+  ticket?: { url: string; claimed: boolean } | null | null;
 }
 
 /** One person invited, as the console lists them. */
@@ -100,6 +105,8 @@ export interface InvitationGuest {
   hasMaterial: boolean;
   standing?: Standing | null;
   standingPosition?: number | null;
+  /** Their entry ticket: issued, registered, or switched off; null before one is issued. */
+  ticket?: 'ISSUED' | 'BOUND' | 'REVOKED' | null;
   /** Set on the add response. */
   deliveredVia?: string;
   mailFailed?: boolean;

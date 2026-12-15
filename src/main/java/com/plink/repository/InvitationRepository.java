@@ -37,6 +37,7 @@ public class InvitationRepository {
         invitation.contact = rs.getString("contact");
         int capacity = rs.getInt("capacity");
         invitation.capacity = rs.wasNull() ? null : capacity;
+        invitation.ticketSessionId = rs.getObject("ticket_session_id", Long.class);
         invitation.createdAt = rs.getTimestamp("created_at");
         invitation.updatedAt = rs.getTimestamp("updated_at");
         return invitation;
@@ -88,6 +89,10 @@ public class InvitationRepository {
     }
 
     public void delete(long id) { jdbc.update("DELETE FROM invitation WHERE id = ?", id); }
+
+    public void setTicketSession(long id, Long sessionId) {
+        jdbc.update("UPDATE invitation SET ticket_session_id = ? WHERE id = ?", sessionId, id);
+    }
 
     /** The owner's invitations, newest first, each with its guests' answers counted. */
     public List<Map<String, Object>> summariesByOwner(String ownerSub) {

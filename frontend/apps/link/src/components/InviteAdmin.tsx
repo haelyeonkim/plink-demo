@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import BulkImport, { type ImportResult } from '@shared/components/BulkImport';
-import { mutate } from '@shared/auth';
-import { addGuest, deleteGuest, deleteInvitation, fetchInvitation, fetchInvitations, resendGuest, setGuestRevoked } from '../api';
+import { mutate, useAuth } from '@shared/auth';
+import { addGuest, deleteGuest, deleteInvitation, fetchInvitation, fetchInvitations, fetchTicketEvents, issueInvitationTickets, resendGuest, setGuestRevoked, type TicketEventOption } from '../api';
 import type { InvitationDetail as Detail, InvitationGuest, InvitationSummary } from '../types';
 import { formatEventTime } from './InvitationCard';
 import { ADMISSION_LABEL } from '../invitationNotices';
@@ -91,6 +91,86 @@ function answerPill(guest: InvitationGuest) {
   if (guest.rsvp === 'ATTENDING') return <span className="pill pill-ok">참석</span>;
   if (guest.rsvp === 'DECLINED') return <span className="pill pill-off">불참</span>;
   return <span className="pill pill-wait">미응답</span>;
+}
+
+/** Where a guest's entry ticket stands, as the guest table shows it. */
+function ticketCell(guest: InvitationGuest) {
+  if (guest.ticket === 'BOUND') return <span className="pill pill-ok">등록함</span>;
+  if (guest.ticket === 'ISSUED') return <span className="pill pill-wait">발급함</span>;
+  if (guest.ticket === 'REVOKED') return <span className="pill pill-off">무효</span>;
+  return <span className="muted">-</span>;
+}
+
+/** Confirmed and without a usable ticket: who the next press of the button issues to. */
+const awaitingTicket = (guest: InvitationGuest) => !guest.revoked && guest.rsvp === 'ATTENDING'
+  && guest.standing !== 'WAITLIST' && guest.ticket !== 'ISSUED' && guest.ticket !== 'BOUND';
+
+/**
+ * Entry tickets for the guests who have a place, issued when the organiser presses the
+ * button: on a ticket event chosen here, or one made from the invitation itself.
+ */
+function TicketPanel({ detail, busy, act, onIssued }: {
+  detail: Detail; busy: boolean; act: (work: () => Promise<void>) => Promise<void>;
+  onIssued: (message: string) => Promise<void>;
+}) {
+  const { session } = useAuth();
+  const allowed = !!session?.user?.canTickets;
+  const invitation = detail.invitation;
+  const attached = invitation.ticketSessionId ?? null;
+  const [events, setEvents] = useState<TicketEventOption[]>([]);
+  const [target, setTarget] = useState<string>('new');
+  const [notify, setNotify] = useState(true);
+  useEffect(() => {
+    if (!allowed || attached) return;
+    fetchTicketEvents().then(setEvents).catch(() => setEvents([]));
+  }, [allowed, attached]);
+
+  const waiting = detail.guests.filter(awaitingTicket).length;
+  const held = detail.guests.filter(guest => guest.ticket === 'ISSUED' || guest.ticket === 'BOUND').length;
+  const issue = () => act(async () => {
+    const run = await issueInvitationTickets(invitation.id, {
+      ...(attached ? {} : target === 'new' ? { createEvent: true } : { sessionId: Number(target) }), notify,
+    });
+    const done = run.issued + run.restored + run.linked;
+    const parts = [`${run.sessionName}: 입장권 ${done}장을 발급했어요.`];
+    if (run.mailFailed) parts.push(`메일 ${run.mailFailed}건은 보내지 못했어요. 받는 분이 초대장 화면에서 입장권을 열 수 있어요.`);
+    if (run.failed.length) parts.push(`${run.failed.length}명은 발급하지 못했어요: ${run.failed.join(' / ')}`);
+    await onIssued(parts.join(' '));
+  });
+
+  return (
+    <section className="invite-tickets" aria-labelledby={`invite-tickets-${invitation.id}`}>
+      <h3 id={`invite-tickets-${invitation.id}`}>입장권</h3>
+      {!allowed ? <p className="muted">입장권 발급은 입장권 관리 권한이 있는 계정에서 할 수 있어요.</p> : (
+        <>
+          <p className="hint-text">
+            참석이 확정된 분에게 입장권을 발급해요. 받는 분은 초대장 화면에서 바로 입장권을 열 수 있고,
+            불참으로 바꾸거나 비활성화하면 입장권도 무효가 돼요.
+          </p>
+          <div className="invite-tickets-row">
+            {attached ? (
+              <span>입장 이벤트 <a href={`/tickets/admin/${attached}`}>{invitation.ticketSessionName || '이벤트'}</a>
+                {held > 0 && <span className="muted"> · 발급 {held}장</span>}</span>
+            ) : (
+              <select aria-label="입장 이벤트" value={target} disabled={busy} onChange={event => setTarget(event.target.value)}>
+                <option value="new">초대장 내용으로 새 입장 이벤트 만들기</option>
+                {events.map(event => <option key={event.id} value={event.id}>{event.name}</option>)}
+              </select>
+            )}
+            <label className="field-inline">
+              <input type="checkbox" checked={notify} disabled={busy} onChange={event => setNotify(event.target.checked)} />
+              입장권을 메일로도 보내기
+            </label>
+            <button type="button" className="btn-primary" disabled={busy || waiting === 0} onClick={() => void issue()}>
+              {waiting > 0 ? `확정된 ${waiting}명에게 입장권 발급` : '발급할 분이 없어요'}</button>
+          </div>
+          {!attached && target === 'new' && !invitation.startsAt && (
+            <p className="error-text">새 입장 이벤트를 만들려면 초대장의 행사 일시를 먼저 정해 주세요.</p>
+          )}
+        </>
+      )}
+    </section>
+  );
 }
 
 /** One invitation opened: its details, adding guests, and who answered what. */
@@ -237,6 +317,9 @@ function InvitationDetail({ id, onChanged, onDeleted }: {
         </details>
       </div>
 
+      <TicketPanel detail={detail} busy={busy} act={act}
+        onIssued={async message => { setNotice(message); await Promise.all([load(), onChanged()]); }} />
+
       {notice && <p className="notice-text" role="status">{notice}</p>}
       {error && <p className="error-text" role="alert">{error}</p>}
 
@@ -245,7 +328,7 @@ function InvitationDetail({ id, onChanged, onDeleted }: {
       ) : (
         <div className="console-table-box">
           <table className="console-table">
-            <thead><tr><th>받는 분</th><th>응답</th><th>응답 시각</th><th>열람</th><th><span className="visually-hidden">관리</span></th></tr></thead>
+            <thead><tr><th>받는 분</th><th>응답</th><th>응답 시각</th><th>열람</th><th>입장권</th><th><span className="visually-hidden">관리</span></th></tr></thead>
             <tbody>
               {detail.guests.map(guest => (
                 <tr key={guest.id} className={guest.revoked ? 'is-off' : undefined}>
@@ -253,6 +336,7 @@ function InvitationDetail({ id, onChanged, onDeleted }: {
                   <td>{guest.revoked ? <span className="pill pill-off">비활성</span> : answerPill(guest)}</td>
                   <td className="muted">{guest.rsvpAt ? formatEventTime(guest.rsvpAt) : '-'}</td>
                   <td className="muted">{guest.claimed ? '본인 확인' : guest.openedAt ? '열어 봄' : '아직'}</td>
+                  <td>{ticketCell(guest)}</td>
                   <td className="row-actions">
                     <button type="button" className="btn-tiny" onClick={() => void copy(guest)}>{copied === guest.id ? '복사됨' : '주소 복사'}</button>
                     {!guest.revoked && <button type="button" className="btn-tiny" disabled={busy} onClick={() => void resend(guest)}>다시 보내기</button>}

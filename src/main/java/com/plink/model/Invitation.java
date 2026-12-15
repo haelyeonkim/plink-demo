@@ -14,6 +14,8 @@ public class Invitation {
     public String eventTitle, place, message;
     /** Optional details: free text, except admission (FIRST_COME or LOTTERY) and notices (one per line). */
     public String duration, fee, admission, notices, contact;
+    /** The ticket event its confirmed guests are issued entry tickets for, or null. */
+    public Long ticketSessionId;
     /** How many guests it takes, or null for no limit. */
     public Integer capacity;
     public Timestamp startsAt, replyBy, createdAt, updatedAt;
