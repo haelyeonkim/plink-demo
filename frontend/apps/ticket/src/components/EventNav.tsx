@@ -1,7 +1,7 @@
 import ConsoleNav, { NAV_ICONS, type ConsoleNavEntry } from '@shared/components/ConsoleNav';
 import { eventWhen, type SessionRow } from '../console/model';
 
-export type ConsoleTab = 'overview' | 'stats' | 'tickets' | 'issue' | 'movements' | 'gates' | 'booths' | 'coupons' | 'chat' | 'ads' | 'venue' | 'settings';
+export type ConsoleTab = 'overview' | 'stats' | 'tickets' | 'issue' | 'revenue' | 'movements' | 'gates' | 'booths' | 'coupons' | 'chat' | 'ads' | 'venue' | 'settings';
 
 /** An event's own menu, down the left of its console. */
 export default function EventNav({ session, tab, issued, inside, gatesUp, gatesAll, terminalsUp, terminalsAll, adsPending = 0 }: {
@@ -21,6 +21,7 @@ export default function EventNav({ session, tab, issued, inside, gatesUp, gatesA
     ['입장권', [
       { key: 'tickets', label: '발급 현황', icon: NAV_ICONS.list, badge: issued.toLocaleString(), badgeLabel: `발급 ${issued}장` },
       { key: 'issue', label: '발급', icon: NAV_ICONS.add },
+      { key: 'revenue', label: '매출', icon: NAV_ICONS.revenue },
     ]],
     ['현장 운영', [
       { key: 'movements', label: '실시간 입·퇴장', icon: NAV_ICONS.movements,
