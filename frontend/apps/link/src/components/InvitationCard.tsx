@@ -99,6 +99,16 @@ export default function InvitationCard({ code, slug, initial, preview = false }:
             : <span className="muted">지금은 열 수 없어요</span>}
         </div>
       )}
+      {invitation.ticket && (
+        <div className="invitation-material invitation-ticket">
+          <div>
+            <small>입장권</small>
+            <strong>{invitation.ticket.claimed ? '등록한 입장권이 있어요' : '입장권이 발급됐어요'}</strong>
+          </div>
+          <a className="btn-primary" href={invitation.ticket.url} tabIndex={preview ? -1 : undefined}>
+            {invitation.ticket.claimed ? '입장권 열기' : '입장권 받기'}</a>
+        </div>
+      )}
       {invitation.contact && (
         <p className="invitation-contact">문의{' '}
           {contactHref(invitation.contact) ? <a href={contactHref(invitation.contact)!}>{invitation.contact}</a> : invitation.contact}

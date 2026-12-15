@@ -29,6 +29,7 @@ public class InvitationGuestRepository {
         guest.holderId = rs.wasNull() ? null : holderId;
         long recipientId = rs.getLong("link_recipient_id");
         guest.linkRecipientId = rs.wasNull() ? null : recipientId;
+        guest.ticketId = rs.getObject("ticket_id", Long.class);
         guest.rsvp = rs.getString("rsvp");
         guest.rsvpAt = rs.getTimestamp("rsvp_at");
         guest.openedAt = rs.getTimestamp("opened_at");
@@ -66,6 +67,10 @@ public class InvitationGuestRepository {
             return ps;
         }, keys);
         return keys.getKey().longValue();
+    }
+
+    public void setTicket(long id, Long ticketId) {
+        jdbc.update("UPDATE invitation_guest SET ticket_id = ? WHERE id = ?", ticketId, id);
     }
 
     public void setLinkRecipient(long id, Long recipientId) {

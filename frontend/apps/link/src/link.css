@@ -1960,6 +1960,13 @@ select.artwork-status {
 .invitation-material .btn-secondary { flex: none; }
 .invitation-material > div { flex: 1; min-width: 0; }
 .access-card .invitation-material .btn-secondary { width: auto; flex: none; padding: 10px 16px; white-space: nowrap; }
+.invitation-material .btn-primary, .access-card .invitation-material .btn-primary { width: auto; flex: none; padding: 10px 16px; white-space: nowrap; }
+.invitation-ticket { border-color: var(--accent-soft); }
+/* Entry tickets for the confirmed guests, under the guest list. */
+.invite-tickets { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fafbff; }
+.invite-tickets h3 { margin: 0; font-size: 15px; }
+.invite-tickets-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.invite-tickets select { min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 14px; background: white; }
 .invite-add-fields input { padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 14px; outline: none; background: white; }
 .invite-add-fields input:focus { border-color: var(--blue); }
 

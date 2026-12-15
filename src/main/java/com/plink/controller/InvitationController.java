@@ -73,6 +73,36 @@ public class InvitationController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * Issues entry tickets to every guest with a place who holds none yet, on the event the
+     * invitation leads to: {"sessionId": n} attaches one, {"createEvent": true} makes one
+     * from the invitation. Mails the tickets unless {"notify": false}. Issuing tickets is
+     * the ticket console's business, so it takes the ticket scope as well.
+     */
+    @PostMapping("/{id}/tickets")
+    public Map<String, Object> issueTickets(@PathVariable long id, @RequestBody(required = false) Map<String, Object> req,
+            Authentication user) {
+        Invitation invitation = invitations.owned(id, owner(user));
+        if (!com.plink.config.SecurityConfig.grants(user, com.plink.account.AdminPrincipal.TICKETS, true)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "입장권을 발급하려면 입장권 관리 권한이 필요해요.");
+        }
+        Map<String, Object> body = req == null ? Map.of() : req;
+        Long sessionId = null;
+        if (body.get("sessionId") instanceof Number number) sessionId = number.longValue();
+        boolean create = "true".equalsIgnoreCase(String.valueOf(body.get("createEvent")));
+        boolean notify = !"false".equalsIgnoreCase(String.valueOf(body.get("notify")));
+        InvitationService.TicketRun run = invitations.issueTickets(invitation, sessionId, create, notify);
+        Map<String, Object> result = new LinkedHashMap<String, Object>();
+        result.put("sessionId", run.sessionId());
+        result.put("sessionName", run.sessionName());
+        result.put("issued", run.issued());
+        result.put("restored", run.restored());
+        result.put("linked", run.linked());
+        result.put("mailFailed", run.mailFailed());
+        result.put("failed", run.failed());
+        return result;
+    }
+
     /** Invites one person. Mails them unless the request says {"notify": false}. */
     @PostMapping("/{id}/guests")
     public ResponseEntity<Map<String, Object>> addGuest(@PathVariable long id, @RequestBody Map<String, Object> req,
