@@ -145,6 +145,15 @@ export interface InvitationRequest {
   capacity: number | null;
   /** The link that goes along as material, or null. */
   linkId: number | null;
+  /** On a change: mail everyone still invited what changed. */
+  notifyGuests?: boolean;
+}
+
+/** A saved change, with what telling the guests came to. */
+export interface SavedInvitation extends OwnedInvitation {
+  changed?: boolean;
+  notified?: number;
+  notifyFailed?: number;
 }
 
 export interface LinkDetail extends ProtectedLink {

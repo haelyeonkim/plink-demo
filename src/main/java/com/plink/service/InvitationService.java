@@ -114,6 +114,21 @@ public class InvitationService {
      * phrase it. {@code fields} carries everything but the owner and the id.
      */
     public Invitation save(String ownerSub, Long id, Invitation fields) {
+        return save(ownerSub, id, fields, false).invitation();
+    }
+
+    /**
+     * What a save did: the invitation as stored and, when the guests were to be told, how
+     * many were mailed the changes and how many mails did not go. {@code changed} is false
+     * when nothing a guest sees was different, and then nobody is mailed.
+     */
+    public record Saved(Invitation invitation, boolean changed, int notified, int notifyFailed) {}
+
+    /**
+     * {@link #save(String, Long, Invitation)}, and for a change with {@code notifyGuests},
+     * a mail to every guest still invited listing what changed.
+     */
+    public Saved save(String ownerSub, Long id, Invitation fields, boolean notifyGuests) {
         Invitation before = id == null ? null : owned(id, ownerSub);
         String title = trimmed(fields.eventTitle);
         if (title == null) throw bad("행사 이름을 입력해 주세요.");
@@ -182,7 +197,75 @@ public class InvitationService {
             }
         }
         notifyPromoted(result, waiting, null);
-        return result;
+        if (before == null) return new Saved(result, true, 0, 0);
+        List<String> changes = changes(before, result);
+        if (changes.isEmpty() || !notifyGuests) return new Saved(result, !changes.isEmpty(), 0, 0);
+        int told = 0, failed = 0;
+        for (InvitationGuest guest : guests.findByInvitation(saved)) {
+            if (guest.revoked()) continue;
+            if (sendChanges(result, guest, changes)) told++; else failed++;
+        }
+        return new Saved(result, true, told, failed);
+    }
+
+    /**
+     * What a guest would notice between two versions of the invitation, one line each in
+     * the words of the mail. The message and the notices are long; their new wording is
+     * shown rather than a before and after.
+     */
+    List<String> changes(Invitation before, Invitation after) {
+        List<String> lines = new ArrayList<String>();
+        changed(lines, "행사 이름", before.eventTitle, after.eventTitle);
+        changed(lines, "일시", mailTime(before.startsAt), mailTime(after.startsAt));
+        changed(lines, "진행 시간", before.duration, after.duration);
+        changed(lines, "장소", before.place, after.place);
+        changed(lines, "요금", before.fee, after.fee);
+        changed(lines, "참가 방식", before.admissionLabel(), after.admissionLabel());
+        changed(lines, "정원", before.capacity == null ? null : before.capacity + "명",
+            after.capacity == null ? null : after.capacity + "명");
+        changed(lines, "응답 마감", mailTime(before.replyBy), mailTime(after.replyBy));
+        changed(lines, "문의", before.contact, after.contact);
+        if (!java.util.Objects.equals(before.linkId, after.linkId)) {
+            String was = material(before).map(ProtectedLink::getTitle).orElse(null);
+            String now = material(after).map(ProtectedLink::getTitle).orElse(null);
+            lines.add(after.linkId == null ? "함께 보내 드린 자료: 빠졌어요"
+                : before.linkId == null ? "함께 보내 드린 자료: " + (now == null ? "자료" : now) + " 추가"
+                : "함께 보내 드린 자료: " + (was == null ? "자료" : was) + " → " + (now == null ? "자료" : now));
+        }
+        if (!java.util.Objects.equals(before.message, after.message)) {
+            lines.add(after.message == null ? "안내 문구: 빠졌어요" : "안내 문구가 바뀌었어요:\n" + indent(after.message));
+        }
+        if (!before.noticeList().equals(after.noticeList())) {
+            lines.add(after.noticeList().isEmpty() ? "안내 사항: 빠졌어요"
+                : "안내 사항이 바뀌었어요:\n" + indent(String.join("\n", after.noticeList())));
+        }
+        return lines;
+    }
+
+    private static void changed(List<String> lines, String label, String was, String now) {
+        if (java.util.Objects.equals(was, now)) return;
+        lines.add(label + ": " + (was == null ? "없음" : was) + " → " + (now == null ? "없음" : now));
+    }
+
+    private static String indent(String text) {
+        StringBuilder out = new StringBuilder();
+        for (String line : text.split("\n")) out.append(out.length() == 0 ? "" : "\n").append("  ").append(line);
+        return out.toString();
+    }
+
+    private String mailTime(Timestamp at) {
+        return at == null ? null : properties.mailTime(at.toInstant());
+    }
+
+    private boolean sendChanges(Invitation invitation, InvitationGuest guest, List<String> changes) {
+        StringBuilder body = new StringBuilder();
+        body.append("[").append(invitation.eventTitle).append("] 초대장에서 아래 내용이 바뀌었어요.\n\n");
+        for (String line : changes) body.append("- ").append(line).append("\n");
+        body.append("\n바뀐 초대장 전체는 아래 주소에서 볼 수 있어요.");
+        if (invitation.open()) body.append(" 참석 여부가 달라졌다면 같은 화면에서 바꿔 주세요.");
+        body.append("\n\n").append(url(invitation, guest));
+        if (invitation.contact != null) body.append("\n\n문의: ").append(invitation.contact);
+        return send(guest.email, "[" + invitation.eventTitle + "] 초대장 내용이 바뀌었어요", body.toString(), invitation.id);
     }
 
     /** Removes the invitation, its guests, and the addresses made for them on its material. */

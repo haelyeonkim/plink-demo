@@ -56,8 +56,15 @@ public class InvitationController {
     }
 
     @PutMapping("/{id}")
+    /** Changes the invitation. With {"notifyGuests": true}, everyone still invited is mailed what changed. */
     public Map<String, Object> update(@PathVariable long id, @RequestBody Map<String, Object> req, Authentication user) {
-        return invitations.forOwner(invitations.save(owner(user), id, fields(req)));
+        boolean notify = "true".equalsIgnoreCase(String.valueOf(req.get("notifyGuests")));
+        InvitationService.Saved saved = invitations.save(owner(user), id, fields(req), notify);
+        Map<String, Object> body = invitations.forOwner(saved.invitation());
+        body.put("changed", saved.changed());
+        body.put("notified", saved.notified());
+        body.put("notifyFailed", saved.notifyFailed());
+        return body;
     }
 
     @DeleteMapping("/{id}")
