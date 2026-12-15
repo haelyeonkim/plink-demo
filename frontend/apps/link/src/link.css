@@ -1962,3 +1962,17 @@ select.artwork-status {
 .access-card .invitation-material .btn-secondary { width: auto; flex: none; padding: 10px 16px; white-space: nowrap; }
 .invite-add-fields input { padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 14px; outline: none; background: white; }
 .invite-add-fields input:focus { border-color: var(--blue); }
+
+/* The view log on a phone: each record on two lines - who and what, then when - instead of
+   a table wider than the screen. */
+@media (max-width: 640px) {
+  .views-table, .views-table tbody { display: block; }
+  .views-table thead { display: none; }
+  .views-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; padding: 10px 0; border-bottom: 1px solid #eef0f5; }
+  .views-table tbody tr:last-child { border-bottom: 0; }
+  .views-table td { display: block; padding: 0; border: 0; min-width: 0; }
+  .views-table td[data-label="수신자"] { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .views-table td[data-label="구분"] { justify-self: end; }
+  .views-table td[data-label="시각"], .views-table td[data-label="경과"] { font-size: 12.5px; color: var(--muted); }
+  .views-table td[data-label="경과"] { justify-self: end; }
+}

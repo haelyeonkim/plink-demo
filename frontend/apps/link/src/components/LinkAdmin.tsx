@@ -389,7 +389,7 @@ export default function LinkAdmin() {
                   <p className="console-none">아직 열람 기록이 없어요.</p>
                 ) : (
                   <div className="console-table-box flat">
-                    <table className="console-table">
+                    <table className="console-table views-table">
                       <thead>
                         <tr><th>수신자</th><th>구분</th><th>시각</th><th>경과</th></tr>
                       </thead>
