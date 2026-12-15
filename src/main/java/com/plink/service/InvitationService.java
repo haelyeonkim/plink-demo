@@ -340,6 +340,35 @@ public class InvitationService {
         }
     }
 
+    /** Whether this guest's passkey has opened their invitation in this browser session. */
+    public boolean isGranted(HttpSession session, long guestId) {
+        if (session == null) return false;
+        Object opened;
+        synchronized (session) { opened = session.getAttribute(OPENED); }
+        return opened instanceof Set<?> ids && ids.contains(guestId);
+    }
+
+    /**
+     * Whether the material address may open here without a second passkey: a guest whose
+     * passkey opened their invitation in this session holds that very address, bound to
+     * the same person, and is still invited. No session, nothing granted.
+     */
+    public boolean materialGranted(HttpSession session, LinkRecipient recipient) {
+        if (session == null || recipient.holderId == null) return false;
+        Object opened;
+        synchronized (session) { opened = session.getAttribute(OPENED); }
+        if (!(opened instanceof Set<?> ids)) return false;
+        for (Object id : ids) {
+            if (!(id instanceof Long guestId)) continue;
+            Optional<InvitationGuest> guest = guests.findById(guestId);
+            if (guest.isPresent() && !guest.get().revoked() && guest.get().linkRecipientId != null
+                    && guest.get().linkRecipientId == recipient.id && recipient.holderId.equals(guest.get().holderId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The person whose passkey just opened the invitation now holds the material's address as well. */
     public void boundTo(InvitationGuest guest, long holderId) {
         if (guest.linkRecipientId != null) recipients.bindIfUnclaimed(guest.linkRecipientId, holderId);
@@ -349,9 +378,7 @@ public class InvitationService {
     public Map<String, Object> reply(String code, String answer, HttpSession session) {
         InvitationGuest guest = guests.findByCode(code)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "초대장을 찾을 수 없어요."));
-        @SuppressWarnings("unchecked")
-        Set<Long> opened = (Set<Long>) session.getAttribute(OPENED);
-        if (opened == null || !opened.contains(guest.id)) {
+        if (!isGranted(session, guest.id)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "패스키로 초대장을 다시 연 뒤에 응답해 주세요.");
         }
         if (guest.revoked()) throw new ResponseStatusException(HttpStatus.GONE, "사용할 수 없는 초대장이에요.");

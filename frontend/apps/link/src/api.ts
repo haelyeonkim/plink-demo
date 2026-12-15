@@ -239,6 +239,8 @@ export interface GuestAccessInfo {
   revoked: boolean;
   issuer: string | null;
   path: string;
+  /** Already opened with the guest's passkey in this browser session. */
+  invitation?: RecipientInvitation;
 }
 
 export async function accessInvitation(code: string, slug?: string): Promise<GuestAccessInfo> {

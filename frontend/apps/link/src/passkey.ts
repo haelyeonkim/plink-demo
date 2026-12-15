@@ -64,6 +64,14 @@ export async function openWithPasskey(code: string, password: string, slug?: str
 }
 
 /**
+ * Opens the link without a ceremony: the material of an invitation whose passkey this
+ * browser session has just answered. Refused if that no longer holds.
+ */
+export async function openGranted(code: string, slug?: string): Promise<Opened> {
+  return readResponse(await mutate(`${passkeyBase(code, slug)}/session`, { method: 'POST' })) as Promise<Opened>;
+}
+
+/**
  * The same ceremony against another address's passkey endpoints - an invitation guest's,
  * for one. Resolves to whatever that address hands over once opened.
  */

@@ -41,6 +41,7 @@ public class PasskeyService {
     private final ContentImageService images;
     private final ArtworkStatusService saleStatuses;
     private final LinkService linkService;
+    private final InvitationService invitations;
     private final PasskeyClaim claim;
     private final ObjectMapper mapper;
     private final AttemptLimiter limiter;
@@ -50,7 +51,7 @@ public class PasskeyService {
     public PasskeyService(LinkRepository links, LinkViewRepository views,
             LinkRecipientRepository recipients, LinkService linkService, PasskeyClaim claim, ObjectMapper mapper,
             com.plink.repository.ContentRepository contents, ContentImageService images,
-            ArtworkStatusService saleStatuses, AttemptLimiter limiter,
+            ArtworkStatusService saleStatuses, AttemptLimiter limiter, InvitationService invitations,
             @Value("${plink.links.max-failures-per-code:10}") int maxFailuresPerCode,
             @Value("${plink.links.max-failures-per-client:50}") int maxFailuresPerClient) {
         this.limiter = limiter;
@@ -63,6 +64,7 @@ public class PasskeyService {
         this.images = images;
         this.saleStatuses = saleStatuses;
         this.linkService = linkService;
+        this.invitations = invitations;
         this.claim = claim;
         this.mapper = mapper;
     }
@@ -223,6 +225,37 @@ public class PasskeyService {
             authenticate(recipient, pending, credential);
         }
 
+        return opened(link, recipient, code, session);
+    }
+
+    /**
+     * Opens the material address of an invitation without a second passkey: the guest's
+     * passkey opened their invitation in this session, and this address is theirs, bound to
+     * the same person. Counted as an open like any other. A password, where the link has
+     * one, still goes through the ceremony.
+     */
+    @Transactional
+    public java.util.Map<String, Object> openGranted(String code, HttpSession session) {
+        LinkRecipient before = recipient(code);
+        ProtectedLink link = links.lockById(before.linkId)
+            .orElseThrow(() -> fail(HttpStatus.NOT_FOUND, "링크를 찾을 수 없어요."));
+        LinkRecipient recipient = recipients.findById(before.id)
+            .orElseThrow(() -> fail(HttpStatus.NOT_FOUND, "링크를 찾을 수 없어요."));
+        checkAvailable(link, recipient);
+        if (link.hasPassword() || !invitations.materialGranted(session, recipient)) {
+            throw fail(HttpStatus.FORBIDDEN, "패스키로 링크를 열어 주세요.");
+        }
+        return opened(link, recipient, code, session);
+    }
+
+    /** Whether {@link #openGranted} would open this address for this session. */
+    public boolean granted(LinkRecipient recipient, ProtectedLink link, HttpSession session) {
+        return !link.hasPassword() && invitations.materialGranted(session, recipient);
+    }
+
+    /** Counts the open and hands over what the link holds. */
+    private java.util.Map<String, Object> opened(ProtectedLink link, LinkRecipient recipient, String code,
+            HttpSession session) {
         links.incrementViewCount(link.getId());
         recipients.incrementViewCount(recipient.id);
         views.save(link.getId(), recipient.id, TicketService.mask(recipient.email));

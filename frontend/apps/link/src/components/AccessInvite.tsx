@@ -36,6 +36,8 @@ export default function AccessInvite() {
     accessInvitation(code, slug).then(data => {
       if (!active) return;
       setInfo(data);
+      // Opened with the passkey earlier in this session: show it again rather than ask.
+      if (data.invitation) setOpened(data.invitation);
       if (!slug && data.issuer && data.path) navigate(data.path, { replace: true });
     })
       .catch(() => { if (active) setError('초대장을 찾을 수 없어요. 전달받은 주소를 확인해 주세요.'); })
