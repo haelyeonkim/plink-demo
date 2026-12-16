@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import FormHead from '@shared/components/FormHead';
+import { DateTimeField } from '@shared/components/DatePicker';
 import InvitationCard from './InvitationCard';
 import { deadlineInstant, fetchInvitation, fetchLinks, saveInvitation } from '../api';
 import { useAuth } from '@shared/auth';
@@ -14,6 +15,15 @@ function localInput(value: string | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+
+/** The same wall-clock time some days earlier, as a datetime-local value. */
+function daysBefore(value: string, days: number): string {
+  const date = new Date(value);
+  date.setDate(date.getDate() - days);
+  return localInput(date.toISOString());
+}
+/** Reply deadlines most invitations use, counted back from the event. */
+const REPLY_BEFORE: [string, number][] = [['행사 하루 전', 1], ['3일 전', 3], ['1주 전', 7]];
 
 const EMPTY = { eventTitle: '', startsAt: '', place: '', message: '', replyBy: '', duration: '', fee: '', contact: '', capacity: '' };
 
@@ -101,6 +111,8 @@ export default function InviteEdit() {
   const set = (key: keyof Draft) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm(current => ({ ...current, [key]: event.target.value }));
 
+  const setValue = (key: keyof Draft) => (value: string) => setForm(current => ({ ...current, [key]: value }));
+
   const now = localInput(new Date().toISOString());
   const startsError = form.startsAt && form.startsAt !== loaded.startsAt && form.startsAt < now
     ? '행사 일시는 지금 이후로 골라 주세요.' : '';
@@ -164,8 +176,9 @@ export default function InviteEdit() {
         </div>
           <div className="field">
             <label htmlFor="invite-starts">일시 <span className="form-optional">선택</span></label>
-            <input id="invite-starts" type="datetime-local" value={form.startsAt} onChange={set('startsAt')}
-              min={now} aria-invalid={!!startsError} aria-describedby="invite-starts-error" />
+            <DateTimeField id="invite-starts" label="행사 일시 고르기" value={form.startsAt} onChange={setValue('startsAt')}
+              min={form.startsAt && form.startsAt === loaded.startsAt && form.startsAt < now ? undefined : now} defaultTime="19:00"
+              placeholder="날짜와 시작 시간" invalid={!!startsError} describedBy="invite-starts-error" />
             <p id="invite-starts-error" className="error-text" role="alert" hidden={!startsError}>{startsError}</p>
           </div>
           <div className="field">
@@ -233,8 +246,18 @@ export default function InviteEdit() {
         </fieldset>
         <div className="field form-wide">
           <label htmlFor="invite-reply-by">응답 마감 <span className="form-optional">선택</span></label>
-          <input id="invite-reply-by" type="datetime-local" value={form.replyBy} onChange={set('replyBy')}
-            min={now} max={form.startsAt || undefined} aria-invalid={!!replyError} aria-describedby="invite-reply-error" />
+          <DateTimeField id="invite-reply-by" label="응답 마감 고르기" value={form.replyBy} onChange={setValue('replyBy')}
+            min={form.replyBy && form.replyBy === loaded.replyBy && form.replyBy < now ? undefined : now} max={form.startsAt || undefined}
+            defaultTime="18:00" placeholder="마감 없음" invalid={!!replyError} describedBy="invite-reply-error" />
+          {form.startsAt && (
+            <div className="dp-chips" role="group" aria-label="행사 일시 기준으로 고르기">
+              {REPLY_BEFORE.map(([label, days]) => {
+                const value = daysBefore(form.startsAt, days);
+                return <button key={days} type="button" className={form.replyBy === value ? 'dp-chip on' : 'dp-chip'} aria-pressed={form.replyBy === value}
+                  disabled={value < now} onClick={() => setForm(current => ({ ...current, replyBy: value }))}>{label}</button>;
+              })}
+            </div>
+          )}
           <p id="invite-reply-error" className="error-text" role="alert" hidden={!replyError}>{replyError}</p>
           {!replyError && <p className="hint-text">지금 이후, 행사 일시 전으로 정해요. 마감이 지나면 받는 분이 응답할 수 없어요.</p>}
         </div>
