@@ -157,13 +157,65 @@ export function Calendar({ month, onMonth, selected, range, onHover, min, max, o
 
 /* ---------- A moment: a day, then a time of day ---------- */
 
-const SLOTS = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`);
+/** The times of a day every `step` minutes: '00:00', '00:30', … */
+const slotsEvery = (step: number) => Array.from({ length: Math.ceil(1440 / step) },
+  (_, i) => `${pad(Math.floor((i * step) / 60))}:${pad((i * step) % 60)}`);
 
-interface DateTimeFieldProps {
+/* ---------- Inside a form: a value, a name, a required check, a reset ---------- */
+
+/**
+ * A field may be controlled (value + onChange) or left to itself (defaultValue), like an
+ * input. Left to itself it keeps its own value and returns to defaultValue when its form resets.
+ */
+function useFieldValue(value: string | undefined, defaultValue: string | undefined, onChange?: (value: string) => void) {
+  const [own, setOwn] = useState(defaultValue ?? '');
+  const controlled = value !== undefined;
+  const set = (next: string) => { if (!controlled) setOwn(next); onChange?.(next); };
+  return { current: controlled ? value : own, set, reset: () => { if (!controlled) setOwn(defaultValue ?? ''); } };
+}
+
+/**
+ * What a native input did for its form: submits the value under `name` (also from outside
+ * the form, by `form`), stops a submit while a required value is missing - the browser's
+ * own message appears under the field - and hears the form being reset.
+ */
+function FormProxy({ name, form, required, value, message, onReset, onMissing }: {
+  name?: string; form?: string; required?: boolean; value: string; message: string;
+  onReset: () => void; onMissing: () => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const reset = useRef(onReset);
+  reset.current = onReset;
+  useEffect(() => {
+    const owner = input.current?.form;
+    if (!owner) return;
+    const heard = () => reset.current();
+    owner.addEventListener('reset', heard);
+    return () => owner.removeEventListener('reset', heard);
+  }, [form]);
+  useEffect(() => { input.current?.setCustomValidity(required && !value ? message : ''); }, [required, value, message]);
+  if (!name && !required) return null;
+  return <input ref={input} className="dp-proxy" name={name} form={form} value={value} onChange={() => {}}
+    tabIndex={-1} aria-hidden="true" onInvalid={onMissing} />;
+}
+
+interface FormProps {
+  /** Submitted under this name, as the native input would have been. */
+  name?: string;
+  /** The id of the form it belongs to, when it sits outside it. */
+  form?: string;
+  required?: boolean;
+  /** Uncontrolled: the starting value, and what a form reset returns to. */
+  defaultValue?: string;
+}
+
+interface DateTimeFieldProps extends FormProps {
   id: string;
-  /** 'YYYY-MM-DDTHH:mm' or ''. */
-  value: string;
-  onChange: (value: string) => void;
+  /** 'YYYY-MM-DDTHH:mm' or ''. Leave out (with defaultValue) to let the field keep its own. */
+  value?: string;
+  onChange?: (value: string) => void;
+  /** Minutes between the times offered; a time already set is kept even off the step. */
+  step?: number;
   min?: string;
   max?: string;
   /** The time a newly picked day starts at, before one is chosen. */
@@ -176,14 +228,20 @@ interface DateTimeFieldProps {
   label?: string;
 }
 
-export function DateTimeField({ id, value, onChange, min, max, defaultTime = '10:00', placeholder = '날짜와 시간을 골라 주세요',
-  invalid, describedBy, clearable = true, label = '날짜와 시간 고르기' }: DateTimeFieldProps) {
+export function DateTimeField({ id, value: given, onChange, min, max, defaultTime = '10:00', placeholder = '날짜와 시간을 골라 주세요',
+  invalid, describedBy, clearable = true, label = '날짜와 시간 고르기', step = 30, name, form, required, defaultValue }: DateTimeFieldProps) {
   const pop = usePopover();
+  const field = useFieldValue(given, defaultValue, onChange);
+  const value = field.current;
+  const [missing, setMissing] = useState(false);
+  useEffect(() => { if (value) setMissing(false); }, [value]);
+  const offered = slotsEvery(step);
   const day = value.slice(0, 10);
   const time = value.slice(11, 16);
   const [month, setMonth] = useState(day || min?.slice(0, 10) || dayKey(new Date()));
   const times = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (pop.open) setMonth(day || min?.slice(0, 10) || dayKey(new Date())); }, [pop.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The month is set as it opens, not after: an effect would first paint the month last looked at.
+  const toggle = () => { if (!pop.open) setMonth(day || min?.slice(0, 10) || dayKey(new Date())); pop.setOpen(!pop.open); };
   useLayoutEffect(() => {
     if (!pop.open) return;
     const list = times.current; const on = list?.querySelector<HTMLElement>('.dp-time.on') ?? list?.querySelector<HTMLElement>(`[data-time="${defaultTime}"]`);
@@ -194,23 +252,26 @@ export function DateTimeField({ id, value, onChange, min, max, defaultTime = '10
   }, [pop.open, day]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fits = (candidate: string) => (!min || candidate >= min) && (!max || candidate <= max);
-  const slots = time && !SLOTS.includes(time) ? [...SLOTS, time].sort() : SLOTS;
+  const slots = time && !offered.includes(time) ? [...offered, time].sort() : offered;
   function pickDay(next: string) {
     const keep = time || defaultTime;
     let chosen = `${next}T${keep}`;
     // Today with a time already gone: move to the first half hour still allowed.
     if (!fits(chosen)) chosen = slots.map(slot => `${next}T${slot}`).find(fits) ?? chosen;
-    onChange(chosen);
+    field.set(chosen);
   }
   return <div className="dp-field" ref={pop.root} onKeyDown={pop.onKeyDown}>
-    <div className={`dp-trigger${invalid ? ' dp-invalid' : ''}${pop.open ? ' dp-active' : ''}`}>
+    <div className={`dp-trigger${invalid || missing ? ' dp-invalid' : ''}${pop.open ? ' dp-active' : ''}`}>
       <button type="button" id={id} ref={pop.trigger} className="dp-trigger-main" aria-haspopup="dialog" aria-expanded={pop.open}
-        aria-invalid={invalid || undefined} aria-describedby={describedBy} onClick={() => pop.setOpen(!pop.open)}>
+        aria-invalid={invalid || missing || undefined} aria-required={required || undefined} aria-describedby={describedBy}
+        onClick={toggle}>
         <span className="dp-icon" aria-hidden="true" />
         {value ? <span className="dp-value">{formatMoment(value)}</span> : <span className="dp-placeholder">{placeholder}</span>}
       </button>
-      {clearable && value && <button type="button" className="dp-clear" onClick={() => { onChange(''); pop.trigger.current?.focus(); }} aria-label="지우기">✕</button>}
+      {clearable && !required && value && <button type="button" className="dp-clear" onClick={() => { field.set(''); pop.trigger.current?.focus(); }} aria-label="지우기">✕</button>}
     </div>
+    <FormProxy name={name} form={form} required={required} value={value} message="날짜와 시간을 골라 주세요."
+      onReset={field.reset} onMissing={() => setMissing(true)} />
     {pop.open && <Popover label={label} onClose={() => pop.close()}>
       <div className="dp-datetime">
         <Calendar month={month} onMonth={setMonth} selected={day} min={min?.slice(0, 10)} max={max?.slice(0, 10)} onPick={pickDay} autoFocus />
@@ -221,7 +282,7 @@ export function DateTimeField({ id, value, onChange, min, max, defaultTime = '10
               const candidate = `${day}T${slot}`;
               const ok = !!day && fits(candidate);
               return <button type="button" key={slot} data-time={slot} role="option" aria-selected={slot === time}
-                className={slot === time ? 'dp-time on' : 'dp-time'} disabled={!ok} onClick={() => onChange(candidate)}>{formatTime(slot)}</button>;
+                className={slot === time ? 'dp-time on' : 'dp-time'} disabled={!ok} onClick={() => field.set(candidate)}>{formatTime(slot)}</button>;
             })}
           </div>
         </div>
@@ -230,6 +291,55 @@ export function DateTimeField({ id, value, onChange, min, max, defaultTime = '10
         <span className="dp-foot-value">{value ? formatMoment(value) : '날짜를 먼저 골라 주세요'}</span>
         <button type="button" className="dp-done" disabled={!value} onClick={() => pop.close()}>완료</button>
       </div>
+    </Popover>}
+  </div>;
+}
+
+/* ---------- One day ---------- */
+
+interface DateFieldProps extends FormProps {
+  id?: string;
+  /** 'YYYY-MM-DD' or ''. Leave out (with defaultValue) to let the field keep its own. */
+  value?: string;
+  onChange?: (value: string) => void;
+  min?: string;
+  max?: string;
+  placeholder?: string;
+  invalid?: boolean;
+  describedBy?: string;
+  /** Whether it may be emptied (never while required). */
+  clearable?: boolean;
+  /** The calendar's title, and the field's name when no label points at it. */
+  label?: string;
+  /** For a field with no visible label of its own. */
+  ariaLabel?: string;
+}
+
+export function DateField({ id, value: given, onChange, min, max, placeholder = '날짜를 골라 주세요', invalid, describedBy,
+  clearable = true, label = '날짜 고르기', ariaLabel, name, form, required, defaultValue }: DateFieldProps) {
+  const pop = usePopover();
+  const fallbackId = useId();
+  const field = useFieldValue(given, defaultValue, onChange);
+  const value = field.current;
+  const [missing, setMissing] = useState(false);
+  useEffect(() => { if (value) setMissing(false); }, [value]);
+  const [month, setMonth] = useState(value || min || dayKey(new Date()));
+  const toggle = () => { if (!pop.open) setMonth(value || min || dayKey(new Date())); pop.setOpen(!pop.open); };
+  return <div className="dp-field" ref={pop.root} onKeyDown={pop.onKeyDown}>
+    <div className={`dp-trigger${invalid || missing ? ' dp-invalid' : ''}${pop.open ? ' dp-active' : ''}`}>
+      <button type="button" id={id ?? fallbackId} ref={pop.trigger} className="dp-trigger-main" aria-haspopup="dialog" aria-expanded={pop.open}
+        aria-label={ariaLabel ? `${ariaLabel}${value ? `: ${formatDay(value)}` : ''}` : undefined}
+        aria-invalid={invalid || missing || undefined} aria-required={required || undefined} aria-describedby={describedBy}
+        onClick={toggle}>
+        <span className="dp-icon" aria-hidden="true" />
+        {value ? <span className="dp-value">{formatDay(value)}</span> : <span className="dp-placeholder">{placeholder}</span>}
+      </button>
+      {clearable && !required && value && <button type="button" className="dp-clear" onClick={() => { field.set(''); pop.trigger.current?.focus(); }} aria-label="지우기">✕</button>}
+    </div>
+    <FormProxy name={name} form={form} required={required} value={value} message="날짜를 골라 주세요."
+      onReset={field.reset} onMissing={() => setMissing(true)} />
+    {pop.open && <Popover label={label} onClose={() => pop.close()}>
+      <Calendar month={month} onMonth={setMonth} selected={value} min={min} max={max} onPick={day => { field.set(day); pop.close(); }} autoFocus />
     </Popover>}
   </div>;
 }
@@ -262,14 +372,17 @@ export function DateRangeField({ id, from, to, onChange, presets = SEOUL_PRESETS
   const [month, setMonth] = useState(from || seoulToday());
   const [draft, setDraft] = useState<[string, string]>([from, to]);
   const [hover, setHover] = useState<string | null>(null);
-  useEffect(() => {
-    if (!pop.open) return;
-    setDraft([from, to]); setHover(null);
-    const base = parseDay((from || to || seoulToday()).slice(0, 7) + '-01');
-    // Show the chosen start on the left; with nothing chosen, end on this month.
-    if (!from) base.setMonth(base.getMonth() - 1);
-    setMonth(dayKey(base));
-  }, [pop.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Set as it opens, not after: an effect would first paint the months last looked at.
+  const toggle = () => {
+    if (!pop.open) {
+      setDraft([from, to]); setHover(null);
+      const base = parseDay((from || to || seoulToday()).slice(0, 7) + '-01');
+      // Show the chosen start on the left; with nothing chosen, end on this month.
+      if (!from) base.setMonth(base.getMonth() - 1);
+      setMonth(dayKey(base));
+    }
+    pop.setOpen(!pop.open);
+  };
 
   const nextMonth = (() => { const d = parseDay(month.slice(0, 7) + '-01'); d.setMonth(d.getMonth() + 1); return dayKey(d); })();
   const active = presets.find(preset => { const [a, b] = preset.range(); return a === from && b === to; });
@@ -288,7 +401,7 @@ export function DateRangeField({ id, from, to, onChange, presets = SEOUL_PRESETS
   return <div className="dp-field dp-range" ref={pop.root} onKeyDown={pop.onKeyDown}>
     <div className={`dp-trigger${pop.open ? ' dp-active' : ''}`}>
       <button type="button" id={id ?? fallbackId} ref={pop.trigger} className="dp-trigger-main" aria-haspopup="dialog" aria-expanded={pop.open}
-        aria-labelledby={labelledBy ? `${labelledBy} ${id ?? fallbackId}` : undefined} onClick={() => pop.setOpen(!pop.open)}>
+        aria-labelledby={labelledBy ? `${labelledBy} ${id ?? fallbackId}` : undefined} onClick={toggle}>
         <span className="dp-icon" aria-hidden="true" />
         <span className={from || to ? 'dp-value' : 'dp-placeholder'}>{summary}</span>
       </button>

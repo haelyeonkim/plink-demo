@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { DateTimeField } from '@shared/components/DatePicker';
 import { DataBar, useCanDevelop } from './DataLayout';
 import { useEvents } from './useEvents';
 import {
@@ -157,11 +158,11 @@ export default function DataOverview() {
         {range === 'custom' && (
           <>
             <label className="visually-hidden" htmlFor="overview-from">시작</label>
-            <input id="overview-from" className="data-select" type="datetime-local" value={toLocalInput(params.get('from') || undefined)}
-              onChange={e => change({ from: fromLocalInput(e.target.value) })} />
+            <DateTimeField id="overview-from" label="시작 고르기" placeholder="처음부터" defaultTime="00:00"
+              value={toLocalInput(params.get('from') || undefined)} onChange={value => change({ from: fromLocalInput(value) })} />
             <label className="visually-hidden" htmlFor="overview-to">끝</label>
-            <input id="overview-to" className="data-select" type="datetime-local" value={toLocalInput(params.get('to') || undefined)}
-              onChange={e => change({ to: fromLocalInput(e.target.value) })} />
+            <DateTimeField id="overview-to" label="끝 고르기" placeholder="지금까지" defaultTime="00:00"
+              value={toLocalInput(params.get('to') || undefined)} onChange={value => change({ to: fromLocalInput(value) })} />
           </>
         )}
       </DataBar>

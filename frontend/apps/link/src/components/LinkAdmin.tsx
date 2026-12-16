@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { mutate } from '@shared/auth';
 import BulkImport from '@shared/components/BulkImport';
 import InfoTip from '@shared/components/InfoTip';
+import { DateTimeField } from '@shared/components/DatePicker';
 import ConfirmDialog from '@shared/components/ConfirmDialog';
 import LinkTable, { shortDate } from './LinkTable';
 import LinkNav, { type LinkTab } from './LinkNav';
@@ -472,8 +473,8 @@ export default function LinkAdmin() {
                     <div className="field">
                       <label htmlFor="settings-expires">만료 일시
                         <InfoTip label="만료 일시">비워 두면 만료되지 않아요.</InfoTip></label>
-                      <input id="settings-expires" name="expiresAt" type="datetime-local"
-                        defaultValue={localInput(detail.expiresAt)} />
+                      <DateTimeField id="settings-expires" name="expiresAt" defaultValue={localInput(detail.expiresAt)}
+                        label="만료 일시 고르기" placeholder="만료 없음" defaultTime="18:00" />
                     </div>
                     <div className="field">
                       <label htmlFor="settings-max">최대 열람

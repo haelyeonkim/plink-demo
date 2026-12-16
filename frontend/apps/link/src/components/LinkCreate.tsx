@@ -1,6 +1,6 @@
-import Icon from '@shared/components/Icon';
 import FormHead from '@shared/components/FormHead';
 import InfoTip from '@shared/components/InfoTip';
+import { DateTimeField } from '@shared/components/DatePicker';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createArtworkDelivery, createLink, deadlineInstant, fetchArtworks, fetchContents } from '../api';
@@ -169,15 +169,8 @@ export default function LinkCreate() {
         <div className="field">
           <label htmlFor="expiresAt">만료 일시
             <InfoTip label="만료 일시">비워 두면 만료되지 않습니다.</InfoTip></label>
-          <div className="expiry-input">
-            <input id="expiresAt" type="datetime-local" value={expiresAt}
-              onChange={event => setExpiresAt(event.target.value)} />
-            <button type="button" className="expiry-clear" aria-label="만료 일시 지우기"
-              title="만료 일시 지우기" disabled={!expiresAt}
-              onClick={() => setExpiresAt('')}>
-              <Icon name="close" />
-            </button>
-          </div>
+          <DateTimeField id="expiresAt" value={expiresAt} onChange={setExpiresAt}
+            label="만료 일시 고르기" placeholder="만료 없음" defaultTime="18:00" />
         </div>
         <div className="field form-wide">
           <label htmlFor="recipients">수신자 이메일 <span className="form-optional">선택</span>

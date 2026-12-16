@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } fr
 import { Link, useSearchParams } from 'react-router-dom';
 import { mutate } from '@shared/auth';
 import ConfirmDialog from '@shared/components/ConfirmDialog';
+import { DateTimeField } from '@shared/components/DatePicker';
 import { DataBar } from './DataLayout';
 import { useEvents } from './useEvents';
 import {
@@ -261,12 +262,13 @@ export default function DataExplore() {
             </select>
           </div>
           <div className="data-field">
-            <label htmlFor="explore-from">기간</label>
-            <div className="data-pair">
-              <input id="explore-from" type="datetime-local" aria-label="시작" value={toLocalInput(filters.from)}
-                onChange={e => change({ from: fromLocalInput(e.target.value) })} />
-              <input id="explore-to" type="datetime-local" aria-label="끝" value={toLocalInput(filters.to)}
-                onChange={e => change({ to: fromLocalInput(e.target.value) })} />
+            <span id="explore-period" className="data-label">기간</span>
+            {/* A log is read to the minute: times every 10 minutes, not every half hour. */}
+            <div className="data-pair" role="group" aria-labelledby="explore-period">
+              <DateTimeField id="explore-from" label="시작 고르기" placeholder="처음부터" step={10} defaultTime="00:00"
+                value={toLocalInput(filters.from)} onChange={value => change({ from: fromLocalInput(value) })} />
+              <DateTimeField id="explore-to" label="끝 고르기" placeholder="지금까지" step={10} defaultTime="00:00"
+                value={toLocalInput(filters.to)} onChange={value => change({ to: fromLocalInput(value) })} />
             </div>
           </div>
           <fieldset className="explore-categories">

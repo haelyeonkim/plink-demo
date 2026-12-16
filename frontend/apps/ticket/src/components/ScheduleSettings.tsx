@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { mutate } from '@shared/auth';
 import InfoTip from '@shared/components/InfoTip';
+import { DateField } from '@shared/components/DatePicker';
 import { dayShort, hourLabel, read, type PassRow, type ScheduleDay, type ScheduleView } from '../console/model';
 import { passDays } from './IssuePanel';
 
@@ -81,11 +82,13 @@ export default function ScheduleSettings({ sessionId, startsAt, gateOpensAt, sch
         </div>
       </>) : (<>
         <div className="schedule-range">
-          <label>시작일<input type="date" value={first} max={last}
-            onChange={e => { if (e.target.value) setDays(between(e.target.value, last < e.target.value ? e.target.value : last, days)); }} /></label>
+          <div className="dp-labelled"><label htmlFor="schedule-first">시작일</label>
+            <DateField id="schedule-first" value={first} max={last} clearable={false} label="시작일 고르기"
+              onChange={day => { if (day) setDays(between(day, last < day ? day : last, days)); }} /></div>
           <span aria-hidden="true">–</span>
-          <label>종료일<input type="date" value={last} min={first}
-            onChange={e => { if (e.target.value) setDays(between(first, e.target.value, days)); }} /></label>
+          <div className="dp-labelled"><label htmlFor="schedule-last">종료일</label>
+            <DateField id="schedule-last" value={last} min={first} clearable={false} label="종료일 고르기"
+              onChange={day => { if (day) setDays(between(first, day, days)); }} /></div>
           <span className="schedule-span">{days.length}일 · 운영 {openCount}일</span>
           <span className="schedule-turn">하루가 바뀌는 시각 {hourLabel(schedule?.dayCloseHour ?? 0)}
             <InfoTip label="하루가 바뀌는 시각">재입장 · 퇴장 섹션의 날짜 기준 시각이에요. 자정을 넘겨 진행하면 새벽으로 늦추세요.

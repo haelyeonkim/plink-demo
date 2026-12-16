@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DateTimeField } from '@shared/components/DatePicker';
 import ConfirmDialog from '@shared/components/ConfirmDialog';
 import {
   boardPhotoUrl, deleteBoardPost, endBoardPost, fetchBoard, saveBoardPost, uploadBoardPhoto, type BoardPost,
@@ -146,11 +147,11 @@ export default function BoothBoard({ client, dashboard, fail, notify }: BoothTab
           <div className="bb-times">
             <div className="field">
               <label htmlFor="bb-start">시작 <span className="label-note">(비우면 승인 즉시)</span></label>
-              <input id="bb-start" type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} />
+              <DateTimeField id="bb-start" value={startsAt} onChange={setStartsAt} label="시작 고르기" placeholder="승인 즉시" />
             </div>
             <div className="field">
               <label htmlFor="bb-end">끝 <span className="label-note">(비우면 계속)</span></label>
-              <input id="bb-end" type="datetime-local" value={endsAt} onChange={e => setEndsAt(e.target.value)} />
+              <DateTimeField id="bb-end" value={endsAt} onChange={setEndsAt} label="끝 고르기" placeholder="계속" />
             </div>
           </div>
           <div className="bm-actions">

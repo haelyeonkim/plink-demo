@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mutate } from '@shared/auth';
 import InfoTip from '@shared/components/InfoTip';
+import { DateTimeField } from '@shared/components/DatePicker';
 import { shrinkPhoto } from '../ticket/photo';
 import { openLive } from '../ticket/live';
 import { useCoalesced } from '../ticket/coalesce';
@@ -165,8 +166,13 @@ export default function ConsoleAds({ sessionId, booths, onNotice, onError }: {
             </div>
             <label>위치 (선택)<input name="place" maxLength={60} defaultValue={draft?.place ?? ''} placeholder="예: 로비 왼쪽" /></label>
             <label className="console-switch inline"><input type="checkbox" name="pinned" defaultChecked={draft?.pinned ?? false} /> 맨 위에 고정</label>
-            <label>시작<input name="startsAt" type="datetime-local" defaultValue={draft ? localInput(draft.startsAt) : ''} /></label>
-            <label>끝 (비우면 종일)<input name="endsAt" type="datetime-local" defaultValue={draft ? localInput(draft.endsAt) : ''} /></label>
+            {/* A label beside the picker, not around it: clicks inside its calendar must not reach the label. */}
+            <div className="dp-labelled"><label htmlFor="ad-starts">시작</label>
+              <DateTimeField id="ad-starts" name="startsAt" label="시작 고르기" placeholder="지금부터"
+                defaultValue={draft ? localInput(draft.startsAt) : ''} /></div>
+            <div className="dp-labelled"><label htmlFor="ad-ends">끝 (비우면 종일)</label>
+              <DateTimeField id="ad-ends" name="endsAt" label="끝 고르기" placeholder="종일"
+                defaultValue={draft ? localInput(draft.endsAt) : ''} /></div>
           </div>
           <div className="button-row">
             <button className="btn-primary" type="submit" disabled={uploading}>{draft ? '저장' : '올리기'}</button>
