@@ -80,7 +80,7 @@ public class SecurityConfig {
             @Value("${plink.auth.base-url}") String baseUrl,
             @Value("${plink.auth.google-allowed-domains:}") String allowedDomains,
             @Value("${plink.auth.google-allowed-emails:}") String allowedEmails,
-            AdminAccountRepository accounts) throws Exception {
+            AdminAccountRepository accounts, com.plink.account.Developers developers) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                 // Live channels authorise themselves at the handshake: the holder's by
                 // the token in the path, the console's by the signed-in session.
@@ -102,6 +102,10 @@ public class SecurityConfig {
                     .access(scope(AdminPrincipal.ACCOUNTS, false))
                 .requestMatchers("/api/admin/artworks", "/api/admin/artworks/**")
                     .access(scope(AdminPrincipal.ACCOUNTS, false))
+                // The raw log - addresses, devices, requests - is for debugging: developers only.
+                .requestMatchers("/api/admin/data/logs", "/api/admin/data/categories",
+                        "/api/admin/data/views", "/api/admin/data/views/**")
+                    .access(scope(AdminPrincipal.DEVELOPER, false))
                 // The service's own records: every event's people, so owners only.
                 .requestMatchers("/api/admin/data", "/api/admin/data/**")
                     .access(scope(AdminPrincipal.ACCOUNTS, false))
@@ -142,7 +146,7 @@ public class SecurityConfig {
         // changes nothing but adds a log row, which is all a forged one could do too.
         http.csrf(csrf -> csrf.ignoringRequestMatchers("/api/gates/**", "/ws/**", "/api/log/**"));
         // Before any authorisation decision: a session reflects the account as it is now.
-        http.addFilterAfter(new AdminSessionCheck(accounts), SecurityContextHolderFilter.class);
+        http.addFilterAfter(new AdminSessionCheck(accounts, developers), SecurityContextHolderFilter.class);
         if (!clientId.trim().isEmpty() && !clientSecret.trim().isEmpty()) {
             ClientRegistration google = CommonOAuth2Provider.GOOGLE.getBuilder("google")
                 .clientId(clientId).clientSecret(clientSecret)

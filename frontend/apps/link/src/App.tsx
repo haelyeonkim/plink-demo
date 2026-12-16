@@ -77,7 +77,8 @@ export default function App() {
           {/* Service logs, statistics and the files sent to organisers. */}
           <Route path="/admin/data" element={<RequireAdmin scope="canAccounts"><DataLayout /></RequireAdmin>}>
             <Route index element={<DataOverview />} />
-            <Route path="logs" element={<DataExplore />} />
+            {/* The raw log - addresses, devices, requests - is for developers alone. */}
+            <Route path="logs" element={<RequireAdmin scope="canDevelop"><DataExplore /></RequireAdmin>} />
             <Route path="exports" element={<DataExports />} />
           </Route>
           <Route path="/admin/data/exports/new" element={<RequireAdmin scope="canAccounts"><DataExportNew /></RequireAdmin>} />

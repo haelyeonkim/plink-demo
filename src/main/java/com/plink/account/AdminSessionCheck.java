@@ -29,10 +29,12 @@ import java.util.Optional;
  */
 public class AdminSessionCheck extends OncePerRequestFilter {
     private final AdminAccountRepository accounts;
+    private final Developers developers;
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-    public AdminSessionCheck(AdminAccountRepository accounts) {
+    public AdminSessionCheck(AdminAccountRepository accounts, Developers developers) {
         this.accounts = accounts;
+        this.developers = developers;
     }
 
     @Override
@@ -47,8 +49,8 @@ public class AdminSessionCheck extends OncePerRequestFilter {
                 SecurityContextHolder.clearContext();
                 HttpSession session = request.getSession(false);
                 if (session != null) session.invalidate();
-            } else if (!admin.matches(account.get())) {
-                AdminPrincipal fresh = new AdminPrincipal(account.get());
+            } else if (!admin.matches(account.get(), developers.of(account.get()))) {
+                AdminPrincipal fresh = new AdminPrincipal(account.get(), developers.of(account.get()));
                 SecurityContext context = SecurityContextHolder.createEmptyContext();
                 context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
                     fresh, null, AuthorityUtils.createAuthorityList(

@@ -78,6 +78,9 @@ plink:
     # Also the recovery path when nobody can sign in any more.
     email: ${PLINK_ADMIN_EMAIL:}
     password: ${PLINK_ADMIN_PASSWORD:}
+    # Owners who may read the raw service log (/admin/data/logs), comma-separated. Empty:
+    # the administrator above. Set here, not on the accounts screen, so no owner grants it to themselves.
+    developers: ${PLINK_DEVELOPER_EMAILS:}
   ticket:
     # Keys personal tokens, gate tokens and OTP hashes. Rotating it invalidates every
     # outstanding ticket URL, so set it once per environment and keep it out of git.

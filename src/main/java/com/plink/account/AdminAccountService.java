@@ -46,6 +46,7 @@ public class AdminAccountService {
     private final AdminAccountRepository accounts;
     private final PasswordEncoder encoder;
     private final AttemptLimiter limiter;
+    private final Developers developers;
     /**
      * The cap per client across accounts; 0 turns it off. Behind a proxy that does not pass
      * the visitor's address on, every visitor is one client, and the cap would let anyone
@@ -58,11 +59,12 @@ public class AdminAccountService {
     private final HttpSessionCsrfTokenRepository csrfTokens = new HttpSessionCsrfTokenRepository();
 
     public AdminAccountService(AdminAccountRepository accounts, PasswordEncoder encoder,
-            AttemptLimiter limiter,
+            AttemptLimiter limiter, Developers developers,
             @org.springframework.beans.factory.annotation.Value("${plink.admin.max-failures-per-client:" + MAX_CLIENT_FAILURES + "}") int maxClientFailures) {
         this.accounts = accounts;
         this.encoder = encoder;
         this.limiter = limiter;
+        this.developers = developers;
         this.maxClientFailures = maxClientFailures;
         this.unknownAccountHash = encoder.encode(java.util.UUID.randomUUID().toString());
     }
@@ -140,7 +142,7 @@ public class AdminAccountService {
      */
     public AdminPrincipal establish(AdminAccount account, HttpServletRequest request,
             jakarta.servlet.http.HttpServletResponse response) {
-        AdminPrincipal principal = new AdminPrincipal(account);
+        AdminPrincipal principal = new AdminPrincipal(account, developers.of(account));
         Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
             principal, null, AuthorityUtils.createAuthorityList(
                 principal.authorities().toArray(new String[0])));

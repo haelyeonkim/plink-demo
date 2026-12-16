@@ -4,7 +4,7 @@ import { useAuth } from '../auth';
 import { useBrand, useGo } from '../scope';
 
 /** The scope a screen needs, as the session reports it. */
-type Scope = 'canLinks' | 'canTickets' | 'canAccounts';
+type Scope = 'canLinks' | 'canTickets' | 'canAccounts' | 'canDevelop';
 
 export default function RequireAdmin({ children, scope }: { children: ReactNode; scope?: Scope }) {
   const { session, loading, error, refresh } = useAuth();
@@ -28,7 +28,9 @@ export default function RequireAdmin({ children, scope }: { children: ReactNode;
         <h2>권한이 없어요</h2>
         <div className="tab-panel">
           <p className="section-desc">
-            이 화면을 열 권한이 계정에 없습니다. 계정 관리 권한이 있는 관리자에게 요청해 주세요.
+            {scope === 'canDevelop'
+              ? '로그 원본은 개발자 권한이 있는 계정만 볼 수 있어요. 개발자 권한은 서버 설정에서 정합니다.'
+              : '이 화면을 열 권한이 계정에 없습니다. 계정 관리 권한이 있는 관리자에게 요청해 주세요.'}
           </p>
           <p className="hint-text">로그인 계정: {session.user.email}</p>
         </div>

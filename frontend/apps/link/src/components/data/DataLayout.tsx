@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
+import { useAuth } from '@shared/auth';
 
 /** The administration header, with 데이터 as the tab in view, around the data screens. */
 export default function DataLayout() {
@@ -16,18 +17,24 @@ export default function DataLayout() {
   );
 }
 
-const SCREENS: Array<[string, string]> = [
+const SCREENS: Array<[string, string, boolean?]> = [
   ['/admin/data', '개요'],
-  ['/admin/data/logs', '로그 살펴보기'],
+  ['/admin/data/logs', '로그 살펴보기', true],
   ['/admin/data/exports', '내보내기'],
 ];
 
+/** Whether this sign-in may open the raw log; the server refuses it to anyone else. */
+export function useCanDevelop(): boolean {
+  return Boolean(useAuth().session?.user?.canDevelop);
+}
+
 /** Which data screen is open, and that screen's own controls beside it. */
 export function DataBar({ children }: { children?: ReactNode }) {
+  const canDevelop = useCanDevelop();
   return (
     <div className="data-bar">
       <nav className="data-switch" aria-label="데이터 화면">
-        {SCREENS.map(([to, label]) => (
+        {SCREENS.filter(([, , developer]) => !developer || canDevelop).map(([to, label]) => (
           <NavLink key={to} to={to} end>{label}</NavLink>
         ))}
       </nav>
