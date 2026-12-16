@@ -369,18 +369,6 @@
   letter-spacing: -1px;
   margin-bottom: 6px;
 }
-.expiry-input { display: flex; align-items: stretch; gap: 4px; }
-.expiry-input input { flex: 1; min-width: 0; }
-.form-card .expiry-clear { flex-basis: 46px; border-radius: 12px; border-color: #d9dcea; }
-.expiry-clear {
-  display: inline-flex; align-items: center; justify-content: center;
-  flex: 0 0 44px; height: 46px; padding: 0;
-  border: 1px solid var(--line); border-radius: var(--radius);
-  background: white; color: #3d4663; cursor: pointer;
-}
-.expiry-clear:hover:not(:disabled) { background: #eef3ff; }
-.expiry-clear:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.expiry-clear:disabled { opacity: 0.4; cursor: default; }
 .access-lock {
   margin-bottom: 12px;
 }
@@ -1990,3 +1978,9 @@ select.artwork-status {
 .request-until { margin: 12px 0; }
 .admin-requests .request-panel .request-until > label { margin: 0 0 6px; }
 .request-until .dp-field { max-width: 360px; }
+
+/* Date pickers in the data screens' bars and filters. */
+.data-bar-actions .dp-field { flex: none; width: 280px; }
+@media (max-width: 760px) { .data-bar-actions .dp-field { width: 100%; } }
+.data-bar-actions .dp-trigger, .data-pair .dp-trigger { height: 40px; }
+.data-field > .data-label { font-size: 13px; font-weight: 700; }

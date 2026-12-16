@@ -1,5 +1,6 @@
 import { priceDraft, type PriceData, type PriceDraft } from '../artworkPrice';
 import InfoTip from '@shared/components/InfoTip';
+import { DateField } from '@shared/components/DatePicker';
 import ArtworkPrice from './ArtworkPrice';
 
 const currencies = [['USD', '미국 달러'], ['EUR', '유로'], ['KRW', '한국 원'], ['GBP', '영국 파운드'],
@@ -36,8 +37,8 @@ export default function ArtworkPriceFields({ value, onChange, id }: {
               maxLength={19} required={!!draft.priceRateDate} value={draft.priceKrwRate}
               onChange={event => set({ priceKrwRate: event.target.value })} /></div>
           <div className="field"><label htmlFor={`${id}-date`}>환율 기준일</label>
-            <input id={`${id}-date`} type="date" required={!!draft.priceKrwRate} value={draft.priceRateDate}
-              onChange={event => set({ priceRateDate: event.target.value })} /></div>
+            <DateField id={`${id}-date`} required={!!draft.priceKrwRate} value={draft.priceRateDate}
+              onChange={priceRateDate => set({ priceRateDate })} label="환율 기준일 고르기" placeholder="기준일" /></div>
         </div>
       </>}
       <ArtworkPrice value={draft} />

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mutate } from '@shared/auth';
 import InfoTip from '@shared/components/InfoTip';
+import { DateField } from '@shared/components/DatePicker';
 import { shrinkPhoto } from '../ticket/photo';
 import { openLive } from '../ticket/live';
 import { useCoalesced } from '../ticket/coalesce';
@@ -615,7 +616,8 @@ function TimetableEditor({ value, onChange }: {
         <div key={i} className="venue-day-row">
           <input aria-label="날짜 이름" required maxLength={20} value={day.label} placeholder="예: DAY 1"
             onChange={e => setDay(i, { label: e.target.value })} />
-          <input aria-label="날짜" type="date" value={day.date ?? ''} onChange={e => setDay(i, { date: e.target.value || null })} />
+          <DateField ariaLabel="날짜" label="날짜 고르기" placeholder="날짜 (선택)" value={day.date ?? ''}
+            onChange={date => setDay(i, { date: date || null })} />
           <button className="btn-tiny btn-tiny-danger" type="button" onClick={() => removeDay(i)}>빼기</button>
         </div>
       ))}

@@ -1,5 +1,6 @@
 import Icon from '@shared/components/Icon';
 import { scrollToElement } from '@shared/scrollTo';
+import { DateTimeField } from '@shared/components/DatePicker';
 import InfoTip from '@shared/components/InfoTip';
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -1892,8 +1893,8 @@ export default function TicketAdmin() {
                   <div className="form-row">
                     <div className="field">
                       <label htmlFor="event-starts">시작 시각</label>
-                      <input id="event-starts" name="startsAt" type="datetime-local" required form="settings-details"
-                        defaultValue={localInput(session.startsAt)} onChange={() => markSettingsDirty('details')} />
+                      <DateTimeField id="event-starts" name="startsAt" required form="settings-details" label="시작 시각 고르기"
+                        defaultValue={localInput(session.startsAt)} defaultTime="19:00" onChange={() => markSettingsDirty('details')} />
                     </div>
                     <div className="field">
                       <label htmlFor="event-gate">입장 시작 (선택)
@@ -1901,8 +1902,9 @@ export default function TicketAdmin() {
                           정하면 그 전에는 게이트가 입장을 거부해요. 비워 두면 언제든 입장할 수 있어요.
                           시각을 바꿔도 이미 발급한 입장권은 그대로 쓰여요.
                         </InfoTip></label>
-                      <input id="event-gate" name="gateOpensAt" type="datetime-local" form="settings-details"
-                        defaultValue={localInput(session.gateOpensAt)} onChange={() => markSettingsDirty('details')} />
+                      <DateTimeField id="event-gate" name="gateOpensAt" form="settings-details" label="입장 시작 고르기"
+                        placeholder="언제든 입장" defaultValue={localInput(session.gateOpensAt)} defaultTime="18:00"
+                        onChange={() => markSettingsDirty('details')} />
                     </div>
                   </div>
                 </ScheduleSettings>

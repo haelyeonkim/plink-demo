@@ -140,3 +140,14 @@
   .dp-nav-narrow { visibility: visible; }
   .dp-done { height: 42px; padding: 0 22px; }
 }
+
+/* Stands in for the native input inside a form: carries the name and the required check.
+   Invisible, under the field, so the browser's "fill this in" note points at it. */
+.dp-field .dp-proxy {
+  position: absolute; left: 0; bottom: 0; width: 100%; height: 1px; margin: 0; padding: 0;
+  border: 0; opacity: 0; pointer-events: none;
+}
+
+/* A picker with its label beside it rather than around it (a label wrapping the picker
+   would take clicks inside the calendar for its own). */
+.dp-labelled { display: flex; flex-direction: column; gap: 5px; min-width: 0; }

@@ -2705,3 +2705,9 @@ body { background: var(--bg); }
   .insight-grid { grid-template-columns: 1fr; }
 }
 .insight.insight-warn .kpi-note { color: #8a5300; font-weight: 600; }
+
+/* Date pickers in the console's compact forms: the height of the inputs beside them. */
+.console-fields .dp-trigger, .schedule-range .dp-trigger, .venue-day-row .dp-trigger { height: 40px; border-radius: 9px; }
+.console-fields .dp-labelled label { gap: 0; }
+.schedule-range .dp-labelled { min-width: 200px; }
+.venue-day-row .dp-field { flex: 0 1 220px; }
