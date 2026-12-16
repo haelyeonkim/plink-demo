@@ -1983,3 +1983,10 @@ select.artwork-status {
   .views-table td[data-label="시각"], .views-table td[data-label="경과"] { font-size: 12.5px; color: var(--muted); }
   .views-table td[data-label="경과"] { justify-self: end; }
 }
+
+/* 작품 요청: the period filter takes two columns, as the two date fields it replaced did. */
+.admin-requests .filter-period { grid-column: span 2; }
+@media (max-width: 620px) { .admin-requests .filter-period { grid-column: 1 / -1; } }
+.request-until { margin: 12px 0; }
+.admin-requests .request-panel .request-until > label { margin: 0 0 6px; }
+.request-until .dp-field { max-width: 360px; }
