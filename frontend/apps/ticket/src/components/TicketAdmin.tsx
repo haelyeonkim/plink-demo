@@ -45,7 +45,7 @@ function overviewTitle(session: SessionRow): string {
 }
 
 const TAB_TITLES: Record<Tab, string> = {
-  overview: '개요', stats: '통계', tickets: '발급 현황', issue: '입장권 발급', revenue: '매출', movements: '실시간 입·퇴장',
+  overview: '개요', stats: '관람 통계', tickets: '발급 현황', issue: '입장권 발급', revenue: '매출', movements: '실시간 입·퇴장',
   gates: '게이트', booths: '부스', coupons: '쿠폰', chat: '장내 채팅', ads: '알림판', venue: '행사장 정보', settings: '이벤트 설정',
 };
 /** What a screen's actions mean, behind an "i" beside its title. */

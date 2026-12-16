@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import InfoTip from '@shared/components/InfoTip';
+import InsightsCard from './InsightsCard';
 import {
   OUTCOMES, clock, movementPlace, count, eventWhen, hourLabel, percent, text, validity,
   type GateRow, type Occupancy, type SessionRow, type TicketSummary,
@@ -86,6 +87,9 @@ export default function EventOverview({ session, summary, occupancy, gates }: {
   // Who is inside but came in without a gate - let in by hand - has no place to count in.
   const unplaced = Math.max(0, (occupancy?.inside ?? 0) - zones.reduce((sum, z) => sum + z.now, 0));
 
+  // Once the event is over, what it came to matters more than the day's checklist.
+  const insights = <InsightsCard session={session} upcoming={when === 'upcoming'} />;
+
   return (
     <div className="console-stack">
       <div className="kpi-grid">
@@ -120,6 +124,8 @@ export default function EventOverview({ session, summary, occupancy, gates }: {
           )}
         </div>
       </div>
+
+      {when === 'past' && insights}
 
       <div className="console-two">
         <section className="console-card" aria-labelledby="overview-todo">
@@ -176,6 +182,8 @@ export default function EventOverview({ session, summary, occupancy, gates }: {
           )}
         </section>
       </div>
+
+      {when !== 'past' && insights}
 
       <section className="console-card" aria-labelledby="overview-recent">
         <div className="console-card-head">
