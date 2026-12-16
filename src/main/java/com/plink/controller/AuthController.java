@@ -42,6 +42,7 @@ public class AuthController {
             profile.put("canLinks", has(authentication, AdminPrincipal.LINKS));
             profile.put("canTickets", has(authentication, AdminPrincipal.TICKETS));
             profile.put("canAccounts", has(authentication, AdminPrincipal.ACCOUNTS));
+            profile.put("canDevelop", has(authentication, AdminPrincipal.DEVELOPER));
             return profile;
         }).orElse(null));
         return result;
@@ -63,6 +64,7 @@ public class AuthController {
         result.put("canLinks", principal.canLinks);
         result.put("canTickets", principal.canTickets);
         result.put("canAccounts", principal.owner);
+        result.put("canDevelop", principal.developer);
         return result;
     }
 
