@@ -16,12 +16,10 @@ export default function EventNav({ session, tab, issued, inside, gatesUp, gatesA
   const groups: Array<[string, ConsoleNavEntry<ConsoleTab>[]]> = [
     ['', [
       { key: 'overview', label: '개요', icon: NAV_ICONS.overview },
-      { key: 'stats', label: '통계', icon: NAV_ICONS.stats },
     ]],
     ['입장권', [
       { key: 'tickets', label: '발급 현황', icon: NAV_ICONS.list, badge: issued.toLocaleString(), badgeLabel: `발급 ${issued}장` },
       { key: 'issue', label: '발급', icon: NAV_ICONS.add },
-      { key: 'revenue', label: '매출', icon: NAV_ICONS.revenue },
     ]],
     ['현장 운영', [
       { key: 'movements', label: '실시간 입·퇴장', icon: NAV_ICONS.movements,
@@ -40,6 +38,11 @@ export default function EventNav({ session, tab, issued, inside, gatesUp, gatesA
         ...(adsPending > 0 ? { badge: adsPending.toLocaleString(), badgeLabel: `승인 대기 ${adsPending}건`, warn: true } : {}) },
     ]],
     ['관람객 안내', [{ key: 'venue', label: '행사장 정보', icon: NAV_ICONS.venue }]],
+    // Looking back rather than running the day: below the screens used on site.
+    ['인사이트', [
+      { key: 'stats', label: '관람 통계', icon: NAV_ICONS.stats },
+      { key: 'revenue', label: '매출', icon: NAV_ICONS.revenue },
+    ]],
     ['설정', [{ key: 'settings', label: '이벤트 설정', icon: NAV_ICONS.settings }]],
   ];
   return <ConsoleNav label="이벤트 메뉴" current={tab} groups={groups} />;
