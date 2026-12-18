@@ -1,0 +1,48 @@
+{
+  "id": "F00",
+  "title": "테스트 계정 로그인과 권한",
+  "run": "12181237",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-18T12:37:00.296Z",
+  "steps": [
+    {
+      "id": "org-login",
+      "title": "org 계정 로그인",
+      "status": "pass",
+      "ms": 304
+    },
+    {
+      "id": "org-perm",
+      "title": "org 권한 (links=true, tickets=true, owner=false)",
+      "status": "pass",
+      "ms": 34
+    },
+    {
+      "id": "linkonly-login",
+      "title": "linkonly 계정 로그인",
+      "status": "pass",
+      "ms": 268
+    },
+    {
+      "id": "linkonly-perm",
+      "title": "linkonly 권한 (links=true, tickets=false, owner=false)",
+      "status": "pass",
+      "ms": 32
+    },
+    {
+      "id": "owner-login",
+      "title": "owner 계정 로그인",
+      "status": "pass",
+      "ms": 298
+    },
+    {
+      "id": "owner-perm",
+      "title": "owner 권한 (links=true, tickets=true, owner=true)",
+      "status": "pass",
+      "ms": 39
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-18T12:37:01.745Z",
+  "status": "pass"
+}
