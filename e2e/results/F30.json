@@ -1,86 +1,20 @@
 {
   "id": "F30",
   "title": "이벤트 소유권 격리(현재 동작 기록)",
-  "run": "12190036",
+  "run": "1219061014ig",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:36:22.970Z",
+  "started": "2026-12-19T06:10:14.805Z",
   "steps": [
     {
       "id": "setup",
       "title": "org가 테스트 이벤트를 만들고 입장권 1장(메일 없이) 발급 (TIX-03, TIX-11)",
-      "status": "pass",
-      "ms": 1419,
-      "note": {
-        "sessionId": 52,
-        "ticketId": 110
-      }
-    },
-    {
-      "id": "org2-login",
-      "title": "org2 로그인(canTickets)",
-      "status": "pass",
-      "ms": 549
-    },
-    {
-      "id": "list",
-      "title": "격리 기대: org2의 `/tickets` 목록에 org의 이벤트가 보이지 않음 (TIX-02, §4-1)",
       "status": "fail",
-      "ms": 1715,
-      "error": "org2 sees org's event (list 1, api true)",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F30-list.png"
-    },
-    {
-      "id": "console",
-      "title": "격리 기대: org2가 `/tickets/admin/{id}`를 열면 `이 이벤트를 찾을 수 없어요` (TIX-01, §4-1)",
-      "status": "fail",
-      "ms": 2619,
-      "error": "org2 opened the console (rows 1)",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F30-console.png"
-    },
-    {
-      "id": "read-api",
-      "title": "격리 기대: org2의 `GET …/tickets`(발급 현황, 테스트 이벤트라 이메일 전체 노출)는 403/404 (TIX-14, §4-1)",
-      "status": "fail",
-      "ms": 80,
-      "error": "status 200, unmasked emails visible: true",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F30-read-api.png"
-    },
-    {
-      "id": "edit",
-      "title": "격리 기대: org2가 이벤트 장소(무해한 필드)를 고치면 403/404 (TIX-05, §4-1)",
-      "status": "fail",
-      "ms": 203,
-      "error": "status 200, venue changed: true",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F30-edit.png"
-    },
-    {
-      "id": "bearer-link",
-      "title": "격리 기대: org2가 org 입장권의 `GET /api/admin/tickets/{id}/link`(등록 전 bearer 링크)를 받을 수 없음 — 링크는 열지 않음 (TIX-15, §4-1)",
-      "status": "fail",
-      "ms": 79,
-      "error": "status 200, bearer link returned: true",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F30-bearer-link.png"
-    },
-    {
-      "id": "own-still-works",
-      "title": "org 자신은 자기 이벤트와 링크를 그대로 봄 (TIX-15)",
-      "status": "pass",
-      "ms": 11
-    },
-    {
-      "id": "linkonly-ui",
-      "title": "linkonly(입장권 권한 없음)는 `/tickets`에서 `권한이 없어요` (−, TIX-01)",
-      "status": "pass",
-      "ms": 503
-    },
-    {
-      "id": "anon-api",
-      "title": "로그인하지 않으면 `/api/admin/sessions`는 401 `로그인이 만료됐어요…`, 화면은 로그인으로 (−, TIX-01)",
-      "status": "pass",
-      "ms": 235
+      "ms": 591,
+      "error": "page.fill: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly] | Call log: | \u001b[2m  - waiting for locator('#startsAt')\u001b[22m | \u001b[2m    - locator resolved to <button type=\"button\" id=\"startsAt\" aria-required=\"true\" aria-expanded=\"false\" aria-haspopup=\"dialog\" class=\"dp-trigger-main\">…</button>\u001b[22m",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F30-setup.png"
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:36:30.764Z",
+  "finished": "2026-12-19T06:10:15.632Z",
   "status": "fail"
 }

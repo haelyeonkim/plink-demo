@@ -1,23 +1,23 @@
 {
   "id": "F16",
   "title": "초대장 → 확정 게스트 입장권 → 등록 → 게이트, 불참하면 무효",
-  "run": "12190032",
+  "run": "121906141737",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:32:55.350Z",
+  "started": "2026-12-19T06:14:17.846Z",
   "steps": [
     {
       "id": "login",
       "title": "org 로그인(링크+입장권 권한)",
       "status": "pass",
-      "ms": 318
+      "ms": 378
     },
     {
       "id": "TIX-03-event",
       "title": "입장권 콘솔에서 [E2E] 이벤트를 만들고 테스트 이벤트로 표시",
       "status": "pass",
-      "ms": 268,
+      "ms": 566,
       "note": {
-        "sessionId": 39,
+        "sessionId": 90,
         "testEvent": true
       }
     },
@@ -25,43 +25,43 @@
       "id": "REV-01-price",
       "title": "이 이벤트의 기본 입장료를 15,000원으로 정한다",
       "status": "pass",
-      "ms": 25
+      "ms": 20
     },
     {
       "id": "setup",
       "title": "초대장 + 게스트 1명(메일) 추가",
       "status": "pass",
-      "ms": 604
+      "ms": 787
     },
     {
       "id": "INV-16-none",
       "title": "아직 아무도 참석하지 않으면 버튼은 \"발급할 분이 없어요\"(비활성)",
       "status": "pass",
-      "ms": 22
+      "ms": 41
     },
     {
       "id": "INV-12-attend",
       "title": "게스트가 패스키로 열고 참석",
       "status": "pass",
-      "ms": 501
+      "ms": 459
     },
     {
       "id": "INV-16-panel",
       "title": "입장권 패널: 이벤트 선택(새로 만들기 + 내 테스트 이벤트), 메일 체크 기본, \"확정된 1명에게 입장권 발급\"",
       "status": "pass",
-      "ms": 176
+      "ms": 131
     },
     {
       "id": "INV-16-issue",
       "title": "내 테스트 이벤트를 골라 발급 → 안내, 표 \"발급함\", 패널에 연결된 이벤트",
       "status": "pass",
-      "ms": 205
+      "ms": 193
     },
     {
       "id": "INV-16-mail",
       "title": "입장권 메일: \"[이벤트] 입장권이 발급되었어요\", /tickets/{이벤트}/{토큰} 링크",
       "status": "pass",
-      "ms": 1,
+      "ms": 0,
       "note": {
         "claimHours": "87600"
       }
@@ -70,103 +70,103 @@
       "id": "INV-16-guest-card",
       "title": "게스트 초대장 화면에 \"입장권이 발급됐어요\" + \"입장권 받기\"(메일과 같은 링크)",
       "status": "pass",
-      "ms": 88
+      "ms": 113
     },
     {
       "id": "TIX-23-claim",
       "title": "\"입장권 받기\" → 동의 → 같은 휴대폰 패스키로 등록 → \"입장하기\"",
       "status": "pass",
-      "ms": 5570
+      "ms": 5624
     },
     {
       "id": "INV-16-bound",
       "title": "관리자 표: 입장권 \"등록함\", 초대장 화면은 \"입장권 열기\"",
       "status": "pass",
-      "ms": 189
+      "ms": 200
     },
     {
       "id": "GATE-01-register",
       "title": "이 테스트 이벤트에 게이트 등록 → 태블릿이 설정 링크와 인증번호로 연결",
       "status": "pass",
-      "ms": 412
+      "ms": 416
     },
     {
       "id": "GATE-05-admit",
       "title": "보유자가 \"입장하기\" QR을 게이트에 비추면 \"입장\"",
       "status": "pass",
-      "ms": 916
+      "ms": 919
     },
     {
       "id": "TIX-26-read",
       "title": "보유자 화면: \"읽혔어요\" 뒤 장내 상태",
       "status": "pass",
-      "ms": 3294
+      "ms": 3296
     },
     {
       "id": "REV-02-revenue",
       "title": "매출: 초대 경로 입장권에도 정가 15,000원이 기록되고 입장 1",
       "status": "pass",
-      "ms": 17
+      "ms": 16
     },
     {
       "id": "INV-16-decline",
       "title": "게스트가 불참으로 바꾸면 입장권이 무효가 된다(표 \"무효\", 초대장에서 입장권 사라짐)",
       "status": "pass",
-      "ms": 279
+      "ms": 311
     },
     {
       "id": "TIX-29-revoked",
       "title": "(−) 무효가 된 입장권 링크: \"입장권을 열 수 없어요\" + \"사용할 수 없는 입장권이에요.\"",
       "status": "pass",
-      "ms": 74
+      "ms": 62
     },
     {
       "id": "REV-04-revoked",
       "title": "무효가 된 입장권은 매출에서 빠진다",
       "status": "pass",
-      "ms": 17
+      "ms": 16
     },
     {
       "id": "INV-16-reattend",
       "title": "다시 참석해도 입장권은 저절로 살아나지 않는다(표 \"무효\", 버튼 \"확정된 1명에게…\")",
       "status": "pass",
-      "ms": 277
+      "ms": 302
     },
     {
       "id": "INV-16-restore",
       "title": "주최가 다시 발급하면 restored 1장, 표 \"등록함\"",
       "status": "pass",
-      "ms": 77
+      "ms": 107
     },
     {
       "id": "INV-16-restore-mail",
       "title": "되살린 입장권에는 메일이 가지 않는다(현재 동작)",
       "status": "pass",
-      "ms": 5003
+      "ms": 5007
     },
     {
       "id": "INV-16-ticket-back",
       "title": "되살린 입장권은 같은 휴대폰에서 다시 열린다",
       "status": "pass",
-      "ms": 64
+      "ms": 95
     },
     {
       "id": "INV-16-switch-event",
       "title": "(−) 이미 발급한 뒤 다른 이벤트(새로 만들기)로 바꾸려 하면 400",
       "status": "pass",
-      "ms": 21
+      "ms": 29
     },
     {
       "id": "GATE-12-cleanup",
       "title": "정리: 만든 게이트 삭제 → 태블릿은 연결 안내 화면으로",
       "status": "pass",
-      "ms": 68
+      "ms": 85
     },
     {
       "id": "INV-16-new-needs-date",
       "title": "(−) 행사 일시가 없는 초대장: \"새 입장 이벤트를 만들려면 … 일시를 먼저 정해 주세요.\"(화면·API)",
       "status": "pass",
-      "ms": 120
+      "ms": 200
     },
     {
       "id": "INV-16-no-event",
@@ -178,14 +178,14 @@
       "id": "INV-16-create-event",
       "title": "새 입장 이벤트 만들기: 초대장의 이름·장소·일시로 이벤트가 생긴다(발급 대상 0명) → 테스트 이벤트로 표시",
       "status": "pass",
-      "ms": 93,
+      "ms": 91,
       "note": {
-        "createdSessionId": 42,
+        "createdSessionId": 91,
         "testEventAtCreation": false
       }
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:33:14.599Z",
+  "finished": "2026-12-19T06:14:37.938Z",
   "status": "pass"
 }

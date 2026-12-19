@@ -1,102 +1,102 @@
 {
   "id": "F13",
   "title": "선착순 정원 → 대기열 → 자리가 나면 승격 메일",
-  "run": "12190033",
+  "run": "1219061352o7",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:33:25.898Z",
+  "started": "2026-12-19T06:13:52.262Z",
   "steps": [
     {
       "id": "login",
       "title": "org 로그인",
       "status": "pass",
-      "ms": 394
+      "ms": 332
     },
     {
       "id": "INV-02-note",
       "title": "선착순 + 정원 1을 고르면 정원 안내 문구가 바뀐다",
       "status": "pass",
-      "ms": 395
+      "ms": 251
     },
     {
       "id": "create",
       "title": "선착순 정원 1명 초대장 만들기",
       "status": "pass",
-      "ms": 318,
+      "ms": 376,
       "note": {
-        "id": 15
+        "id": 21
       }
     },
     {
       "id": "add-guests",
       "title": "받는 분 A·B·C 추가(A만 메일)",
       "status": "pass",
-      "ms": 685
+      "ms": 464
     },
     {
       "id": "claim-A",
       "title": "게스트 A 패스키로 초대장 열기",
       "status": "pass",
-      "ms": 844
+      "ms": 415
     },
     {
       "id": "claim-B",
       "title": "게스트 B 패스키로 초대장 열기",
       "status": "pass",
-      "ms": 579
+      "ms": 604
     },
     {
       "id": "claim-C",
       "title": "게스트 C 패스키로 초대장 열기",
       "status": "pass",
-      "ms": 635
+      "ms": 380
     },
     {
       "id": "INV-13-seats",
       "title": "게스트 화면: \"정원 1명 · 남은 자리 1\", 참가 방식 선착순",
       "status": "pass",
-      "ms": 5
+      "ms": 2
     },
     {
       "id": "INV-13-A-confirmed",
       "title": "A 참석 → \"참석이 확정됐어요.\"",
       "status": "pass",
-      "ms": 109
+      "ms": 68
     },
     {
       "id": "INV-13-B-full",
       "title": "(−) B 화면: 정원이 찼다는 안내와 \"마감, 대기 접수 중\"",
       "status": "pass",
-      "ms": 213
+      "ms": 86
     },
     {
       "id": "INV-13-B-wait",
       "title": "(−) B 참석 → 정원 초과라 대기 1번째",
       "status": "pass",
-      "ms": 81
+      "ms": 65
     },
     {
       "id": "INV-13-C-wait",
       "title": "(−) C 참석 → 대기 2번째",
       "status": "pass",
-      "ms": 193
+      "ms": 130
     },
     {
       "id": "INV-13-no-self-mail",
       "title": "본인 응답으로 바로 확정된 A에게는 확정 메일이 가지 않는다",
       "status": "pass",
-      "ms": 3006
+      "ms": 3009
     },
     {
       "id": "INV-08-standings",
       "title": "관리자 표: A 확정 1번, B 대기 1번, C 대기 2번",
       "status": "pass",
-      "ms": 117
+      "ms": 112
     },
     {
       "id": "INV-01-pills",
       "title": "목록: \"확정 1/1\", \"대기 2\", \"불참 0\", \"미응답 0\"",
       "status": "pass",
-      "ms": 18
+      "ms": 19
     },
     {
       "id": "INV-16-waiting-count",
@@ -108,65 +108,62 @@
       "id": "INV-13-A-declines",
       "title": "A가 불참으로 바꾸면 B가 확정되고 \"참석이 확정됐어요\" 메일을 받는다",
       "status": "pass",
-      "ms": 138
+      "ms": 152
     },
     {
       "id": "INV-13-C-no-mail",
       "title": "아직 대기인 C에게는 메일이 가지 않는다",
       "status": "pass",
-      "ms": 2006
+      "ms": 2005
     },
     {
       "id": "INV-13-B-page",
       "title": "B 화면 새로고침 → \"참석이 확정됐어요.\", C는 대기 1번째",
       "status": "pass",
-      "ms": 190
+      "ms": 150
     },
     {
       "id": "INV-13-A-back-of-line",
       "title": "불참→참석으로 다시 바꾼 A는 줄 맨 뒤(대기 2번째)",
       "status": "pass",
-      "ms": 43
+      "ms": 46
     },
     {
       "id": "INV-01-pills-2",
       "title": "목록: \"확정 1/1\", \"대기 2\", \"불참 0\"",
       "status": "pass",
-      "ms": 111
+      "ms": 93
     },
     {
       "id": "INV-09-revoke-B",
       "title": "확정된 B를 비활성화하면 C가 확정되고 메일을 받는다",
       "status": "pass",
-      "ms": 263
+      "ms": 251
     },
     {
       "id": "INV-09-B-page",
       "title": "(−) 비활성화된 B의 화면: \"사용할 수 없는 초대장이에요.\"",
       "status": "pass",
-      "ms": 86
+      "ms": 50
     },
     {
       "id": "INV-09-restore-B",
       "title": "B를 \"다시 사용\"하면 확정된 C가 그대로 확정이어야 한다(B는 줄 뒤로)",
-      "status": "fail",
-      "ms": 240,
-      "error": "C는 메일로 확정을 받았는데 \"대기 1번\"로 밀려났다 (B는 \"확정 1번\")",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F13-INV-09-restore-B.png"
+      "status": "pass",
+      "ms": 101
     },
     {
       "id": "INV-09-restore-mail",
       "title": "B가 다시 사용되며 C가 밀려났다면 C에게 알림이 가야 한다",
-      "status": "fail",
-      "ms": 4140,
-      "error": "C가 \"대기 1번\"로 밀려났지만 아무 메일도 받지 못했다",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F13-INV-09-restore-mail.png"
+      "status": "pass",
+      "ms": 2,
+      "note": "C는 밀려나지 않음"
     },
     {
       "id": "INV-03-capacity-up",
       "title": "정원을 3명으로 늘려 저장하면 대기자가 모두 확정되고 확정 메일을 받는다",
       "status": "pass",
-      "ms": 431,
+      "ms": 444,
       "note": {
         "promoted": 2
       }
@@ -175,11 +172,11 @@
       "id": "INV-17-no-export",
       "title": "초대장 게스트 명단 내보내기(CSV)는 없다 — 표와 목록 집계뿐",
       "status": "pass",
-      "ms": 131,
+      "ms": 136,
       "note": "내보내기 기능 없음(기능 목록과 일치)"
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:33:41.830Z",
-  "status": "fail"
+  "finished": "2026-12-19T06:14:02.475Z",
+  "status": "pass"
 }

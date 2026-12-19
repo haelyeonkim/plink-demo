@@ -1,5 +1,5 @@
 // Group C (invitations) helpers. See e2e/README.md and e2e/lib.mjs.
-import { context, authenticator, api, mails, expect, mailFor, RUN, pause, fakeCamera } from './lib.mjs';
+import { context, authenticator, api, mails, expect, mailFor, RUN, pause, fakeCamera, setMoment } from './lib.mjs';
 
 /** RUN to the second: two runs of a flow in the same minute must not share titles or addresses. */
 export const CRUN = process.env.E2E_RUN || new Date().toISOString().slice(5, 19).replace(/[-T:]/g, '');
@@ -43,7 +43,7 @@ export async function createInvitation(page, f) {
 
 export async function fillInvitation(page, f) {
   if (f.title !== undefined) await page.fill('#invite-title', f.title);
-  if (f.startsAt !== undefined) await page.fill('#invite-starts', f.startsAt ? kst(f.startsAt) : '');
+  if (f.startsAt !== undefined) await setMoment(page, '#invite-starts', f.startsAt ? kst(f.startsAt) : '');
   if (f.duration !== undefined) await page.fill('#invite-duration', f.duration);
   if (f.place !== undefined) await page.fill('#invite-place', f.place);
   if (f.fee !== undefined) await page.fill('#invite-fee', f.fee);
@@ -58,7 +58,7 @@ export async function fillInvitation(page, f) {
     await page.click('.invite-notice-add');
     await page.locator('.invite-notice-custom input').last().fill(line);
   }
-  if (f.replyBy !== undefined) await page.fill('#invite-reply-by', f.replyBy ? kst(f.replyBy) : '');
+  if (f.replyBy !== undefined) await setMoment(page, '#invite-reply-by', f.replyBy ? kst(f.replyBy) : '');
   if (f.linkId !== undefined) await page.selectOption('#invite-material', f.linkId ? String(f.linkId) : '');
   if (f.contact !== undefined) await page.fill('#invite-contact', f.contact);
 }
@@ -216,7 +216,7 @@ export async function createTestEvent(page, { name, venue, startsAt }) {
   await page.goto('/tickets/sessions/new');
   await page.fill('#name', name);
   if (venue) await page.fill('#venue', venue);
-  await page.fill('#startsAt', kst(startsAt));
+  await setMoment(page, '#startsAt', kst(startsAt));
   const [res] = await Promise.all([
     page.waitForResponse(r => r.url().endsWith('/api/admin/sessions') && r.request().method() === 'POST'),
     page.click('form.form-card button[type=submit]'),

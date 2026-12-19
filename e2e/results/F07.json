@@ -1,54 +1,54 @@
 {
   "id": "F07",
   "title": "비밀번호 보호 링크",
-  "run": "12190029",
+  "run": "1219060936zc",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:29:04.701Z",
+  "started": "2026-12-19T06:09:36.852Z",
   "steps": [
     {
       "id": "setup",
       "title": "외부 URL 링크와 수신자 2명(하나는 잠금 전용) 준비",
       "status": "pass",
-      "ms": 158,
+      "ms": 70,
       "note": {
-        "linkId": 17
+        "linkId": 31
       }
     },
     {
       "id": "link11-password",
       "title": "설정 탭에서 비밀번호 지정 → 있음·비밀번호 보호·목록 배지",
       "status": "pass",
-      "ms": 1320
+      "ms": 1170
     },
     {
       "id": "link17-field",
       "title": "수신자 화면: 비밀번호 칸, 입력 전에는 받기 버튼 비활성",
       "status": "pass",
-      "ms": 308
+      "ms": 270
     },
     {
       "id": "link14-enter",
       "title": "(−) 동의 없이 비밀번호 칸에서 Enter → 먼저 받은 링크가 맞는지 확인해 주세요",
       "status": "pass",
-      "ms": 22
+      "ms": 20
     },
     {
       "id": "link17-wrong",
       "title": "(−) 틀린 비밀번호 → 비밀번호를 확인해 주세요(403)",
       "status": "pass",
-      "ms": 277
+      "ms": 170
     },
     {
       "id": "link17-right",
       "title": "맞는 비밀번호로 받기 → 열림",
       "status": "pass",
-      "ms": 391
+      "ms": 344
     },
     {
       "id": "link17-limit",
       "title": "(−) 전용 주소에 틀린 비밀번호 10회 → 11번째 429, 맞는 비밀번호도 429",
       "status": "pass",
-      "ms": 1051,
+      "ms": 698,
       "note": {
         "statuses": "403,403,403,403,403,403,403,403,403,403,429"
       }
@@ -57,28 +57,28 @@
       "id": "link17-limit-ui",
       "title": "(−) 잠긴 주소의 화면: 맞는 비밀번호로 받기 → 시도가 너무 많아요",
       "status": "pass",
-      "ms": 408
+      "ms": 319
     },
     {
       "id": "link17-reopen",
       "title": "등록한 수신자도 다시 열 때 비밀번호가 필요(틀리면 403, 맞으면 열림)",
       "status": "pass",
-      "ms": 582
+      "ms": 515
     },
     {
       "id": "link11-change",
       "title": "비밀번호를 바꾸면 이미 등록한 수신자도 새 비밀번호가 필요",
       "status": "pass",
-      "ms": 1857
+      "ms": 1594
     },
     {
       "id": "link11-clear",
       "title": "비밀번호 없애기 → 수신자 화면에 비밀번호 칸이 없고 바로 열림",
       "status": "pass",
-      "ms": 424
+      "ms": 632
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:29:12.918Z",
+  "finished": "2026-12-19T06:09:43.463Z",
   "status": "pass"
 }

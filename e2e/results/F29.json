@@ -1,90 +1,20 @@
 {
   "id": "F29",
   "title": "입장료와 매출",
-  "run": "12190035",
+  "run": "1219061013qw",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:35:38.677Z",
+  "started": "2026-12-19T06:10:13.626Z",
   "steps": [
     {
       "id": "setup",
       "title": "흐름 전용 이벤트(테스트) + 등급 VIP·일반 (TIX-03, TIX-10)",
-      "status": "pass",
-      "ms": 1498,
-      "note": {
-        "sessionId": 49
-      }
-    },
-    {
-      "id": "prices",
-      "title": "입장료 설정: 기본 10,000 / VIP 30,000 → `입장료 저장` (REV-01)",
-      "status": "pass",
-      "ms": 1640
-    },
-    {
-      "id": "price-bad",
-      "title": "잘못된 금액은 400 `입장료는 0원 이상의 숫자로 입력해 주세요.` (−, REV-01)",
-      "status": "pass",
-      "ms": 13
-    },
-    {
-      "id": "issue-list",
-      "title": "단건 발급: 일반은 가격표 10,000, VIP는 30,000, 직접 5,000 입력은 5,000으로 기록 (REV-02)",
-      "status": "pass",
-      "ms": 1159,
-      "note": {
-        "hint": "입장료 비워 두면 10,000원원"
-      }
-    },
-    {
-      "id": "issue-bulk",
-      "title": "일괄 발급: 입장료 칸 비움 → 가격표 10,000, `0` → 무료 0 (REV-02, TIX-12)",
-      "status": "pass",
-      "ms": 360
-    },
-    {
-      "id": "bulk-record",
-      "title": "발급 현황에서 2장 선택 → `입장료 기록` 8,000원 → `2장의 입장료를 8,000원으로 기록했어요.` (REV-03)",
-      "status": "pass",
-      "ms": 396
-    },
-    {
-      "id": "invite-zero",
-      "title": "VIP 보유자가 일행 1명을 초대하면 초대 입장권은 0원 (REV-02, GROUP-08)",
-      "status": "pass",
-      "ms": 5939
-    },
-    {
-      "id": "admit-vip",
-      "title": "테스트 이벤트 콘솔 `입장 처리`로 VIP 입장 (TIX-19)",
-      "status": "pass",
-      "ms": 666
-    },
-    {
-      "id": "revoke-one",
-      "title": "직접 5,000원 입장권을 비활성화 (TIX-17)",
-      "status": "pass",
-      "ms": 277
-    },
-    {
-      "id": "report-api",
-      "title": "매출 보고서 API: 총 46,000, 입장 기준 30,000, 노쇼 16,000, 비활성 1장 5,000 제외, 유료 3·무료 2·미기록 0, 초대 1 (REV-04)",
-      "status": "pass",
-      "ms": 15
-    },
-    {
-      "id": "report-ui",
-      "title": "매출 탭: `총 매출 46,000원`, `유효한 입장권 5장 · 비활성화 1장 제외`, 등급별 표 (REV-04)",
-      "status": "pass",
-      "ms": 169
-    },
-    {
-      "id": "tickets-column",
-      "title": "발급 현황 `입장료` 열에 금액 표시(초대 0원 포함) (REV-02)",
-      "status": "pass",
-      "ms": 121
+      "status": "fail",
+      "ms": 635,
+      "error": "page.fill: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly] | Call log: | \u001b[2m  - waiting for locator('#startsAt')\u001b[22m | \u001b[2m    - locator resolved to <button type=\"button\" id=\"startsAt\" aria-required=\"true\" aria-expanded=\"false\" aria-haspopup=\"dialog\" class=\"dp-trigger-main\">…</button>\u001b[22m",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F29-setup.png"
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:35:51.265Z",
-  "status": "pass"
+  "finished": "2026-12-19T06:10:14.495Z",
+  "status": "fail"
 }

@@ -1,102 +1,20 @@
 {
   "id": "F28",
   "title": "일괄 발급·다시 보내기·링크 보기·삭제·발급 항목",
-  "run": "12190036",
+  "run": "1219061012xn",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:36:21.835Z",
+  "started": "2026-12-19T06:10:12.510Z",
   "steps": [
     {
       "id": "setup",
       "title": "흐름 전용 이벤트 생성 + 테스트 이벤트 (TIX-03, TIX-05)",
-      "status": "pass",
-      "ms": 1564,
-      "note": {
-        "sessionId": 51
-      }
-    },
-    {
-      "id": "fields",
-      "title": "발급 항목: 등급(VIP, 일반)·좌석(A-1, A-2) 값 목록과 추가 항목 `구역` (TIX-10)",
-      "status": "pass",
-      "ms": 1171
-    },
-    {
-      "id": "field-dup",
-      "title": "같은 이름의 항목을 또 추가하면 409 `같은 이름의 항목이 이미 있어요.` (−, TIX-10)",
-      "status": "pass",
-      "ms": 24
-    },
-    {
-      "id": "pre-issue",
-      "title": "미리 한 장 발급(d) — 일괄 명단의 같은 주소를 걸러내는지 보기 위해 (TIX-11)",
-      "status": "pass",
-      "ms": 41
-    },
-    {
-      "id": "bulk-check",
-      "title": "붙여넣기 명단 확인: 형식 오류·이미 있는 주소·파일 안 중복은 `건너뜀` (−, TIX-12)",
-      "status": "pass",
-      "ms": 1738,
-      "note": {
-        "tally": "발급 4이메일 형식 확인 1 · 건너뜀이미 있는 주소 1 · 건너뜀파일 안에서 중복 1 · 건너뜀"
-      }
-    },
-    {
-      "id": "bulk-issue",
-      "title": "`4장 발급하기` → 3장 발급, 목록 밖 좌석 행만 실패(`좌석 목록에 없는 값이에요: Z-99`) (−, TIX-12)",
-      "status": "pass",
-      "ms": 83
-    },
-    {
-      "id": "bulk-mail",
-      "title": "`발급한 3명에게 메일 보내기` → 확인 → `3명에게 메일을 보냈어요`; 메일에 등록 기한 문장 없음 (TIX-12)",
-      "status": "pass",
-      "ms": 882
-    },
-    {
-      "id": "list-filter",
-      "title": "발급 현황: 4장, 검색(이메일)·`미등록` 칩·표의 등급·좌석·구역 열 (TIX-14)",
-      "status": "pass",
-      "ms": 1243
-    },
-    {
-      "id": "resend",
-      "title": "상세 `링크 다시 보내기` → `[…] 입장권 링크를 다시 보내 드려요`, 처음과 같은 링크 (TIX-13)",
-      "status": "pass",
-      "ms": 402
-    },
-    {
-      "id": "show-link",
-      "title": "`링크 보기`는 같은 링크를 보여 주고 아무것도 바꾸지 않음 (TIX-15)",
-      "status": "pass",
-      "ms": 191
-    },
-    {
-      "id": "history",
-      "title": "상세의 `입·퇴장 기록`과 `받는 사람`·`등록 아직 안 함` (TIX-14)",
-      "status": "pass",
-      "ms": 134
-    },
-    {
-      "id": "delete-ticket",
-      "title": "상세 `삭제` → 확인 `입장권 삭제` → 알림, 링크 404, 같은 주소로 다시 발급 가능 (TIX-18)",
-      "status": "pass",
-      "ms": 302
-    },
-    {
-      "id": "seat-taken",
-      "title": "이미 발급된 좌석으로 발급하면 409 `A-2 좌석은 이미 발급되었어요.` (−, TIX-10)",
-      "status": "pass",
-      "ms": 14
-    },
-    {
-      "id": "delete-event",
-      "title": "이벤트 설정 `이 이벤트 삭제` → 이름 입력 → `영구 삭제` → 목록으로, 입장권 링크 404 (TIX-20)",
-      "status": "pass",
-      "ms": 1706
+      "status": "fail",
+      "ms": 570,
+      "error": "page.fill: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly] | Call log: | \u001b[2m  - waiting for locator('#startsAt')\u001b[22m | \u001b[2m    - locator resolved to <button type=\"button\" id=\"startsAt\" aria-required=\"true\" aria-expanded=\"false\" aria-haspopup=\"dialog\" class=\"dp-trigger-main\">…</button>\u001b[22m",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F28-setup.png"
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:36:31.710Z",
-  "status": "pass"
+  "finished": "2026-12-19T06:10:13.316Z",
+  "status": "fail"
 }

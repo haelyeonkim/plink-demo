@@ -1,68 +1,68 @@
 {
   "id": "F40",
   "title": "비밀번호 변경·리셋 (API만 있음)",
-  "run": "12190029",
+  "run": "121906132098",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:29:22.889Z",
+  "started": "2026-12-19T06:13:20.601Z",
   "steps": [
     {
       "id": "setup",
       "title": "owner가 1회용 계정 3개를 만든다 (일반 T, 소유자 O, 잠금용 L)",
       "status": "pass",
-      "ms": 804,
+      "ms": 718,
       "note": {
-        "T": 11,
-        "O": 12,
-        "L": 13
+        "T": 15,
+        "O": 16,
+        "L": 17
       }
     },
     {
       "id": "two-sessions",
       "title": "T가 두 브라우저에서 로그인한다",
       "status": "pass",
-      "ms": 769
+      "ms": 683
     },
     {
       "id": "no-csrf",
       "title": "(−) CSRF 헤더 없는 비밀번호 변경은 403 (ACC-04)",
       "status": "pass",
-      "ms": 51
+      "ms": 46
     },
     {
       "id": "empty-current",
       "title": "(−) 현재 비밀번호가 비면 400 \"현재 비밀번호를 입력해 주세요.\" (ACC-08)",
       "status": "pass",
-      "ms": 16
+      "ms": 14
     },
     {
       "id": "wrong-current",
       "title": "(−) 현재 비밀번호가 틀리면 403 \"현재 비밀번호가 일치하지 않아요.\" (ACC-08)",
       "status": "pass",
-      "ms": 76
+      "ms": 66
     },
     {
       "id": "short-new",
       "title": "(−) 새 비밀번호가 10자 미만이면 400 (ACC-08)",
       "status": "pass",
-      "ms": 72
+      "ms": 67
     },
     {
       "id": "change",
       "title": "맞는 현재 비밀번호로 바꾸면 성공하고 바꾼 세션은 남는다 (ACC-08)",
       "status": "pass",
-      "ms": 155
+      "ms": 140
     },
     {
       "id": "other-session-cut",
       "title": "(−) 같은 계정의 다른 세션은 다음 요청에서 끊긴다 (ACC-07)",
       "status": "pass",
-      "ms": 70
+      "ms": 63
     },
     {
       "id": "old-refused",
       "title": "(−) 옛 비밀번호는 401, 새 비밀번호로는 로그인된다",
       "status": "pass",
-      "ms": 659
+      "ms": 543
     },
     {
       "id": "reset-short",
@@ -74,44 +74,40 @@
       "id": "reset",
       "title": "owner가 T의 비밀번호를 리셋한다 (ACC-26)",
       "status": "pass",
-      "ms": 77
+      "ms": 71
     },
     {
       "id": "reset-cuts",
       "title": "(−) 리셋하면 T의 열린 세션이 모두 끊긴다 (ACC-07)",
       "status": "pass",
-      "ms": 60
+      "ms": 36
     },
     {
       "id": "reset-login",
       "title": "리셋한 비밀번호로 로그인된다",
       "status": "pass",
-      "ms": 271
+      "ms": 204
     },
     {
       "id": "self-reset",
       "title": "(−) owner가 자기 비밀번호를 현재 비밀번호 없이 리셋할 수 없어야 한다 (ACC-26 결함 후보)",
-      "status": "fail",
-      "ms": 1675,
-      "error": "self reset answered 200 {\"reset\":true}; own session afterwards 401",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F40-self-reset.png"
+      "status": "pass",
+      "ms": 596
     },
     {
       "id": "reset-unlocks",
       "title": "(−) 잠긴 계정을 owner가 리셋하면 새 비밀번호로 로그인되어야 한다 (ACC-02, ACC-26)",
-      "status": "fail",
-      "ms": 1344,
-      "error": "login after reset 429 (the in-memory lock survives a reset)",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F40-reset-unlocks.png"
+      "status": "pass",
+      "ms": 969
     },
     {
       "id": "cleanup",
       "title": "1회용 계정 3개 삭제 (ACC-25)",
       "status": "pass",
-      "ms": 105
+      "ms": 72
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:29:30.228Z",
-  "status": "fail"
+  "finished": "2026-12-19T06:13:25.743Z",
+  "status": "pass"
 }

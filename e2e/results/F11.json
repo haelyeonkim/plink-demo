@@ -1,15 +1,15 @@
 {
   "id": "F11",
   "title": "링크 소유권 격리와 권한",
-  "run": "12190035",
+  "run": "1219060950mz",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:35:14.254Z",
+  "started": "2026-12-19T06:09:50.257Z",
   "steps": [
     {
       "id": "setup",
       "title": "org: F04·F09가 남긴 내 데이터의 id를 확인하고, 이 흐름 전용 링크·콘텐츠를 만든다",
       "status": "pass",
-      "ms": 149,
+      "ms": 143,
       "note": {
         "requestId": 1
       }
@@ -18,81 +18,79 @@
       "id": "link22-api404",
       "title": "(−) org2 → org 링크 GET/PUT/DELETE·발급·상태·수신자 삭제 = 모두 404",
       "status": "pass",
-      "ms": 119
+      "ms": 145
     },
     {
       "id": "link22-ui",
       "title": "(−) org2가 org 링크 콘솔 주소를 열면 링크 정보를 불러오지 못했어요",
       "status": "pass",
-      "ms": 79
+      "ms": 83
     },
     {
       "id": "cont-api404",
       "title": "(−) org2 → org 콘텐츠 GET/PUT/DELETE = 404, 편집 화면은 불러오지 못했어요",
       "status": "pass",
-      "ms": 125
+      "ms": 190
     },
     {
       "id": "link22-content400",
       "title": "(−) org2가 org의 contentId로 링크 만들기·바꾸기 → 400 콘텐츠를 찾을 수 없어요",
       "status": "pass",
-      "ms": 39
+      "ms": 43
     },
     {
       "id": "link22-artwork400",
       "title": "(−) org2가 org의 작품 id로 작품 선택 링크 → 400 선택한 작품을 다시 확인해 주세요",
       "status": "pass",
-      "ms": 23
+      "ms": 26
     },
     {
       "id": "cont06-org2",
       "title": "(−) org2 관리자 세션으로 org의 비공개 이미지 → 404",
       "status": "pass",
-      "ms": 69
+      "ms": 102
     },
     {
       "id": "art07-org2",
       "title": "(−) org2 → org 작품 요청 처리·이력 = 404, 인박스에 org 요청 없음",
       "status": "pass",
-      "ms": 64
+      "ms": 70
     },
     {
       "id": "art07-owner",
       "title": "owner 인박스: 모든 계정의 요청과 발신 계정 표시(읽기만)",
       "status": "pass",
-      "ms": 560
+      "ms": 507
     },
     {
       "id": "link13-slug-passkey",
       "title": "(−) 다른 계정 slug 주소로 패스키 시작(/s/e2e-org2/<org 코드>/passkey/options) → 404여야 함",
-      "status": "fail",
-      "ms": 509,
-      "error": "options 200 (GET was 404)",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F11-link13-slug-passkey.png"
+      "status": "pass",
+      "ms": 420
     },
     {
       "id": "acc06-linkonly",
       "title": "(−) linkonly: /tickets 권한이 없어요, 입장권 API 403; 링크 화면은 열림",
       "status": "pass",
-      "ms": 758
+      "ms": 791
     },
     {
       "id": "acc06-anon",
       "title": "(−) 익명: /links → 로그인으로(next 유지), /api/links 401 문구",
       "status": "pass",
-      "ms": 318
+      "ms": 263
     },
     {
       "id": "cont01-inuse",
       "title": "(−) 링크가 쓰는 콘텐츠 삭제 → 409 사유가 화면에 보이고 남는다",
       "status": "pass",
-      "ms": 221
+      "ms": 179
     },
     {
       "id": "cont01-requests",
       "title": "(−) 작품 요청 이력이 있는 원본 콘텐츠(F09) 삭제 → 409로 거부",
       "status": "pass",
-      "ms": 15,
+      "ms": 14,
       "note": {
         "reason": "이 콘텐츠를 쓰고 있는 링크가 1개 있어요. 링크의 대상을 먼저 바꿔 주세요."
       }
@@ -101,7 +99,7 @@
       "id": "link12-delete",
       "title": "링크 삭제: 제목을 입력해야 영구 삭제가 켜지고, 지우면 목록으로·주소 404",
       "status": "pass",
-      "ms": 268
+      "ms": 266
     },
     {
       "id": "cont01-free",
@@ -113,13 +111,13 @@
       "id": "link12-untitled",
       "title": "제목 없는 링크는 입력 없이 바로 지워진다(현재 동작 기록)",
       "status": "pass",
-      "ms": 194,
+      "ms": 178,
       "note": {
         "confirmInput": false
       }
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:35:18.923Z",
-  "status": "fail"
+  "finished": "2026-12-19T06:09:54.826Z",
+  "status": "pass"
 }

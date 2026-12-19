@@ -1,6 +1,7 @@
 // Helpers used only by group F flows (coupons, booths, companions, in-venue features).
 // Every id used here comes from what the flow itself created and stored with keep();
 // nothing picks "the first event" or types an id in.
+import { setMoment } from './lib.mjs';
 import {
   context, signIn, api, expect, remember, state, mailFor, RUN, mails,
   authenticator, fakeCamera, pause, shot,
@@ -99,7 +100,7 @@ export async function createTestEvent(page, flow, { venue = 'E2E 홀' } = {}) {
   await page.goto('/tickets/sessions/new');
   await page.fill('#name', name);
   await page.fill('#venue', venue);
-  await page.fill('#startsAt', kstLocal(Date.now() + 30 * 60e3));
+  await setMoment(page, '#startsAt', kstLocal(Date.now() + 30 * 60e3));
   const [res] = await Promise.all([
     page.waitForResponse(r => /\/api\/admin\/sessions$/.test(r.url()) && r.request().method() === 'POST'),
     page.click('button[type=submit]'),

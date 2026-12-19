@@ -1,153 +1,28 @@
 {
   "id": "F37",
   "title": "알림판·부스 글 승인·행사장 탭",
-  "run": "12190555090y",
+  "run": "1219061056ga",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T05:55:09.032Z",
+  "started": "2026-12-19T06:10:56.745Z",
   "steps": [
     {
       "id": "setup",
       "title": "테스트 이벤트, 보유자 A(입장), 부스와 부스 관리자(OTP+패스키)",
-      "status": "pass",
-      "ms": 8295,
-      "note": {
-        "sid": 75
-      }
-    },
-    {
-      "id": "op-post",
-      "title": "콘솔 운영 글(사진 포함) 올리기 → 보유자 알림판에 WS ADS로 나타남 (LIVE-02, LIVE-01)",
-      "status": "pass",
-      "ms": 1548
-    },
-    {
-      "id": "views",
-      "title": "보유자가 글을 열면 조회 1, 다시 열어도 1 (중복 제외)",
-      "status": "pass",
-      "ms": 242,
-      "note": {
-        "meta": "14:55 올림 · 조회 1",
-        "row": "게시 중[E2E] 12190555090y 운영 글운영팀운영 공지12. 19. 오후 02:55 – 종일1수정내리기삭제"
-      }
-    },
-    {
-      "id": "booth-post",
-      "title": "부스 관리자 `알림판` 탭에서 할인 글 승인 요청 → 콘솔 `승인 대기 1건` (BOOTH-14, LIVE-03)",
-      "status": "pass",
-      "ms": 312
-    },
-    {
-      "id": "reject",
-      "title": "(−) 반려(사유 포함) → 보유자에게 안 보이고 관리자에게 반려 사유",
-      "status": "pass",
-      "ms": 240,
-      "note": {
-        "item": 0
-      }
-    },
-    {
-      "id": "approve",
-      "title": "관리자가 고쳐서 다시 요청 → 콘솔 승인 → 보유자 알림판에 보임 (WS ADS)",
-      "status": "pass",
-      "ms": 1322
-    },
-    {
-      "id": "hide-delete",
-      "title": "운영 글 내리기 → 보유자에게 사라짐, 삭제(확인창) → 콘솔 목록에서 사라짐",
-      "status": "pass",
-      "ms": 183
-    },
-    {
-      "id": "venue-text-link",
-      "title": "안내문·링크 섹션 추가 (VENUE-01, VENUE-02)",
-      "status": "pass",
-      "ms": 1023
-    },
-    {
-      "id": "venue-timetable",
-      "title": "타임테이블: 오늘 날짜, 10:00–11:00·14:00–15:00 일정 (VENUE-05)",
-      "status": "pass",
-      "ms": 481
-    },
-    {
-      "id": "venue-map",
-      "title": "지도: 층 이름과 도면 이미지 업로드 (VENUE-03)",
-      "status": "pass",
-      "ms": 448
-    },
-    {
-      "id": "venue-places",
-      "title": "장소 목록: 지도 연결, 표시(태그), 장소 2곳, 핀 찍기 (VENUE-04)",
-      "status": "pass",
-      "ms": 485,
-      "note": {
-        "linkedMap": true
-      }
-    },
-    {
-      "id": "venue-order",
-      "title": "공개 켜기(새 섹션은 숨김), 순서 바꾸기, 하나 숨김 유지, 하나 삭제 (VENUE-01)",
-      "status": "pass",
-      "ms": 1449,
-      "note": {
-        "order": [
-          "[E2E] 링크",
-          "[E2E] 안내문",
-          "[E2E] 타임테이블",
-          "[E2E] 지도",
-          "[E2E] 장소 목록"
-        ],
-        "summary": "공개 5 · 전체 5 · 장소 E2E 홀"
-      }
-    },
-    {
-      "id": "holder-venue",
-      "title": "보유자 ?view=venue: 공개 섹션 목록, 숨긴 섹션 없음(−), 링크는 새 창 (VENUE-06)",
-      "status": "pass",
-      "ms": 76,
-      "note": {
-        "list": "[E2E] 링크외부 사이트로 열려요[E2E] 안내문E2E 안내: 물품 보관소는 1층에 있어요.[E2E] 타임테이블오늘 일정 2개[E2E] 지도1층[E2E] 장소 목록2곳"
-      }
-    },
-    {
-      "id": "holder-hidden",
-      "title": "(−) 콘솔에서 숨긴 섹션은 보유자에게 사라짐 (WS VENUE)",
-      "status": "pass",
-      "ms": 837
-    },
-    {
-      "id": "holder-section",
-      "title": "`&section=`으로 장소 목록 상세, 태그 거르기, `지도` 버튼이 `&pin=`으로 이동",
-      "status": "pass",
-      "ms": 172,
-      "note": {
-        "url": "view=venue&section=25&pin=26-0"
-      }
-    },
-    {
-      "id": "timetable-now",
-      "title": "`지금 진행 중`: 브라우저 시계를 오늘 10:30(KST)으로 고정하면 아침 공연 (page.clock)",
-      "status": "pass",
-      "ms": 175,
-      "note": {
-        "now": "지금 진행 중전체 일정E2E 아침 공연10:00 – 11:00다음 14:00 · E2E 오후 공연"
-      }
-    },
-    {
-      "id": "no-geo",
-      "title": "행사장·알림판·채팅 탭에서는 위치를 요청하지 않음",
-      "status": "pass",
-      "ms": 3704
+      "status": "fail",
+      "ms": 190,
+      "error": "page.fill: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly] | Call log: | \u001b[2m  - waiting for locator('#startsAt')\u001b[22m | \u001b[2m    - locator resolved to <button type=\"button\" id=\"startsAt\" aria-required=\"true\" aria-expanded=\"false\" aria-haspopup=\"dialog\" class=\"dp-trigger-main\">…</button>\u001b[22m",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F37-setup.png"
     },
     {
       "id": "cleanup",
       "title": "정리: 단말 토큰 폐기, 부스 삭제",
-      "status": "pass",
-      "ms": 71,
-      "note": "terminal token 200, booth delete 200"
+      "status": "fail",
+      "ms": 83,
+      "error": "object is not iterable (cannot read property Symbol(Symbol.iterator))",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F37-cleanup.png"
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T05:55:31.264Z",
-  "status": "pass"
+  "finished": "2026-12-19T06:10:57.836Z",
+  "status": "fail"
 }

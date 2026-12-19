@@ -29,6 +29,8 @@
 
 ## 환경 메모
 
+- **2026-12-19 화면 변경(다른 작업에서 main에 들어옴):** 날짜 입력이 모두 사이트 자체 달력(`DatePicker`, 시간 30분 단위)으로 바뀜(d850d16, 15d3c03), 통계·매출이 '인사이트'로 묶임(aa9127f), 원본 로그는 개발자 전용(2311b94). 날짜는 `lib.mjs`의 `pickDay`/`pickMoment`/`setMoment`/`clearPicker`/`pickerValue`로 고른다. 몇 분 단위의 정확한 시각이 필요한 준비(응답 마감 3분 뒤 등)는 화면으로 못 하므로 API로 한다.
+
 - 테스트 계정은 `e2e/tools/E2eAccounts.java`로 만들었다. 스테이지 `admin_account` id 3~6.
   - `org`: 링크와 티켓 권한. 주 테스트 계정.
   - `org2`: 링크와 티켓 권한. 계정 간 격리 확인용.

@@ -2,6 +2,7 @@
 // Every stage id used here comes from what a group-D flow created and stored with
 // remember(key, value, 'd'); nothing is typed in or picked from a list.
 import { createHmac, randomInt } from 'node:crypto';
+import { setMoment } from './lib.mjs';
 import {
   context, signIn, api, authenticator, waitMail, mailCount, mailFor, fakeCamera, pause, expect, remember, state, RUN,
 } from './lib.mjs';
@@ -69,7 +70,7 @@ export async function createEvent(page, name, { venue = '[E2E] 테스트홀', st
   await page.goto('/tickets/sessions/new');
   await page.fill('#name', name);
   await page.fill('#venue', venue);
-  await page.fill('#startsAt', kstLocal(startsIn));
+  await setMoment(page, '#startsAt', kstLocal(startsIn));
   const created = watchResp(page, r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/admin/sessions');
   await page.click('button[type=submit]:has-text("이벤트 만들기")');
   const res = await created;

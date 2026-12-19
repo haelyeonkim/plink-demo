@@ -1,128 +1,28 @@
 {
   "id": "F33",
   "title": "콘솔 쿠폰 발급 규칙",
-  "run": "12190034",
+  "run": "1219061050qp",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:34:07.057Z",
+  "started": "2026-12-19T06:10:50.983Z",
   "steps": [
     {
       "id": "event",
       "title": "테스트 이벤트 만들기",
-      "status": "pass",
-      "ms": 211,
-      "note": {
-        "sid": 46
-      }
-    },
-    {
-      "id": "booth",
-      "title": "부스 만들기 (COUPON-01, API)",
-      "status": "pass",
-      "ms": 36
-    },
-    {
-      "id": "tickets",
-      "title": "입장권 2장: A는 휴대폰 등록(좌석 `=1+2`), B는 미등록",
-      "status": "pass",
-      "ms": 5833,
-      "note": {
-        "a": "H73LOQTBZRSY",
-        "b": "EQBG7IWE4NHI"
-      }
-    },
-    {
-      "id": "offer",
-      "title": "쿠폰 탭에서 쿠폰 종류 추가 (COUPON-02)",
-      "status": "pass",
-      "ms": 306,
-      "note": {
-        "offerId": 15
-      }
-    },
-    {
-      "id": "give2",
-      "title": "1인당 2장 발급 → 전체(미등록 포함) 2장에 4장 (COUPON-03)",
-      "status": "pass",
-      "ms": 225
-    },
-    {
-      "id": "give2-again",
-      "title": "(−) 다시 실행해도 목표 장수라 4장 그대로",
-      "status": "pass",
-      "ms": 230
-    },
-    {
-      "id": "wallet",
-      "title": "보유자 A 지갑에 쓸 수 있는 쿠폰 2장 (COUPON-07)",
-      "status": "pass",
-      "ms": 86
-    },
-    {
-      "id": "void",
-      "title": "발급 내역에서 A의 쿠폰 1장 무효화 (COUPON-05)",
-      "status": "pass",
-      "ms": 1049
-    },
-    {
-      "id": "topup",
-      "title": "다시 발급 → A에게만 1장 보충",
-      "status": "pass",
-      "ms": 252
-    },
-    {
-      "id": "restore-replaced",
-      "title": "(−) 보충으로 대체된 무효 쿠폰 되살리기 → 건너뜀 (#43 회귀)",
-      "status": "pass",
-      "ms": 1706
-    },
-    {
-      "id": "redeem",
-      "title": "상세에서 B의 쿠폰 1장 운영자 사용 처리",
-      "status": "pass",
-      "ms": 1074
-    },
-    {
-      "id": "unredeem",
-      "title": "(−) 사용한 쿠폰을 미사용으로 되돌리기 → 건너뜀",
-      "status": "pass",
-      "ms": 16
-    },
-    {
-      "id": "bulk-mixed",
-      "title": "여러 장 무효화: 미사용·사용함 섞어도 한 번에 바뀜, 범위 밖 0장은 400",
-      "status": "pass",
-      "ms": 39,
-      "note": {
-        "changed": 2
-      }
-    },
-    {
-      "id": "csv",
-      "title": "쿠폰 CSV: BOM, 머리글, KST 시각, 상태 문구, 테스트 이벤트 이메일 원문, 수식 방지 (COUPON-06)",
-      "status": "pass",
-      "ms": 997,
-      "note": {
-        "rows": 5
-      }
-    },
-    {
-      "id": "detail",
-      "title": "콘솔 입장권 상세의 쿠폰 기록 (COUPON-08)",
-      "status": "pass",
-      "ms": 173,
-      "note": {
-        "part": "쿠폰[E2E] 굿즈 교환권미사용[E2E] F33 12190034 굿즈[E2E] 굿즈 교환권무효[E2E] F33 12190034 굿즈[E2E] 굿즈 교환권미사용[E2E] F33 12190034 굿즈"
-      }
+      "status": "fail",
+      "ms": 182,
+      "error": "page.fill: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly] | Call log: | \u001b[2m  - waiting for locator('#startsAt')\u001b[22m | \u001b[2m    - locator resolved to <button type=\"button\" id=\"startsAt\" aria-required=\"true\" aria-expanded=\"false\" aria-haspopup=\"dialog\" class=\"dp-trigger-main\">…</button>\u001b[22m",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F33-event.png"
     },
     {
       "id": "cleanup",
       "title": "정리: 단말 토큰 폐기, 부스 삭제",
-      "status": "pass",
-      "ms": 67,
-      "note": "terminal token 200, booth delete 200"
+      "status": "fail",
+      "ms": 86,
+      "error": "object is not iterable (cannot read property Symbol(Symbol.iterator))",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F33-cleanup.png"
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:34:20.136Z",
-  "status": "pass"
+  "finished": "2026-12-19T06:10:52.068Z",
+  "status": "fail"
 }

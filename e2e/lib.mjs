@@ -267,3 +267,68 @@ export async function flow(id, title, body) {
 
 /** Throws with the message unless cond holds. */
 export function expect(cond, message) { if (!cond) throw new Error(message); }
+
+// ---------- the site's own date pickers (frontend/shared/src/components/DatePicker.tsx) ----------
+// Since d850d16 every date field is a button that opens a calendar; times come in 30-minute
+// slots. These helpers pick through that popover like a person would.
+const DP_WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const dpLabel = key => { const [y, m, d] = key.split('-').map(Number); const w = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); return `${y}. ${m}. ${d} (${DP_WEEK[w]})`; };
+/** A moment as the picker's 'YYYY-MM-DDTHH:mm' in Korean time. */
+export const kstMoment = ms => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16);
+/** Rounds a 'YYYY-MM-DDTHH:mm' up to the picker's next 30-minute slot. */
+export function toSlot(moment, step = 30) {
+  const ms = Date.parse(moment + ':00+09:00');
+  return kstMoment(Math.ceil(ms / (step * 60e3)) * step * 60e3);
+}
+async function dpOpen(page, sel) {
+  const trigger = page.locator(sel);
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+  return page.locator('.dp-popover').last();
+}
+async function dpDay(page, pop, day) {
+  const want = pop.locator(`[data-day="${day}"]`);
+  for (let i = 0; i < 36 && !(await want.count()); i++) {
+    const shown = await pop.locator('[data-day]').first().getAttribute('data-day');
+    await pop.getByRole('button', { name: shown && shown.slice(0, 7) > day.slice(0, 7) ? '이전 달' : '다음 달' }).first().click();
+  }
+  if (await want.isDisabled()) throw new Error(`date picker: ${dpLabel(day)} is not selectable`);
+  await want.click();
+}
+/** Picks a day ('YYYY-MM-DD') in a DateField. */
+export async function pickDay(page, sel, day) {
+  const pop = await dpOpen(page, sel);
+  await dpDay(page, pop, day);
+  await pop.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+}
+/**
+ * Picks a moment in a DateTimeField. Times off the 30-minute grid are rounded up to the
+ * next slot unless exact is set (then it throws). Returns the value picked.
+ */
+export async function pickMoment(page, sel, moment, { exact = false } = {}) {
+  const value = exact ? moment : toSlot(moment);
+  const pop = await dpOpen(page, sel);
+  await dpDay(page, pop, value.slice(0, 10));
+  const slot = pop.locator(`[data-time="${value.slice(11, 16)}"]`);
+  if (!(await slot.count())) throw new Error(`date picker: no ${value.slice(11, 16)} slot`);
+  if (await slot.isDisabled()) throw new Error(`date picker: ${value} is not selectable`);
+  await slot.click();
+  await pop.locator('.dp-done').click();
+  return value;
+}
+/** Clears a date field with its ✕ button, if it has a value. */
+export async function clearPicker(page, sel) {
+  const clear = page.locator(sel).locator('xpath=ancestor::div[contains(@class,"dp-field")][1]').locator('.dp-clear');
+  if (await clear.count()) await clear.first().click();
+}
+/** The value a date field holds ('' when empty). */
+export async function pickerValue(page, sel) {
+  const field = page.locator(sel).locator('xpath=ancestor::div[contains(@class,"dp-field")][1]');
+  const proxy = field.locator('input.dp-proxy');
+  if (await proxy.count()) return proxy.first().inputValue();
+  return (await field.locator('.dp-value').count()) ? field.locator('.dp-value').first().innerText() : '';
+}
+/** pickMoment, or clears the field when the value is empty. Drop-in for the old page.fill on a datetime input. */
+export async function setMoment(page, sel, value, opts) {
+  if (!value) return clearPicker(page, sel);
+  return pickMoment(page, sel, value, opts);
+}

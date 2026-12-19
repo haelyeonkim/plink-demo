@@ -1,106 +1,106 @@
 {
   "id": "F21",
   "title": "게이트 방향·정책 음성 매트릭스",
-  "run": "12190028",
+  "run": "1219061028z6",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:28:44.563Z",
+  "started": "2026-12-19T06:10:28.012Z",
   "steps": [
     {
       "id": "setup-events",
       "title": "테스트 이벤트 A·B·C 만들기 (C는 개찰 시각이 미래)",
       "status": "pass",
-      "ms": 130,
+      "ms": 125,
       "note": {
-        "A": 25,
-        "B": 26,
-        "C": 27
+        "A": 80,
+        "B": 81,
+        "C": 82
       }
     },
     {
       "id": "setup-gates",
       "title": "A에 입장 전용·퇴장 전용·겸용 게이트와 부스, C에 입장 게이트 등록",
       "status": "pass",
-      "ms": 72
+      "ms": 86
     },
     {
       "id": "setup-holders",
       "title": "보유자 3명: 메일 링크를 휴대폰에서 패스키로 등록",
       "status": "pass",
-      "ms": 17319
+      "ms": 17261
     },
     {
       "id": "setup-tablets",
       "title": "태블릿 3대를 설정 링크와 인증번호로 연결",
       "status": "pass",
-      "ms": 1792
+      "ms": 1178
     },
     {
       "id": "out-on-in",
       "title": "(−) 입장 전용 게이트에 퇴장 코드 → 입장 게이트예요",
       "status": "pass",
-      "ms": 253
+      "ms": 191
     },
     {
       "id": "out-outside-out",
       "title": "(−) 퇴장 전용 게이트에서 장외인데 퇴장 → 장내 입장 기록이 없어요",
       "status": "pass",
-      "ms": 326
+      "ms": 142
     },
     {
       "id": "out-outside-bi",
       "title": "(−) 겸용 게이트에서 장외인데 퇴장 코드 → 장내 기록이 없어요",
       "status": "pass",
-      "ms": 274
+      "ms": 169
     },
     {
       "id": "in-on-out",
       "title": "(−) 퇴장 전용 게이트에 입장 코드 → 퇴장 게이트예요",
       "status": "pass",
-      "ms": 4862
+      "ms": 4795
     },
     {
       "id": "enter",
       "title": "입장 전용 게이트에서 보유자 화면 QR → 입장, 휴대폰은 장내",
       "status": "pass",
-      "ms": 13885,
-      "note": "기록됨 09:29:20 · [E2E] in · 입장 1회차"
+      "ms": 13881,
+      "note": "기록됨 15:11:02 · [E2E] in · 입장 1회차"
     },
     {
       "id": "in-inside-in",
       "title": "(−) 장내인데 입장 전용 게이트에 새 입장 코드 → 이미 장내에 있는 입장권이에요",
       "status": "pass",
-      "ms": 4802
+      "ms": 4739
     },
     {
       "id": "in-inside-bi",
       "title": "(−) 장내인데 겸용 게이트에 입장 코드 → 이미 장내에 있어요",
       "status": "pass",
-      "ms": 142
+      "ms": 190
     },
     {
       "id": "exit",
       "title": "퇴장 전용 게이트에서 퇴장",
       "status": "pass",
-      "ms": 14258
+      "ms": 14206
     },
     {
       "id": "reenter-1",
       "title": "재입장 1회 허용: 겸용 게이트로 다시 입장 → 입장 2회차",
       "status": "pass",
-      "ms": 16504,
-      "note": "기록됨 09:29:55 · [E2E] bi · 입장 2회차"
+      "ms": 16434,
+      "note": "기록됨 15:11:38 · [E2E] bi · 입장 2회차"
     },
     {
       "id": "exit-bi",
       "title": "겸용 게이트로 퇴장",
       "status": "pass",
-      "ms": 16470
+      "ms": 16450
     },
     {
       "id": "reentry-count",
       "title": "(−) 재입장 횟수 소진 → 재입장 횟수를 모두 사용했어요",
       "status": "pass",
-      "ms": 7377,
+      "ms": 7348,
       "note": {
         "reentryRemaining": 0
       }
@@ -109,43 +109,43 @@
       "id": "policy-disabled-ui",
       "title": "콘솔 설정에서 재입장 \"불가\"로 저장",
       "status": "pass",
-      "ms": 453
+      "ms": 381
     },
     {
       "id": "reentry-disabled",
       "title": "(−) 재입장 금지 → 재입장이 허용되지 않는 이벤트예요",
       "status": "pass",
-      "ms": 4870
+      "ms": 4887
     },
     {
       "id": "reentry-grace",
       "title": "(−) 무제한·퇴장 후 유효 0분 → 재입장 유효 시간이 지났어요",
       "status": "pass",
-      "ms": 4888
+      "ms": 4866
     },
     {
       "id": "other-event",
       "title": "(−) 이벤트 B의 입장권을 A의 게이트에 → 다른 이벤트의 입장권이에요",
       "status": "pass",
-      "ms": 10254
+      "ms": 10234
     },
     {
       "id": "booth-entry-qr",
       "title": "(−) 부스 단말에 입장 QR → 입장 QR이에요(쿠폰 QR을 열어 달라는 안내)",
       "status": "pass",
-      "ms": 628
+      "ms": 562
     },
     {
       "id": "gate-not-open",
       "title": "(−) 개찰 시각 전 이벤트 C → 입장 시작 시간 전이에요",
       "status": "pass",
-      "ms": 813
+      "ms": 705
     },
     {
       "id": "ledger",
       "title": "거부가 원장에 DENIED로 남고 장내 인원은 0",
       "status": "pass",
-      "ms": 21,
+      "ms": 23,
       "note": {
         "denials": 10,
         "reasons": 10
@@ -155,13 +155,13 @@
       "id": "cleanup",
       "title": "이 흐름의 게이트와 부스 삭제",
       "status": "pass",
-      "ms": 81,
+      "ms": 98,
       "note": {
         "gates": 4
       }
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:30:45.845Z",
+  "finished": "2026-12-19T06:12:27.720Z",
   "status": "pass"
 }
