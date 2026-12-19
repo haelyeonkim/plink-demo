@@ -36,7 +36,7 @@ public class AccountController {
             "로컬 관리자 계정으로 로그인해야 계정을 관리할 수 있어요.");
     }
 
-    private static Map<String, Object> describe(AdminAccount account) {
+    private static Map<String, Object> describe(AdminAccount account, boolean locked) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("id", account.id);
         row.put("email", account.email);
@@ -45,7 +45,7 @@ public class AccountController {
         row.put("canTickets", account.canTickets);
         row.put("owner", account.owner);
         row.put("slug", account.slug);
-        row.put("locked", account.locked());
+        row.put("locked", locked);
         row.put("lastLoginAt", account.lastLoginAt == null ? null : account.lastLoginAt.toInstant().toString());
         row.put("createdAt", account.createdAt == null ? null : account.createdAt.toInstant().toString());
         return row;
@@ -83,7 +83,8 @@ public class AccountController {
     @GetMapping
     public List<Map<String, Object>> list() {
         List<Map<String, Object>> result = new ArrayList<>();
-        for (AdminAccount account : accounts.list()) result.add(describe(account));
+        java.util.Set<String> locked = accounts.lockedEmails();
+        for (AdminAccount account : accounts.list()) result.add(describe(account, locked.contains(account.email)));
         return result;
     }
 
@@ -114,8 +115,9 @@ public class AccountController {
     }
 
     @PostMapping("/{id}/password")
-    public Map<String, Object> resetPassword(@PathVariable long id, @RequestBody Map<String, String> body) {
-        accounts.resetPassword(id, body.get("newPassword"));
+    public Map<String, Object> resetPassword(@PathVariable long id, @RequestBody Map<String, String> body,
+            Authentication authentication) {
+        accounts.resetPassword(actor(authentication).id, id, body.get("newPassword"));
         return Map.of("reset", true);
     }
 

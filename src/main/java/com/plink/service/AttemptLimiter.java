@@ -3,9 +3,12 @@ package com.plink.service;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /**
  * Counts failed attempts per key inside a fixed window, in memory.
@@ -85,6 +88,22 @@ public class AttemptLimiter {
     /** Forgets a key, after a success that proves the earlier failures were mistakes. */
     public void clear(String key) {
         windows.remove(key);
+    }
+
+    /** Forgets every key the test accepts: one person's limits across all the keys they were counted under. */
+    public void clearIf(Predicate<String> key) {
+        windows.keySet().removeIf(key);
+    }
+
+    /** The keys starting with this prefix that have used up their attempts in the current window. */
+    public List<String> blockedKeys(String prefix, int maxFailures) {
+        long now = System.currentTimeMillis();
+        List<String> blocked = new ArrayList<>();
+        windows.forEach((key, window) -> {
+            if (!key.startsWith(prefix) || window.resetsAt <= now) return;
+            synchronized (window) { if (window.failures >= maxFailures) blocked.add(key); }
+        });
+        return blocked;
     }
 
     private void prune(long now) {
