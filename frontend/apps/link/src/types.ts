@@ -6,6 +6,8 @@ export interface ProtectedLink {
   originalUrl: string | null;
   contentId: number | null;
   contentTitle: string | null;
+  /** SELECTION: the link's own snapshot of chosen artworks, which it cannot be moved off. */
+  contentKind?: string | null;
   title: string | null;
   hasPassword: boolean;
   expiresAt: string | null;

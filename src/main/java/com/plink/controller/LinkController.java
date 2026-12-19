@@ -234,6 +234,12 @@ public class LinkController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "링크가 열 대상을 정해 주세요. 주소를 입력하거나 콘텐츠를 선택하세요.");
             }
+            // An artwork selection belongs to its link: its requests and holds point at
+            // that snapshot, so the link cannot be moved to something else.
+            if (isSelection(current.getContentId()) && !current.getContentId().equals(contentId)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "작품 선택 링크는 열 대상을 바꿀 수 없어요.");
+            }
             destination = new LinkService.Destination(url, contentId);
         }
         return toSummary(linkService.updateSettings(id, title, expiresAt, maxViews, password, destination));
@@ -410,14 +416,23 @@ public class LinkController {
         return content.id;
     }
 
+    private boolean isSelection(Long contentId) {
+        return contentId != null && contents.findById(contentId)
+            .map(content -> "SELECTION".equals(content.kind)).orElse(false);
+    }
+
     private Map<String, Object> toSummary(ProtectedLink link) {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("id", link.getId());
         m.put("shortCode", link.getShortCode());
         m.put("originalUrl", link.getOriginalUrl());
         m.put("contentId", link.getContentId());
-        m.put("contentTitle", link.getContentId() == null ? null
-            : contents.findById(link.getContentId()).map(content -> content.title).orElse(null));
+        com.plink.model.LinkContent content = link.getContentId() == null ? null
+            : contents.findById(link.getContentId()).orElse(null);
+        m.put("contentTitle", content == null ? null : content.title);
+        // SELECTION is a link's own snapshot of chosen artworks: not offered as a
+        // destination anywhere, so the console has to know it is not an ordinary document.
+        m.put("contentKind", content == null ? null : content.kind);
         m.put("title", link.getTitle());
         m.put("hasPassword", link.hasPassword());
         m.put("expiresAt", link.getExpiresAt());

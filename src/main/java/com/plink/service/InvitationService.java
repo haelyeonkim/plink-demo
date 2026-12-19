@@ -352,11 +352,17 @@ public class InvitationService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "받는 분을 찾을 수 없어요."));
     }
 
-    /** Switches one guest's address off, or back on - and their address on the material with it. */
+    /**
+     * Switches one guest's address off, or back on - and their address on the material with it.
+     * A guest switched back on who had said yes joins the end of a first-come line as of now,
+     * not their old place in it: whoever moved up while they were off, and was told so, keeps
+     * the place and any ticket that came with it.
+     */
     public InvitationGuest setGuestRevoked(Invitation invitation, long guestId, boolean revoked) {
         InvitationGuest guest = guest(invitation, guestId);
         Set<Long> waiting = waiting(invitation);
         guests.updateStatus(guest.id, revoked ? "REVOKED" : guest.claimed() ? "BOUND" : "ISSUED");
+        if (!revoked && guest.revoked()) guests.requeue(guest.id);
         if (guest.linkRecipientId != null) {
             recipients.findById(guest.linkRecipientId).ifPresent(recipient ->
                 recipients.updateStatus(recipient.id, revoked ? "REVOKED" : recipient.claimed() ? "BOUND" : "ISSUED"));
@@ -376,9 +382,13 @@ public class InvitationService {
         syncTickets(invitation);
     }
 
-    /** Mails the invitation to this guest again. */
+    /** Mails the invitation to this guest again - never to one whose address is switched off. */
     public boolean resend(Invitation invitation, long guestId) {
-        return sendInvitation(invitation, guest(invitation, guestId));
+        InvitationGuest guest = guest(invitation, guestId);
+        if (guest.revoked()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "비활성화된 받는 분에게는 보낼 수 없어요. 다시 사용으로 바꾼 뒤 보내 주세요.");
+        }
+        return sendInvitation(invitation, guest);
     }
 
     /** The invitation as its owner edits it, with the material it carries. */
