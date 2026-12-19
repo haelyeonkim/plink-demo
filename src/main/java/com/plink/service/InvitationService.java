@@ -580,9 +580,9 @@ public class InvitationService {
      * Issues an entry ticket on the invitation's ticket event to every guest who has a place
      * and holds none yet. The event is the one already attached; or {@code sessionId}, which
      * attaches it; or, with {@code createEvent}, a new one made from the invitation's own
-     * name, date and place. A guest whose ticket was switched off gets it back; one who
-     * already holds a ticket there under the same address is matched to it rather than
-     * issued a second.
+     * name, date and place. A guest whose ticket was switched off gets it back, with a mail
+     * saying so when {@code notify}; one who already holds a ticket there under the same
+     * address is matched to it rather than issued a second.
      */
     public TicketRun issueTickets(Invitation invitation, Long sessionId, boolean createEvent, boolean notify) {
         Long target = invitation.ticketSessionId;
@@ -617,6 +617,9 @@ public class InvitationService {
                     if (held.get().revoked()) {
                         tickets.setRevoked(held.get().id, false);
                         restored++;
+                        // The holder was told nothing when it went off, but may have tried it
+                        // since: say it works again, on the link they already have.
+                        if (notify && !tickets.mailRestored(held.get().id)) mailFailed++;
                     }
                     continue;
                 }

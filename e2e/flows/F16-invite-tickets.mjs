@@ -3,7 +3,7 @@
 // Tickets go only into the [E2E] test event this flow makes; its id comes from that POST alone.
 import { flow, launch, context, signIn, api, expect, remember, pause } from '../lib.mjs';
 import { CRUN, addr, daysAhead, squash, createInvitation, openInvite, addGuestUI, guestRow, phone, claimInvite, rsvp,
-  claimTicket, createTestEvent, createGate, gateTablet, scanEntry, linkIn, mark, waitMail, noMail } from '../lib-c.mjs';
+  claimTicket, createTestEvent, createGate, gateTablet, scanEntry, linkIn, mark, waitMail, mailsTo } from '../lib-c.mjs';
 
 const TITLE = `[E2E] F16 ${CRUN} 초대`;
 const EVENT = `[E2E] F16 ${CRUN} 입장 이벤트`;
@@ -184,8 +184,13 @@ await flow('F16', '초대장 → 확정 게스트 입장권 → 등록 → 게�
       await li.locator('p.notice-text', { hasText: `${EVENT}: 입장권 1장을 발급했어요.` }).waitFor();
       await guestRow(li, G).waitTicket('등록함');
     });
-    await step('INV-16-restore-mail', '되살린 입장권에는 메일이 가지 않는다(현재 동작)', () =>
-      noMail(G, { from: fromRestore, ms: 5000 }), { soft: true });
+    await step('INV-16-restore-mail', '되살린 입장권: "[이벤트] 입장권을 다시 사용할 수 있어요" 메일, 처음 받은 링크 그대로', async () => {
+      const m = await waitMail(G, { from: fromRestore, subject: /입장권을 다시 사용할 수 있어요/ });
+      expect(m.subject === `[${EVENT}] 입장권을 다시 사용할 수 있어요`, m.subject);
+      expect(m.links.includes(ticketUrl), `link ${m.links.join(' ')} vs ${ticketUrl}`);
+      expect(m.text.includes('처음 받은 링크와 같은 링크입니다.'), 'body');
+      expect(mailsTo(G, { from: fromRestore, subject: TICKET_MAIL }).length === 0, 'mailed as a new ticket');
+    }, { soft: true });
     await step('INV-16-ticket-back', '되살린 입장권은 같은 휴대폰에서 다시 열린다', async () => {
       setPage(g.page);
       await g.page.goto(ticketUrl);
