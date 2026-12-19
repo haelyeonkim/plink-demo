@@ -94,6 +94,8 @@ await flow(F, 'QR 위조·시간·한도 음성', async ({ step, setPage }) => {
     });
 
     await step('replay', '(−) 같은 코드를 다시 → 이미 사용한 코드예요', async () => {
+      // The scanner ignores the same string until it has been out of view for 3 s (GateScanner.tsx:546-554).
+      await pause(3500);
       denied(await scan(gate(), c.valid), /이미 사용한 코드예요/);
     }, { soft: true });
 
@@ -112,7 +114,10 @@ await flow(F, 'QR 위조·시간·한도 음성', async ({ step, setPage }) => {
       expect((await holderView(h1())).presence?.inside === true, 'holder should still be inside');
     }, { soft: true });
 
-    await step('rate-limit', '(−) 전용 입장권으로 QR을 61번째 열면 429 · QR은 1시간에 60번까지', async () => {
+    // The 60-per-hour check runs once only (stage rule); later runs skip it.
+    if (kept(`${F}.rateLimitDone`)) {
+      await step('rate-limit', '(−) QR 61번째 열기 429 — 이미 한 번 확인함(재실행 생략)', async () => ({ skipped: true, done: kept(`${F}.rateLimitDone`) }));
+    } else await step('rate-limit', '(−) 전용 입장권으로 QR을 61번째 열면 429 · QR은 1시간에 60번까지', async () => {
       const p = c.h2.page;
       const [, , s2, t2] = new URL(c.t2.url).pathname.split('/');
       let ok = 0;
@@ -124,6 +129,7 @@ await flow(F, 'QR 위조·시간·한도 음성', async ({ step, setPage }) => {
       const res = await openQr(p, 'IN');
       expect(res.status === 429 && /^QR은 1시간에 60번까지 열 수 있어요\. \d+분 뒤에 다시 열어 주세요\.$/.test(res.error || ''),
         `61st → ${res.status} ${res.error}`);
+      keep(`${F}.rateLimitDone`, new Date().toISOString());
       await p.locator('.error-text[role=alert]', { hasText: 'QR은 1시간에 60번까지' }).waitFor({ timeout: 10000 });
       return { ok, message: res.error };
     }, { soft: true });

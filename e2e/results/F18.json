@@ -1,57 +1,57 @@
 {
   "id": "F18",
   "title": "입장권 기본: 발급→메일→등록→게이트→입장·재스캔·퇴장·재입장→통계",
-  "run": "12190029",
+  "run": "1219003639hm",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:29:40.238Z",
+  "started": "2026-12-19T00:36:39.954Z",
   "steps": [
     {
       "id": "login",
       "title": "org 계정으로 입장권 콘솔 로그인 (TIX-01)",
       "status": "pass",
-      "ms": 516
+      "ms": 412
     },
     {
       "id": "create",
       "title": "이벤트 추가 폼으로 이벤트 생성, 목록으로 이동 (TIX-03)",
       "status": "pass",
-      "ms": 193,
+      "ms": 144,
       "note": {
-        "sessionId": 29
+        "sessionId": 53
       }
     },
     {
       "id": "list",
       "title": "이벤트 목록에서 검색하면 새 이벤트가 보임 (TIX-02)",
       "status": "pass",
-      "ms": 33
+      "ms": 37
     },
     {
       "id": "test-event",
       "title": "설정에서 테스트 이벤트 켜기(확인 대화상자) + 재입장 횟수 제한 1회 저장 (TIX-05, TIX-07)",
       "status": "pass",
-      "ms": 600
+      "ms": 532
     },
     {
       "id": "issue",
       "title": "한 명 발급(메일 보내기 기본 체크) → 결과 카드 `에게 보냈어요` (TIX-11)",
       "status": "pass",
-      "ms": 303,
+      "ms": 291,
       "note": {
-        "ticketRef": "PJH47QDRQXQF"
+        "ticketRef": "G7CWN5UWBBEM"
       }
     },
     {
       "id": "dup",
       "title": "같은 주소로 다시 발급하면 409 `이미 있어요` (−, TIX-11)",
       "status": "pass",
-      "ms": 20
+      "ms": 15
     },
     {
       "id": "mail",
       "title": "발급 메일: 제목 `[이벤트명] 입장권이 발급되었어요`, 입장권 링크 포함 (TIX-11)",
       "status": "pass",
-      "ms": 2
+      "ms": 5
     },
     {
       "id": "mail-ttl",
@@ -66,81 +66,81 @@
       "id": "holder-open",
       "title": "휴대폰에서 링크 열기: 미등록 화면, 동의 전에는 받기 버튼 비활성 (TIX-22)",
       "status": "pass",
-      "ms": 306
+      "ms": 249
     },
     {
       "id": "claim",
       "title": "동의 체크 → `이 휴대폰으로 받기` → 등록 완료, `장외` 표시 (TIX-23)",
       "status": "pass",
-      "ms": 5474
+      "ms": 5469
     },
     {
       "id": "reload",
       "title": "같은 휴대폰에서 새로고침하면 잠금 없이 다시 열림 (TIX-24)",
       "status": "pass",
-      "ms": 74
+      "ms": 68
     },
     {
       "id": "remain-1",
       "title": "보유자 화면에 `남은 재입장 1회` (TIX-07)",
       "status": "pass",
-      "ms": 4
+      "ms": 3
     },
     {
       "id": "gate-add",
       "title": "게이트 탭에서 겸용 게이트 추가 → 설정 링크와 6자리 인증번호 (GATE-01)",
       "status": "pass",
-      "ms": 1043,
+      "ms": 1027,
       "note": {
-        "gateId": "g-oeigrmxg"
+        "gateId": "g-fg7z2n2x"
       }
     },
     {
       "id": "gate-add-panel",
       "title": "추가 직후 폼 아래에 설정 링크·인증번호 안내(`.issued-link`)가 보임 (GATE-01)",
       "status": "fail",
-      "ms": 5078,
-      "error": "locator.waitFor: Timeout 5000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('.issued-link .code-timer').filter({ hasText: '881870' }) to be visible\u001b[22m | \u001b[2m    14 × locator resolved to hidden <p class=\"code-timer\">인증번호 881870</p>\u001b[22m",
+      "ms": 5073,
+      "error": "locator.waitFor: Timeout 5000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('.issued-link .code-timer').filter({ hasText: '577469' }) to be visible\u001b[22m | \u001b[2m    14 × locator resolved to hidden <p class=\"code-timer\">인증번호 577469</p>\u001b[22m",
       "shot": "/home/taijun/plink-demo/e2e/.shots/F18-gate-add-panel.png"
     },
     {
       "id": "gate-card-code",
       "title": "게이트 카드의 인증번호는 `••• •••`로 가려져 있고 `보기`로 보임 (GATE-02)",
       "status": "pass",
-      "ms": 50
+      "ms": 22
     },
     {
       "id": "gate-connect",
       "title": "태블릿에서 설정 링크 열고 인증번호 입력 → 게이트 화면 `읽는 중` (GATE-03, GATE-05)",
       "status": "pass",
-      "ms": 405
+      "ms": 389
     },
     {
       "id": "gate-card",
       "title": "콘솔 게이트 카드가 `연결됨`, 배지 1/1 (GATE-15)",
       "status": "pass",
-      "ms": 142
+      "ms": 141
     },
     {
       "id": "present-in",
       "title": "보유자 `입장하기` → 회전 QR 화면(입장, 타이머) (TIX-26)",
       "status": "pass",
-      "ms": 503
+      "ms": 500
     },
     {
       "id": "scan-in",
       "title": "게이트가 보유자 화면의 QR을 읽음 → `입장` (GATE-05, GATE-06)",
       "status": "pass",
-      "ms": 215,
+      "ms": 202,
       "note": {
-        "detail": "PJH47QDRQXQF"
+        "detail": "G7CWN5UWBBEM"
       }
     },
     {
       "id": "flash-in",
       "title": "보유자 폰에 ScanFlash `입장이 확인됐어요`, 이어서 `장내` (GATE-06, LIVE-05)",
       "status": "pass",
-      "ms": 3302
+      "ms": 3307
     },
     {
       "id": "live-console",
@@ -155,7 +155,7 @@
       "id": "rescan",
       "title": "같은 코드를 다시 읽으면 `거부 · 이미 사용한 코드예요.` (−, §4-5)",
       "status": "pass",
-      "ms": 1553
+      "ms": 1521
     },
     {
       "id": "in-while-inside",
@@ -167,58 +167,58 @@
       "id": "scan-out",
       "title": "보유자 `퇴장하기` → 게이트 `퇴장`, 보유자 `장외` (GATE-07)",
       "status": "pass",
-      "ms": 7518
+      "ms": 7376
     },
     {
       "id": "overview-live",
       "title": "콘솔 개요의 `지금 장내`가 새로고침 없이 0으로 바뀜 (STAT-02)",
       "status": "pass",
-      "ms": 7
+      "ms": 6
     },
     {
       "id": "reentry",
       "title": "다시 `입장하기` → 게이트 `입장`, 원장 `입장 2회차`, 남은 재입장 0회 (GATE-07, TIX-07)",
       "status": "pass",
-      "ms": 6639
+      "ms": 6611
     },
     {
       "id": "stats-live",
       "title": "통계 탭이 새로고침 없이 `입장한 사람 1`, `재입장 1회`, 깔때기 발급→입장 (STAT-01)",
       "status": "pass",
-      "ms": 14
+      "ms": 10
     },
     {
       "id": "reentry-limit",
       "title": "한 번 더 나갔다 들어오면 `재입장 횟수를 모두 사용했어요.` (−, GATE-07)",
       "status": "pass",
-      "ms": 9941
+      "ms": 9851
     },
     {
       "id": "movements",
       "title": "실시간 입·퇴장 탭: 게이트별 표에 입장·퇴장·거부, 최근 기록 (TIX-21)",
       "status": "pass",
-      "ms": 219
+      "ms": 123
     },
     {
       "id": "detail",
       "title": "발급 현황 상세: `입장 2회 (재입장 1)`과 입·퇴장 기록 (TIX-14)",
       "status": "pass",
-      "ms": 278
+      "ms": 186
     },
     {
       "id": "gate-revoke",
       "title": "게이트 카드 메뉴 `토큰 폐기` → 태블릿 `단말 인증에 실패했어요.` (GATE-12)",
       "status": "pass",
-      "ms": 493
+      "ms": 395
     },
     {
       "id": "gate-delete",
       "title": "게이트 카드 메뉴 `게이트 삭제` → 목록에서 사라짐 (GATE-12)",
       "status": "pass",
-      "ms": 196
+      "ms": 183
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:30:33.708Z",
+  "finished": "2026-12-19T00:37:32.578Z",
   "status": "fail"
 }

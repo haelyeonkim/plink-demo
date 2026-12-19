@@ -26,7 +26,7 @@ await flow(F, '게이트 단말 관리', async ({ step, setPage }) => {
   };
   const gatesTab = async () => {
     await admin.goto(`/tickets/admin/${c.ev.id}?tab=gates`);
-    await admin.locator('.gate-grid, details.add-card').first().waitFor({ timeout: 15000 });
+    await admin.locator('details.add-card').waitFor({ timeout: 15000 });
   };
   const row = async () => (await call(admin, 'GET', `/api/admin/sessions/${c.ev.id}/gates`)).find(g => g.gateId === c.id);
   const setupError = async p => ((await p.locator('.access-card .error-text[role=alert]').textContent({ timeout: 10000 })) || '').trim();

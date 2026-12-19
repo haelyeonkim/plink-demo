@@ -174,8 +174,8 @@ export async function addGate(page, flow, sessionId, what, { direction = 'BIDIRE
 }
 
 /** A tablet context with the fake camera, face lane off. */
-export async function tablet(tag) {
-  const ctx = await context(tag);
+export async function tablet(tag, { allow = [] } = {}) {
+  const ctx = await context(tag, { allow });
   await fakeCamera(ctx);
   await ctx.addInitScript(() => { try { localStorage.setItem('plink.gate.face', 'off'); } catch {} });
   const page = await ctx.newPage();

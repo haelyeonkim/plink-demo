@@ -82,6 +82,11 @@ await flow(F, '부스 단말과 입장 시 자동 지급', async ({ step, setPag
       return { shelf };
     });
 
+    await step('shelf-empty', '아직 한 장도 주지 않은 쿠폰은 부스 선반에 `모두 사용`으로 보이지 않음', async () => {
+      const shelf = await text(bt.page.locator('.booth-shelf'));
+      expect(!/모두 사용/.test(shelf), `발급 0장인데 선반에 "${shelf}"`);
+    }, { soft: true });
+
     await step('admit-grant', '보유자 입장 QR을 게이트에 → `입장` + `쿠폰 지급 · …` (GATE-05, GATE-13)', async () => {
       setPage(gt.page);
       await h.page.goto(h.link);

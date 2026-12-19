@@ -1,0 +1,36 @@
+{
+  "id": "F24",
+  "title": "게이트 단말 관리",
+  "run": "1219054350n7",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T05:43:50.387Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트 만들기",
+      "status": "pass",
+      "ms": 83,
+      "note": 59
+    },
+    {
+      "id": "add-ui",
+      "title": "게이트 탭에서 게이트 추가 → 설정 링크와 6자리 인증번호",
+      "status": "fail",
+      "ms": 196,
+      "error": "locator.textContent: Error: strict mode violation: locator('details.add-card').locator('summary') resolved to 2 elements: |     1) <summary>…</summary> aka getByText('첫 게이트 추가') |     2) <summary>게이트 ID 직접 정하기</summary> aka getByText('게이트 ID 직접 정하기') | ",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F24-add-ui.png"
+    },
+    {
+      "id": "cleanup",
+      "title": "남은 게이트 삭제",
+      "status": "pass",
+      "ms": 0,
+      "note": {
+        "gates": 0
+      }
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T05:43:51.311Z",
+  "status": "fail"
+}

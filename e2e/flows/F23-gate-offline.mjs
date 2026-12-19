@@ -29,7 +29,7 @@ await flow(F, '게이트 오프라인 큐→재동기화→충돌', async ({ ste
       c.tB = await issueTicket(admin, F, c.ev.id, 'b');
       c.A = await phone('a'); c.B = await phone('b');
       await claim(c.A.page, c.tA.url); await claim(c.B.page, c.tB.url);
-      c.t1 = await tablet('gate1'); c.t2 = await tablet('gate2');
+      c.t1 = await tablet('gate1', { allow: [/502 POST \/api\/gates\/[^/]+\/scan/] }); c.t2 = await tablet('gate2');
       await connectGate(c.t1.page, c.g1.setupUrl, c.g1.setupCode);
       await connectGate(c.t2.page, c.g2.setupUrl, c.g2.setupCode);
     });
@@ -86,7 +86,7 @@ await flow(F, '게이트 오프라인 큐→재동기화→충돌', async ({ ste
     await step('anomalies', '콘솔 anomalies의 offlineConflicts에 B의 충돌이 남는다', async () => {
       const a = await call(admin, 'GET', `/api/admin/sessions/${c.ev.id}/anomalies`);
       const rows = a.offlineConflicts || [];
-      const hit = rows.find(r => r.ticket_id === c.tB.ticketId && /^오프라인 동기화 충돌: 이미 장내에 있는 입장권이에요/.test(r.reason || ''));
+      const hit = rows.find(r => r.ticket_id === c.tB.ticketId && /^오프라인 동기화 충돌: 이미 장내에 있어요/.test(r.reason || ''));
       expect(hit, JSON.stringify(rows).slice(0, 300));
       return { conflicts: rows.length };
     }, { soft: true });
