@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../ticket/api';
 import { fetchDashboard, type BoothClient, type BoothDashboard } from '../../booth/api';
 import BoothOverview from './BoothOverview';
@@ -77,6 +77,28 @@ export default function BoothConsole({ client, tabs, tab, onTab, onLost, onNotic
     catch (err) { setFailed(true); fail(err); }
   }, [client, fail]);
   useEffect(() => { void refresh(); }, [refresh]);
+
+  // Nothing pushes a revoked manager or a retired terminal out, so look again whenever
+  // the phone comes back to the page or moves to another tab: the console closes on the
+  // next tap rather than staying open on a booth it no longer runs. A failed look is
+  // quiet; only a lost booth changes the page.
+  const recheck = useCallback(async () => {
+    try { setDashboard(await fetchDashboard(client)); }
+    catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 410)) onLost(err);
+    }
+  }, [client, onLost]);
+  const lastTab = useRef(tab);
+  useEffect(() => {
+    if (lastTab.current === tab) return;
+    lastTab.current = tab;
+    void recheck();
+  }, [tab, recheck]);
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === 'visible') void recheck(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [recheck]);
 
   const notify = useCallback((text: string) => { onError(''); onNotice(text); }, [onError, onNotice]);
 
