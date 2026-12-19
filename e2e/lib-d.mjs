@@ -7,6 +7,16 @@ import {
 } from './lib.mjs';
 
 export const GROUP = 'd';
+
+/**
+ * page.waitForResponse that never becomes an unhandled rejection: when a step fails before
+ * awaiting it, the browser closes under it and Node would otherwise crash the whole flow.
+ */
+export function watchResp(page, pred, opts) {
+  const p = page.waitForResponse(pred, opts);
+  p.catch(() => {});
+  return p;
+}
 export const S = () => state(GROUP);
 export const keep = (key, value) => remember(key, value, GROUP);
 
@@ -60,7 +70,7 @@ export async function createEvent(page, name, { venue = '[E2E] 테스트홀', st
   await page.fill('#name', name);
   await page.fill('#venue', venue);
   await page.fill('#startsAt', kstLocal(startsIn));
-  const created = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/admin/sessions');
+  const created = watchResp(page, r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/admin/sessions');
   await page.click('button[type=submit]:has-text("이벤트 만들기")');
   const res = await created;
   expect(res.status() === 201, `create ${res.status()}`);
@@ -78,9 +88,9 @@ export async function makeTestEvent(page, id, { reentryMode, reentryMax } = {}) 
   if (!(await box.isChecked())) await box.check();
   if (reentryMode) await page.selectOption('#policy-mode', reentryMode);
   if (reentryMax !== undefined) await page.fill('#policy-max', String(reentryMax));
-  const saved = page.waitForResponse(r => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/admin/sessions/${id}`);
+  const saved = watchResp(page, r => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/admin/sessions/${id}`);
   const policy = reentryMode || reentryMax !== undefined
-    ? page.waitForResponse(r => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/admin/sessions/${id}/policy`)
+    ? watchResp(page, r => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/admin/sessions/${id}/policy`)
     : null;
   await page.click('.save-bar button:has-text("변경 사항 저장")');
   const dialog = page.locator('[role=alertdialog]', { hasText: '테스트 이벤트로 바꿀까요?' });
@@ -117,7 +127,7 @@ export async function issueOne(page, sessionId, email, { price, fields = {} } = 
     if (await el.evaluate(e => e.tagName) === 'SELECT') await el.selectOption(value); else await el.fill(value);
   }
   if (price !== undefined) await page.fill('#ticket-price', String(price));
-  const issued = page.waitForResponse(r => r.request().method() === 'POST'
+  const issued = watchResp(page, r => r.request().method() === 'POST'
     && new URL(r.url()).pathname === `/api/admin/sessions/${sessionId}/tickets`);
   await page.click('#issue-panel-single button[type=submit]');
   const res = await issued;
@@ -165,7 +175,7 @@ export async function pill(page) { return (await page.locator('h2 .pill').textCo
  * phone draws, as a data URL, plus the grant from /present.
  */
 export async function openCode(page, button = /입장하기|퇴장하기/) {
-  const presented = page.waitForResponse(r => r.request().method() === 'POST' && /\/present$/.test(new URL(r.url()).pathname), { timeout: 20000 });
+  const presented = watchResp(page, r => r.request().method() === 'POST' && /\/present$/.test(new URL(r.url()).pathname), { timeout: 20000 });
   await page.getByRole('button', { name: button }).click();
   const res = await presented;
   const t0 = Date.now();
@@ -216,7 +226,7 @@ export async function addGate(page, sessionId, { label, zone = 'E2E홀', directi
   if (label) await page.fill('#gate-new-label', label);
   await page.fill('#gate-new-zone', zone);
   await page.selectOption('#gate-new-direction', direction);
-  const made = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/admin/sessions/${sessionId}/gates`);
+  const made = watchResp(page, r => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/admin/sessions/${sessionId}/gates`);
   await form.locator('button[type=submit]').click();
   const res = await made;
   const body = await res.json();
@@ -254,7 +264,7 @@ export async function scan(gatePage, what, { timeout = 15000 } = {}) {
   const wait = lastScan + 4800 - Date.now();
   await gatePage.evaluate(() => window.__hideQr());
   if (wait > 0) await pause(wait);
-  const answered = gatePage.waitForResponse(r => r.request().method() === 'POST'
+  const answered = watchResp(gatePage, r => r.request().method() === 'POST'
     && /\/api\/gates\/[^/]+\/scan$/.test(new URL(r.url()).pathname), { timeout });
   if (what.startsWith('data:')) await gatePage.evaluate(u => window.__showQr(u), what);
   else {
@@ -308,7 +318,7 @@ export async function issueApi(page, sessionId, body) {
 /** Adds one value to a catalogue (등급/좌석/추가 항목) on the settings › 발급 항목 section and waits for the save. */
 export async function addCatalogValue(page, placeholder, value) {
   const input = page.getByPlaceholder(placeholder);
-  const saved = page.waitForResponse(r => ['POST', 'PUT'].includes(r.request().method()) && /\/fields/.test(new URL(r.url()).pathname));
+  const saved = watchResp(page, r => ['POST', 'PUT'].includes(r.request().method()) && /\/fields/.test(new URL(r.url()).pathname));
   await input.fill(value);
   await input.press('Enter');
   const r = await saved;

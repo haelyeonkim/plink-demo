@@ -3,6 +3,7 @@ import { flow, launch, expect, mailCount, pause, RUN, api } from '../lib.mjs';
 import {
   admin, createEvent, makeTestEvent, issueOne, ticketMail, holder, claim, pill, openCode, presentApi, mint,
   addGate, gateTablet, connectGate, scan, dropGate, kpi, wsTypes, keep, addr, flat,
+  watchResp,
 } from '../lib-d.mjs';
 
 const F = 'F18';

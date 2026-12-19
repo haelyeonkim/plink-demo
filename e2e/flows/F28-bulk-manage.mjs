@@ -2,6 +2,7 @@
 import { flow, launch, expect, mailCount, pause, RUN, api } from '../lib.mjs';
 import {
   admin, createEvent, makeTestEvent, issueApi, ticketMail, openDetail, keep, addr, flat, holder,
+  watchResp, S, dropEvent,
 } from '../lib-d.mjs';
 
 const F = 'F28';
@@ -13,7 +14,7 @@ await flow(F, '일괄 발급·다시 보내기·링크 보기·삭제·발급 �
 
   const addValue = async (placeholder, value) => {
     const input = org.page.getByPlaceholder(placeholder);
-    const saved = org.page.waitForResponse(r => ['POST', 'PUT'].includes(r.request().method()) && /\/fields/.test(new URL(r.url()).pathname));
+    const saved = watchResp(org.page, r => ['POST', 'PUT'].includes(r.request().method()) && /\/fields/.test(new URL(r.url()).pathname));
     await input.fill(value);
     await input.press('Enter');
     const r = await saved;
@@ -23,6 +24,13 @@ await flow(F, '일괄 발급·다시 보내기·링크 보기·삭제·발급 �
   try {
     await step('setup', '흐름 전용 이벤트 생성 + 테스트 이벤트 (TIX-03, TIX-05)', async () => {
       org = await admin('org'); setPage(org.page);
+      // A run that stopped early leaves its event; it is this flow's own, so it goes now.
+      const left = S()[`${F}.event`];
+      if (left) {
+        const all = (await api(org.page, 'GET', '/api/admin/sessions')).body;
+        const mine = Array.isArray(all) && all.find(x => x.id === left && x.name.startsWith(`[E2E] ${F} `));
+        if (mine) console.log('  removed earlier F28 event', left, await dropEvent(org.page, left));
+      }
       sessionId = await createEvent(org.page, name);
       keep(`${F}.event`, sessionId);
       await makeTestEvent(org.page, sessionId);
@@ -34,8 +42,8 @@ await flow(F, '일괄 발급·다시 보내기·링크 보기·삭제·발급 �
       for (const v of ['VIP', '일반']) await addValue('예: VIP · 입력하고 추가', v);
       for (const v of ['A-1', 'A-2']) await addValue('예: A-12 · 입력하고 추가', v);
       await org.page.fill('#field-label', '구역');
-      const made = org.page.waitForResponse(r => r.request().method() === 'POST' && /\/fields$/.test(new URL(r.url()).pathname));
-      await org.page.getByRole('button', { name: '항목 추가' }).click();
+      const made = watchResp(org.page, r => r.request().method() === 'POST' && /\/fields$/.test(new URL(r.url()).pathname));
+      await org.page.getByRole('button', { name: '항목 추가', exact: true }).click();
       expect((await made).status() === 201, 'custom field');
       await org.page.locator('text=항목을 추가했어요. 발급 화면에서 바로 쓸 수 있습니다.').waitFor({ timeout: 5000 });
     });
@@ -62,7 +70,7 @@ await flow(F, '일괄 발급·다시 보내기·링크 보기·삭제·발급 �
       return { tally: text };
     });
     await step('bulk-issue', '`4장 발급하기` → 3장 발급, 목록 밖 좌석 행만 실패(`좌석 목록에 없는 값이에요: Z-99`) (−, TIX-12)', async () => {
-      const res = org.page.waitForResponse(r => r.request().method() === 'POST' && /\/tickets\/bulk$/.test(new URL(r.url()).pathname));
+      const res = watchResp(org.page, r => r.request().method() === 'POST' && /\/tickets\/bulk$/.test(new URL(r.url()).pathname));
       await org.page.getByRole('button', { name: /장 발급하기$/ }).click();
       bulk = await (await res).json();
       expect(bulk.issued === 3 && bulk.failed === 1, JSON.stringify({ i: bulk.issued, f: bulk.failed }));
@@ -130,7 +138,7 @@ await flow(F, '일괄 발급·다시 보내기·링크 보기·삭제·발급 �
     await step('delete-ticket', '상세 `삭제` → 확인 `입장권 삭제` → 알림, 링크 404, 같은 주소로 다시 발급 가능 (TIX-18)', async () => {
       const detail = await openDetail(org.page, sessionId, refA());
       await detail.getByRole('button', { name: /^삭제/ }).click();
-      const res = org.page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname === `/api/admin/tickets/${idA()}`);
+      const res = watchResp(org.page, r => r.request().method() === 'DELETE' && new URL(r.url()).pathname === `/api/admin/tickets/${idA()}`);
       await org.page.locator('[role=alertdialog]').getByRole('button', { name: '입장권 삭제' }).click();
       expect((await res).ok(), 'delete failed');
       await org.page.getByText(/입장권을 삭제했어요/).first().waitFor({ timeout: 5000 });
@@ -151,7 +159,7 @@ await flow(F, '일괄 발급·다시 보내기·링크 보기·삭제·발급 �
       const confirm = dialog.getByRole('button', { name: '영구 삭제' });
       expect(await confirm.isDisabled(), 'delete enabled before typing the name');
       await org.page.fill('#confirm-text', name);
-      const res = org.page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname === `/api/admin/sessions/${sessionId}`);
+      const res = watchResp(org.page, r => r.request().method() === 'DELETE' && new URL(r.url()).pathname === `/api/admin/sessions/${sessionId}`);
       await confirm.click();
       expect((await res).ok(), 'event delete failed');
       deleted = true;

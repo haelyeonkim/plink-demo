@@ -2,6 +2,7 @@
 import { flow, launch, expect, mailCount, pause, RUN, api } from '../lib.mjs';
 import {
   admin, ensureEvent, issueOne, issueApi, ticketMail, holder, claim, pill, openDetail, keep, addr, flat,
+  watchResp,
 } from '../lib-d.mjs';
 
 const F = 'F19';
@@ -48,7 +49,7 @@ await flow(F, '다른 기기·잠금 화면·복구 한도·동시 등록', asyn
   await step('recover-wrong', '`휴대폰을 바꿨거나 패스키가 없어요`에 틀린 이메일 → 403 `일치하지 않아요` (−, TIX-25)', async () => {
     await B.page.getByRole('button', { name: /휴대폰을 바꿨거나 패스키가 없어요/ }).click();
     await B.page.fill('#recover-contact', addr(F, 'someone-else'));
-    const res = B.page.waitForResponse(r => /\/recover$/.test(new URL(r.url()).pathname));
+    const res = watchResp(B.page, r => /\/recover$/.test(new URL(r.url()).pathname));
     await B.page.getByRole('button', { name: '새 링크 받기' }).click();
     const r = await res;
     expect(r.status() === 403, `status ${r.status()}`);
@@ -59,7 +60,7 @@ await flow(F, '다른 기기·잠금 화면·복구 한도·동시 등록', asyn
   await step('recover-1', '맞는 이메일 → `새 링크를 보냈어요`, `[…] 입장권 재발급 링크` 메일, 남은 횟수 1 (TIX-25)', async () => {
     const before = mailCount();
     await B.page.fill('#recover-contact', email);
-    const res = B.page.waitForResponse(r => /\/recover$/.test(new URL(r.url()).pathname));
+    const res = watchResp(B.page, r => /\/recover$/.test(new URL(r.url()).pathname));
     await B.page.getByRole('button', { name: '새 링크 받기' }).click();
     const r = await res; const body = await r.json();
     expect(r.status() === 200 && body.remaining === 1, `${r.status()} ${JSON.stringify(body)}`);
@@ -70,7 +71,7 @@ await flow(F, '다른 기기·잠금 화면·복구 한도·동시 등록', asyn
   });
   await step('old-link-404', '옛 링크는 `입장권을 열 수 없어요` + `입장권을 찾을 수 없어요.`(404) (−, TIX-29)', async () => {
     setPage(A.page);
-    const res = A.page.waitForResponse(r => new URL(r.url()).pathname === `/api/tickets/${first.sessionId}/${first.token}`);
+    const res = watchResp(A.page, r => new URL(r.url()).pathname === `/api/tickets/${first.sessionId}/${first.token}`);
     await A.page.goto(first.link);
     expect((await res).status() === 404, 'old link not 404');
     await A.page.locator('h2', { hasText: '입장권을 열 수 없어요' }).waitFor();
@@ -97,7 +98,7 @@ await flow(F, '다른 기기·잠금 화면·복구 한도·동시 등록', asyn
     await C.page.getByRole('button', { name: /휴대폰을 바꿨거나 패스키가 없어요/ }).click();
     await C.page.fill('#recover-contact', email);
     const before = mailCount();
-    const res = C.page.waitForResponse(r => /\/recover$/.test(new URL(r.url()).pathname));
+    const res = watchResp(C.page, r => /\/recover$/.test(new URL(r.url()).pathname));
     await C.page.getByRole('button', { name: '새 링크 받기' }).click();
     const r = await res; const body = await r.json();
     expect(r.status() === 200 && body.remaining === 0, `${r.status()} ${JSON.stringify(body)}`);
@@ -108,7 +109,7 @@ await flow(F, '다른 기기·잠금 화면·복구 한도·동시 등록', asyn
   await step('recover-3', '세 번째 복구(등록 기기의 `입장권 관리 › 기기를 바꿨어요`)는 429 `재발급 가능 횟수를 모두 사용했어요…` (−, TIX-25)', async () => {
     await C.page.getByRole('button', { name: /입장권 관리/ }).click();
     await C.page.getByRole('button', { name: '기기를 바꿨어요' }).click();
-    const res = C.page.waitForResponse(r => /\/recover$/.test(new URL(r.url()).pathname));
+    const res = watchResp(C.page, r => /\/recover$/.test(new URL(r.url()).pathname));
     await C.page.locator('[role=alertdialog]').getByRole('button', { name: '새 링크 보내기' }).click();
     const r = await res;
     expect(r.status() === 429, `status ${r.status()}`);
@@ -136,7 +137,7 @@ await flow(F, '다른 기기·잠금 화면·복구 한도·동시 등록', asyn
       const before = mailCount();
       const detail = await openDetail(org.page, sessionId, t2.ticketRef);
       await detail.getByRole('button', { name: /새 링크로 재발급/ }).click();
-      const res = org.page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/admin/tickets/${t2.ticketId}/link`);
+      const res = watchResp(org.page, r => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/admin/tickets/${t2.ticketId}/link`);
       await org.page.locator('[role=alertdialog]').getByRole('button', { name: '재발급하고 보내기' }).click();
       expect((await res).ok(), 'reissue failed');
       const m = await ticketMail(email2, { after: before });
@@ -167,7 +168,7 @@ await flow(F, '다른 기기·잠금 화면·복구 한도·동시 등록', asyn
     await X.page.route('**/passkey/finish', async route => { caught(); await held; await route.continue(); });
     await X.page.goto(link);
     await X.page.locator('label.claim-agree input[type=checkbox]').check({ timeout: 15000 });
-    const xFinish = X.page.waitForResponse(r => /\/passkey\/finish$/.test(new URL(r.url()).pathname), { timeout: 60000 });
+    const xFinish = watchResp(X.page, r => /\/passkey\/finish$/.test(new URL(r.url()).pathname), { timeout: 60000 });
     await X.page.getByRole('button', { name: '이 휴대폰으로 받기' }).click();
     await intercepted;
     setPage(Y.page);

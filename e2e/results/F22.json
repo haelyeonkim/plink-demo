@@ -1,0 +1,118 @@
+{
+  "id": "F22",
+  "title": "여러 날 일정과 입장권 종류",
+  "run": "12190035",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T00:35:56.315Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트와 겸용 게이트",
+      "status": "pass",
+      "ms": 105,
+      "note": {
+        "today": "2026-12-19",
+        "nowKst": "09:35"
+      }
+    },
+    {
+      "id": "days-ui",
+      "title": "콘솔 일정: 여러 날 진행하기 → 오늘부터 3일, 오늘은 이미 열림(마감 23:59) → 일정 저장",
+      "status": "pass",
+      "ms": 331,
+      "note": [
+        "2026-12-19 08:35-23:59",
+        "2026-12-20 -",
+        "2026-12-21 -"
+      ]
+    },
+    {
+      "id": "pass-add-empty",
+      "title": "종류 추가로 만든 종류는 입장일이 없다(입장일 없음) — 기본값 확인",
+      "status": "fail",
+      "ms": 374,
+      "error": "new pass admits no day: days=[], \"입장 가능: 입장일 없음\"",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F22-pass-add-empty.png"
+    },
+    {
+      "id": "passes-ui",
+      "title": "종류 두 개: \"오늘권\"(오늘·내일)과 \"내일만\"(내일) 저장",
+      "status": "pass",
+      "ms": 362
+    },
+    {
+      "id": "issue",
+      "title": "종류별로 발급하고 휴대폰에서 등록",
+      "status": "pass",
+      "ms": 11968
+    },
+    {
+      "id": "strip-today",
+      "title": "\"오늘권\" 보유자: 입장 가능일 표시에 종류 이름과 오늘, 입장하기 활성",
+      "status": "pass",
+      "ms": 15
+    },
+    {
+      "id": "strip-tomorrow",
+      "title": "(−) \"내일만\" 보유자: 오늘 · 입장 불가, 다음 입장일 안내, 입장하기 비활성",
+      "status": "pass",
+      "ms": 9,
+      "note": "오늘은 이 입장권으로 입장할 수 없어요. 내일만 · 다음 입장일은 12.20 (일)이에요."
+    },
+    {
+      "id": "enter-today",
+      "title": "\"오늘권\"은 게이트에서 입장",
+      "status": "pass",
+      "ms": 491
+    },
+    {
+      "id": "deny-tomorrow",
+      "title": "(−) \"내일만\"의 입장 코드는 게이트가 거부 (다음 입장일 안내)",
+      "status": "pass",
+      "ms": 3507
+    },
+    {
+      "id": "close-today-ui",
+      "title": "콘솔에서 오늘을 휴관으로 바꿔 저장",
+      "status": "pass",
+      "ms": 408
+    },
+    {
+      "id": "exit-closed",
+      "title": "휴관이어도 퇴장은 된다",
+      "status": "pass",
+      "ms": 3832
+    },
+    {
+      "id": "deny-closed",
+      "title": "(−) 휴관일 재입장: 화면은 입장하기 비활성, 게이트는 거부",
+      "status": "pass",
+      "ms": 3502,
+      "note": "오늘은 이 입장권으로 입장할 수 없어요. 오늘권 · 다음 입장일은 12.20 (일)이에요."
+    },
+    {
+      "id": "opens-later",
+      "title": "(−) 오늘을 다시 운영하되 입장 시작을 11:35로 → 입장 시작 전이에요",
+      "status": "pass",
+      "ms": 4233
+    },
+    {
+      "id": "pass-delete-guard",
+      "title": "(−) 발급된 종류는 지울 수 없다 (버튼 비활성, API 409)",
+      "status": "pass",
+      "ms": 201
+    },
+    {
+      "id": "cleanup",
+      "title": "이 흐름의 게이트 삭제",
+      "status": "pass",
+      "ms": 17,
+      "note": {
+        "gates": 1
+      }
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T00:36:26.490Z",
+  "status": "fail"
+}

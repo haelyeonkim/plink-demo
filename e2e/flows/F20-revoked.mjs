@@ -3,6 +3,7 @@ import { flow, launch, expect, mailCount, pause, api } from '../lib.mjs';
 import {
   admin, ensureEvent, issueOne, ticketMail, holder, claim, pill, openCode, openDetail, issueApi,
   addGate, gateTablet, connectGate, scan, dropGate, keep, addr,
+  watchResp,
 } from '../lib-d.mjs';
 
 const F = 'F20';
@@ -16,7 +17,7 @@ await flow(F, '비활성화된 입장권과 게이트', async ({ step, setPage }
 
   const setRevoked = async (revoke) => {
     const detail = await openDetail(org.page, sessionId, t.ticketRef);
-    const res = org.page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/admin/tickets/${t.ticketId}/status`);
+    const res = watchResp(org.page, r => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/admin/tickets/${t.ticketId}/status`);
     await detail.getByRole('button', { name: revoke ? /^비활성화/ : /^다시 사용하기/ }).click();
     const r = await res;
     return { status: r.status(), body: await r.json().catch(() => ({})) };
@@ -56,7 +57,7 @@ await flow(F, '비활성화된 입장권과 게이트', async ({ step, setPage }
     });
     await step('holder-410', '보유자 화면은 다시 불러오면 `입장권을 열 수 없어요` + `사용할 수 없는 입장권이에요.`(410) (−, TIX-17, TIX-29)', async () => {
       setPage(h.page);
-      const res = h.page.waitForResponse(r => new URL(r.url()).pathname === `/api/tickets/${mail.sessionId}/${mail.token}`);
+      const res = watchResp(h.page, r => new URL(r.url()).pathname === `/api/tickets/${mail.sessionId}/${mail.token}`);
       await h.page.reload();
       expect((await res).status() === 410, 'not 410');
       await h.page.locator('h2', { hasText: '입장권을 열 수 없어요' }).waitFor();
@@ -99,7 +100,7 @@ await flow(F, '비활성화된 입장권과 게이트', async ({ step, setPage }
       expect(r.status === 200, `revoke ${r.status}`);
       setPage(g.page);
       await g.page.unroute('**/api/gates/*/scan');
-      const synced = g.page.waitForResponse(r => /\/api\/gates\/[^/]+\/sync$/.test(new URL(r.url()).pathname), { timeout: 30000 });
+      const synced = watchResp(g.page, r => /\/api\/gates\/[^/]+\/sync$/.test(new URL(r.url()).pathname), { timeout: 30000 });
       await g.page.evaluate(() => window.dispatchEvent(new Event('online')));
       const res = await synced;
       const body = await res.json();

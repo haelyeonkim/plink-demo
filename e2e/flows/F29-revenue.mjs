@@ -2,6 +2,7 @@
 import { flow, launch, expect, mailCount, pause, RUN, api } from '../lib.mjs';
 import {
   admin, createEvent, makeTestEvent, issueOne, ticketMail, holder, claim, openDetail, keep, addr, addCatalogValue,
+  watchResp,
 } from '../lib-d.mjs';
 
 const F = 'F29';
@@ -31,7 +32,7 @@ await flow(F, '입장료와 매출', async ({ step, setPage }) => {
     await org.page.locator('#price-base:not([disabled])').waitFor({ timeout: 10000 });
     await org.page.fill('#price-base', '10,000');
     await org.page.fill('#price-tier-VIP', '30000');
-    const res = org.page.waitForResponse(r => r.request().method() === 'PUT' && /\/prices$/.test(new URL(r.url()).pathname));
+    const res = watchResp(org.page, r => r.request().method() === 'PUT' && /\/prices$/.test(new URL(r.url()).pathname));
     await org.page.getByRole('button', { name: '입장료 저장' }).click();
     expect((await res).ok(), 'save prices');
     const p = (await api(org.page, 'GET', `/api/admin/sessions/${sessionId}/prices`)).body;
@@ -56,7 +57,7 @@ await flow(F, '입장료와 매출', async ({ step, setPage }) => {
     await org.page.goto(`/tickets/admin/${sessionId}?tab=issue&mode=bulk`);
     await org.page.fill('#issue-bulk-text', ['이메일,등급,입장료', `${who.b1},일반,`, `${who.b2},일반,0`].join('\n'));
     await org.page.getByRole('button', { name: '다음: 확인하기' }).click();
-    const res = org.page.waitForResponse(r => r.request().method() === 'POST' && /\/tickets\/bulk$/.test(new URL(r.url()).pathname));
+    const res = watchResp(org.page, r => r.request().method() === 'POST' && /\/tickets\/bulk$/.test(new URL(r.url()).pathname));
     await org.page.getByRole('button', { name: /장 발급하기$/ }).click();
     const body = await (await res).json();
     expect(body.issued === 2, JSON.stringify(body).slice(0, 300));

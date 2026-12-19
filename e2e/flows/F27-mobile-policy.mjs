@@ -1,6 +1,7 @@
 // F27. 모바일 정책(stage = ADVISE)과 인앱 브라우저, 휴대폰이 아닌 인증기
 import { flow, launch, expect, context, devices } from '../lib.mjs';
-import { admin, ensureEvent, issueApi, holder, claim, pill, addr } from '../lib-d.mjs';
+import { admin, ensureEvent, issueApi, holder, claim, pill, addr, watchResp,
+} from '../lib-d.mjs';
 
 const F = 'F27';
 const KAKAO = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 KAKAOTALK 10.4.5';
@@ -10,7 +11,7 @@ await flow(F, '모바일 정책과 인앱 브라우저', async ({ step, setPage 
   const name = `[E2E] ${F} 모바일 정책`;
   let org, sessionId;
   const links = {};
-  const ticketView = (page, link) => page.waitForResponse(r => r.request().method() === 'GET'
+  const ticketView = (page, link) => watchResp(page, r => r.request().method() === 'GET'
     && new URL(r.url()).pathname === `/api${link}`);
 
   await step('setup', '테스트 이벤트와 입장권 4장(메일 없이) 준비 (TIX-11)', async () => {
@@ -91,7 +92,7 @@ await flow(F, '모바일 정책과 인앱 브라우저', async ({ step, setPage 
       automaticPresenceSimulation: true } });
     await page.goto(links.usb);
     await page.locator('label.claim-agree input[type=checkbox]').check({ timeout: 15000 });
-    const opts = page.waitForResponse(r => /\/passkey\/options$/.test(new URL(r.url()).pathname));
+    const opts = watchResp(page, r => /\/passkey\/options$/.test(new URL(r.url()).pathname));
     await page.getByRole('button', { name: '이 휴대폰으로 받기' }).click();
     const o = await (await opts).json();
     const sel = JSON.stringify(o).match(/"authenticatorAttachment"\s*:\s*"(\w+)"/)?.[1];

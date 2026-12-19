@@ -1,147 +1,147 @@
 {
   "id": "F04",
   "title": "콘텐츠 링크: 발급→메일→패스키→열람→기록",
-  "run": "12190026",
+  "run": "12190035",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T00:26:31.523Z",
+  "started": "2026-12-19T00:35:26.094Z",
   "steps": [
     {
       "id": "cont02-sources",
       "title": "새 콘텐츠: 시작 방법 3가지(직접 작성·웹페이지·PDF)",
       "status": "pass",
-      "ms": 109
+      "ms": 132
     },
     {
       "id": "cont05-upload",
       "title": "작품 이미지 업로드(PNG) → 비공개 이미지 주소",
       "status": "pass",
-      "ms": 111
+      "ms": 118
     },
     {
       "id": "cont03-save",
       "title": "직접 작성 콘텐츠 저장 → 편집 주소로 이동",
       "status": "pass",
-      "ms": 445,
+      "ms": 463,
       "note": {
-        "contentId": 2
+        "contentId": 8
       }
     },
     {
       "id": "cont01-list",
       "title": "콘텐츠 목록에 직접 작성·연결된 링크 0개로 보임",
       "status": "pass",
-      "ms": 73
+      "ms": 71
     },
     {
       "id": "link03-create",
       "title": "링크 추가: 여기서 만든 콘텐츠 대상 → 발급 탭으로 이동",
       "status": "pass",
-      "ms": 150,
+      "ms": 151,
       "note": {
-        "linkId": 2
+        "linkId": 25
       }
     },
     {
       "id": "link23-card",
       "title": "발급 탭 \"이 링크\" 카드: 콘텐츠 편집 링크",
       "status": "pass",
-      "ms": 34
+      "ms": 35
     },
     {
       "id": "link01-list",
       "title": "링크 목록에 사용 중으로 보이고 검색된다",
       "status": "pass",
-      "ms": 109
+      "ms": 128
     },
     {
       "id": "link07-issue",
       "title": "한 명 발급: 메일 기본 ON → 발급하고 메일 보내기",
       "status": "pass",
-      "ms": 312,
+      "ms": 330,
       "note": {
-        "path": "/s/e2e-org/w2jTgLW7HFN93QJtJrT3fPNz"
+        "path": "/s/e2e-org/8r8r7s4S3nH2Jt6tVB2EZyJu"
       }
     },
     {
       "id": "link21-mail",
       "title": "발급 메일: 제목·주소·만료 안내",
       "status": "pass",
-      "ms": 1
+      "ms": 7
     },
     {
       "id": "link14-consent",
       "title": "수신자 첫 열람: 동의 화면, 동의 전 버튼 비활성",
       "status": "pass",
-      "ms": 184
+      "ms": 195
     },
     {
       "id": "link14-claim",
       "title": "새 패스키로 받기 → 콘텐츠가 같은 페이지에 열림",
       "status": "pass",
-      "ms": 166
+      "ms": 168
     },
     {
       "id": "link20-image",
       "title": "비공개 이미지가 수신자 화면에 실제로 보임",
       "status": "pass",
-      "ms": 90
+      "ms": 55
     },
     {
       "id": "cont06-anon",
       "title": "(−) 쿠키 없는 context에서 이미지 주소 → 404",
       "status": "pass",
-      "ms": 37
+      "ms": 40
     },
     {
       "id": "link13-bare",
       "title": "slug 없는 /s/<code> → slug 주소로 바뀌고 확정 상태",
       "status": "pass",
-      "ms": 78
+      "ms": 73
     },
     {
       "id": "link16-reopen",
       "title": "같은 휴대폰 패스키로 다시 열기 → 콘텐츠",
       "status": "pass",
-      "ms": 119
+      "ms": 121
     },
     {
       "id": "link13-wrongslug",
       "title": "(−) 다른 계정 slug(/s/e2e-org2/<code>) → 링크를 열 수 없어요",
       "status": "pass",
-      "ms": 279
+      "ms": 228
     },
     {
       "id": "link10-views",
       "title": "열람 기록 탭: 링크 열림 1·패스키 인증 2, 마스킹된 수신자",
       "status": "pass",
-      "ms": 142
+      "ms": 117
     },
     {
       "id": "link06-overview",
       "title": "개요 탭: 발급 1·등록 완료 1·열람 2, 모든 수신자가 등록했어요",
       "status": "pass",
-      "ms": 107
+      "ms": 102
     },
     {
       "id": "link09-status",
       "title": "발급 현황: 등록 완료·열람 2·사용 중",
       "status": "pass",
-      "ms": 68
+      "ms": 67
     },
     {
       "id": "cont01-linked",
       "title": "콘텐츠 목록: 연결된 링크 1개",
       "status": "pass",
-      "ms": 75
+      "ms": 73
     },
     {
       "id": "title",
       "title": "탭 제목: 링크 관리 | …",
       "status": "pass",
-      "ms": 75
+      "ms": 82
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T00:26:35.072Z",
+  "finished": "2026-12-19T00:35:29.649Z",
   "status": "pass"
 }

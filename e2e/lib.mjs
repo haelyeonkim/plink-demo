@@ -20,7 +20,8 @@ export function account(name) {
 /** A mail address that lands in the local mailbox; tag makes it unique. */
 export const mailFor = tag => `taijun+${tag}@localhost.localdomain`;
 /** A run-unique suffix, so repeated runs never collide. */
-export const RUN = process.env.E2E_RUN || new Date().toISOString().slice(5, 16).replace(/[-T:]/g, '');
+// Month-day-hour-minute-second plus two random letters: two runs in the same minute must not share addresses.
+export const RUN = process.env.E2E_RUN || new Date().toISOString().slice(5, 19).replace(/[-T:]/g, '') + Math.random().toString(36).slice(2, 4);
 
 // ---------- shared state between flows (ids, tokens) ----------
 // One file per group (e2e/.state/<group>.json), so groups running at the same time never
