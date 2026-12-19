@@ -60,8 +60,35 @@ await flow('F16', '초대장 → 확정 게스트 입장권 → 등록 → 게�
     expect(squash(await panel.locator('button.btn-primary').innerText()) === '확정된 1명에게 입장권 발급', 'button');
   });
 
+  // Decision 2026-12-19: "새 입장 이벤트 만들기" asks first. The flow cancels, so its
+  // tickets still go only into the [E2E] test event it made above.
+  await step('INV-16-new-confirm', '"새 입장 이벤트 만들기"로 발급을 누르면 확인 대화상자(초대장 이름·일시·장소)가 먼저 뜨고, 취소하면 아무것도 만들지 않는다', async () => {
+    const panel = li.locator('section.invite-tickets');
+    expect(await panel.locator('select[aria-label="입장 이벤트"]').inputValue() === 'new', 'not on "new"');
+    let posted = false;
+    const onReq = r => { if (r.url().endsWith(`/api/links/invitations/${inv.id}/tickets`) && r.method() === 'POST') posted = true; };
+    page.on('request', onReq);
+    try {
+      await panel.locator('button.btn-primary', { hasText: '확정된 1명에게 입장권 발급' }).click();
+      const dlg = page.locator('div.modal[role=alertdialog]');
+      await dlg.waitFor();
+      expect(squash(await dlg.locator('h3').innerText()) === '새 입장 이벤트를 만들까요?', await dlg.locator('h3').innerText());
+      const text = squash(await dlg.innerText());
+      expect(text.includes('새 입장 이벤트를 만들고') && text.includes(TITLE) && text.includes('[E2E] 테스트홀'), text);
+      expect(await dlg.getByRole('button', { name: '이벤트 만들고 발급' }).isEnabled(), 'confirm disabled');
+      await dlg.getByRole('button', { name: '취소' }).click();
+      await dlg.waitFor({ state: 'detached' });
+      await pause(1500);
+    } finally {
+      page.off('request', onReq);
+    }
+    expect(!posted, 'tickets were requested without the confirm');
+    const d = (await api(page, 'GET', `/api/links/invitations/${inv.id}`)).body;
+    expect(!d.invitation.ticketSessionId, `an event was attached: ${d.invitation.ticketSessionId}`);
+  });
+
   let issueMail, ticketUrl;
-  await step('INV-16-issue', '내 테스트 이벤트를 골라 발급 → 안내, 표 "발급함", 패널에 연결된 이벤트', async () => {
+  await step('INV-16-issue', '내 테스트 이벤트를 골라 발급(확인 대화상자 없이 바로) → 안내, 표 "발급함", 패널에 연결된 이벤트', async () => {
     const panel = li.locator('section.invite-tickets');
     await panel.locator('select[aria-label="입장 이벤트"]').selectOption(String(ev.id));
     const from = mark();
@@ -71,6 +98,7 @@ await flow('F16', '초대장 → 확정 게스트 입장권 → 등록 → 게�
     ]);
     const run = await res.json();
     expect(res.status() === 200 && run.sessionId === ev.id && run.issued === 1 && run.failed.length === 0, JSON.stringify(run));
+    expect(await page.locator('div.modal[role=alertdialog]').count() === 0, 'a confirm for an existing event');
     await li.locator('p.notice-text', { hasText: `${EVENT}: 입장권 1장을 발급했어요.` }).waitFor();
     await guestRow(li, G).waitTicket('발급함');
     const a = panel.locator(`a[href="/tickets/admin/${ev.id}"]`);

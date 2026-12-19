@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import BulkImport, { type ImportResult } from '@shared/components/BulkImport';
+import ConfirmDialog from '@shared/components/ConfirmDialog';
 import { mutate, useAuth } from '@shared/auth';
 import { addGuest, deleteGuest, deleteInvitation, fetchInvitation, fetchInvitations, fetchTicketEvents, issueInvitationTickets, resendGuest, setGuestRevoked, type TicketEventOption } from '../api';
 import type { InvitationDetail as Detail, InvitationGuest, InvitationSummary } from '../types';
@@ -127,7 +128,19 @@ function TicketPanel({ detail, busy, act, onIssued }: {
 
   const waiting = detail.guests.filter(awaitingTicket).length;
   const held = detail.guests.filter(guest => guest.ticket === 'ISSUED' || guest.ticket === 'BOUND').length;
+  // Making a ticket event is not undone by anything on this screen, and once tickets are
+  // out the invitation cannot move to another: the organiser says yes to it first. With
+  // no date there is nothing to confirm - the press only brings the reason up.
+  const createsEvent = !attached && target === 'new';
+  const [confirmCreate, setConfirmCreate] = useState(false);
   const issue = () => act(async () => {
+    try {
+      await issueNow();
+    } finally {
+      setConfirmCreate(false);
+    }
+  });
+  const issueNow = async () => {
     const run = await issueInvitationTickets(invitation.id, {
       ...(attached ? {} : target === 'new' ? { createEvent: true } : { sessionId: Number(target) }), notify,
     });
@@ -136,7 +149,7 @@ function TicketPanel({ detail, busy, act, onIssued }: {
     if (run.mailFailed) parts.push(`메일 ${run.mailFailed}건은 보내지 못했어요. 받는 분이 초대장 화면에서 입장권을 열 수 있어요.`);
     if (run.failed.length) parts.push(`${run.failed.length}명은 발급하지 못했어요: ${run.failed.join(' / ')}`);
     await onIssued(parts.join(' '));
-  });
+  };
 
   return (
     <section className="invite-tickets" aria-labelledby={`invite-tickets-${invitation.id}`}>
@@ -161,12 +174,28 @@ function TicketPanel({ detail, busy, act, onIssued }: {
               <input type="checkbox" checked={notify} disabled={busy} onChange={event => setNotify(event.target.checked)} />
               입장권을 메일로도 보내기
             </label>
-            <button type="button" className="btn-primary" disabled={busy || waiting === 0} onClick={() => void issue()}>
+            <button type="button" className="btn-primary" disabled={busy || waiting === 0}
+              onClick={() => createsEvent && invitation.startsAt ? setConfirmCreate(true) : void issue()}>
               {waiting > 0 ? `확정된 ${waiting}명에게 입장권 발급` : '발급할 분이 없어요'}</button>
           </div>
-          {!attached && target === 'new' && !invitation.startsAt && (
+          {createsEvent && !invitation.startsAt && (
             <p className="error-text">새 입장 이벤트를 만들려면 초대장의 행사 일시를 먼저 정해 주세요.</p>
           )}
+          <ConfirmDialog
+            open={confirmCreate}
+            title="새 입장 이벤트를 만들까요?"
+            message={`초대장의 이름·일시·장소로 새 입장 이벤트를 만들고, 확정된 ${waiting}명에게 그 이벤트의 입장권을 발급해요. 입장권을 발급한 뒤에는 이 초대장의 이벤트를 바꿀 수 없어요.`}
+            details={[
+              ['이름', invitation.eventTitle],
+              ['일시', invitation.startsAt ? formatEventTime(invitation.startsAt) : '-'],
+              ['장소', invitation.place || '-'],
+            ]}
+            confirmLabel="이벤트 만들고 발급"
+            tone="primary"
+            busy={busy}
+            onConfirm={() => void issue()}
+            onCancel={() => setConfirmCreate(false)}
+          />
         </>
       )}
     </section>
