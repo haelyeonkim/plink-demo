@@ -1,28 +1,85 @@
 {
   "id": "F37",
   "title": "알림판·부스 글 승인·행사장 탭",
-  "run": "1219061056ga",
+  "run": "1219061802ls",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T06:10:56.745Z",
+  "started": "2026-12-19T06:18:02.500Z",
   "steps": [
     {
       "id": "setup",
       "title": "테스트 이벤트, 보유자 A(입장), 부스와 부스 관리자(OTP+패스키)",
+      "status": "pass",
+      "ms": 7598,
+      "note": {
+        "sid": 104
+      }
+    },
+    {
+      "id": "op-post",
+      "title": "콘솔 운영 글(사진 포함) 올리기 → 보유자 알림판에 WS ADS로 나타남 (LIVE-02, LIVE-01)",
+      "status": "pass",
+      "ms": 1302
+    },
+    {
+      "id": "views",
+      "title": "보유자가 글을 열면 조회 1, 다시 열어도 1 (중복 제외)",
+      "status": "pass",
+      "ms": 202,
+      "note": {
+        "meta": "15:18 올림 · 조회 1",
+        "row": "게시 중[E2E] 1219061802ls 운영 글운영팀운영 공지12. 19. 오후 03:18 – 종일1수정내리기삭제"
+      }
+    },
+    {
+      "id": "booth-post",
+      "title": "부스 관리자 `알림판` 탭에서 할인 글 승인 요청 → 콘솔 `승인 대기 1건` (BOOTH-14, LIVE-03)",
+      "status": "pass",
+      "ms": 243
+    },
+    {
+      "id": "reject",
+      "title": "(−) 반려(사유 포함) → 보유자에게 안 보이고 관리자에게 반려 사유",
+      "status": "pass",
+      "ms": 234,
+      "note": {
+        "item": 0
+      }
+    },
+    {
+      "id": "approve",
+      "title": "관리자가 고쳐서 다시 요청 → 콘솔 승인 → 보유자 알림판에 보임 (WS ADS)",
+      "status": "pass",
+      "ms": 1303
+    },
+    {
+      "id": "hide-delete",
+      "title": "운영 글 내리기 → 보유자에게 사라짐, 삭제(확인창) → 콘솔 목록에서 사라짐",
+      "status": "pass",
+      "ms": 161
+    },
+    {
+      "id": "venue-text-link",
+      "title": "안내문·링크 섹션 추가 (VENUE-01, VENUE-02)",
+      "status": "pass",
+      "ms": 927
+    },
+    {
+      "id": "venue-timetable",
+      "title": "타임테이블: 오늘 날짜, 10:00–11:00·14:00–15:00 일정 (VENUE-05)",
       "status": "fail",
-      "ms": 190,
-      "error": "page.fill: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly] | Call log: | \u001b[2m  - waiting for locator('#startsAt')\u001b[22m | \u001b[2m    - locator resolved to <button type=\"button\" id=\"startsAt\" aria-required=\"true\" aria-expanded=\"false\" aria-haspopup=\"dialog\" class=\"dp-trigger-main\">…</button>\u001b[22m",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F37-setup.png"
+      "ms": 30375,
+      "error": "locator.fill: Timeout 30000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('form.venue-editor').locator('input[aria-label=\"날짜\"]')\u001b[22m | ",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F37-venue-timetable.png"
     },
     {
       "id": "cleanup",
       "title": "정리: 단말 토큰 폐기, 부스 삭제",
-      "status": "fail",
-      "ms": 83,
-      "error": "object is not iterable (cannot read property Symbol(Symbol.iterator))",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F37-cleanup.png"
+      "status": "pass",
+      "ms": 51,
+      "note": "terminal token 200, booth delete 200"
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T06:10:57.836Z",
+  "finished": "2026-12-19T06:18:45.571Z",
   "status": "fail"
 }

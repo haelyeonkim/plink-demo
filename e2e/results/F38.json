@@ -1,28 +1,107 @@
 {
   "id": "F38",
   "title": "얼굴 입장(실패 경로만)",
-  "run": "1219061058jg",
+  "run": "1219061846ns",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T06:10:58.201Z",
+  "started": "2026-12-19T06:18:46.055Z",
   "steps": [
     {
       "id": "setup",
       "title": "테스트 이벤트와 보유자 A(휴대폰 등록, 가짜 카메라)",
-      "status": "fail",
-      "ms": 189,
-      "error": "page.fill: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly] | Call log: | \u001b[2m  - waiting for locator('#startsAt')\u001b[22m | \u001b[2m    - locator resolved to <button type=\"button\" id=\"startsAt\" aria-required=\"true\" aria-expanded=\"false\" aria-haspopup=\"dialog\" class=\"dp-trigger-main\">…</button>\u001b[22m",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F38-setup.png"
+      "status": "pass",
+      "ms": 6063,
+      "note": {
+        "sid": 105
+      }
+    },
+    {
+      "id": "enable",
+      "title": "콘솔 이벤트 설정에서 `얼굴 입장 사용` 켜기(필수 아님) (FACE-05)",
+      "status": "pass",
+      "ms": 1148
+    },
+    {
+      "id": "consent",
+      "title": "보유자 `입장권 관리`의 얼굴 입장: 동의 → `동의를 기록했어요` (FACE-01, FACE-02)",
+      "status": "pass",
+      "ms": 248
+    },
+    {
+      "id": "enrol-503",
+      "title": "(−) 셀피 촬영 후 등록 → `얼굴 인식 서비스를 사용할 수 없어요…` (503) (FACE-03)",
+      "status": "pass",
+      "ms": 1374,
+      "note": {
+        "error": "얼굴 인식 서비스를 사용할 수 없어요. 안내 데스크에서 도움을 받아 주세요."
+      }
+    },
+    {
+      "id": "withdraw",
+      "title": "동의 철회(화면에 철회 버튼이 없어 API) → 동의 없음 상태로 돌아감 (FACE-04)",
+      "status": "pass",
+      "ms": 26,
+      "note": {
+        "withdrawButtonOnScreen": false
+      }
+    },
+    {
+      "id": "inside",
+      "title": "(−) 장내에 있으면 등록 거부: 화면 안내 + API 409",
+      "status": "pass",
+      "ms": 184
+    },
+    {
+      "id": "gate-connect",
+      "title": "얼굴 레인을 끈 채로 게이트 태블릿 연결",
+      "status": "pass",
+      "ms": 364
+    },
+    {
+      "id": "face-lane",
+      "title": "얼굴 레인을 약 8초 켜 둠: 서비스 장애면 3번 실패 뒤 스스로 꺼지고 안내해야 함 (GATE-10, FACE-06)",
+      "status": "pass",
+      "ms": 6399,
+      "note": {
+        "seconds": 6.4,
+        "statuses": [
+          503,
+          503,
+          503
+        ]
+      }
+    },
+    {
+      "id": "face-lane-off",
+      "title": "얼굴 레인을 껐고 더 이상 /face 요청이 없음 (시도 기록 중단)",
+      "status": "pass",
+      "ms": 7005,
+      "note": {
+        "calls": 3
+      }
+    },
+    {
+      "id": "face-only",
+      "title": "(−) 얼굴 전용 이벤트에 QR → `이 이벤트는 얼굴 인식으로만 입장할 수 있어요.`",
+      "status": "pass",
+      "ms": 788,
+      "note": {
+        "verdict": "거부이 이벤트는 얼굴 인식으로만 입장할 수 있어요.거부됨 1"
+      }
     },
     {
       "id": "cleanup",
       "title": "정리: 얼굴 입장 끄기, 게이트 토큰 폐기·삭제",
-      "status": "fail",
-      "ms": 100,
-      "error": "object is not iterable (cannot read property Symbol(Symbol.iterator))",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F38-cleanup.png"
+      "status": "pass",
+      "ms": 134,
+      "note": "face off 200; gate token 200, gate delete 200"
     }
   ],
-  "problems": [],
-  "finished": "2026-12-19T06:10:59.263Z",
-  "status": "fail"
+  "problems": [
+    "[F38-a] HTTP 503 POST /api/tickets/105/I4hMibJIusmV4iTwPWdCdQ/face/enroll",
+    "[F38-gate] HTTP 503 POST /api/gates/g-bqpthpmp/face",
+    "[F38-gate] HTTP 503 POST /api/gates/g-bqpthpmp/face",
+    "[F38-gate] HTTP 503 POST /api/gates/g-bqpthpmp/face"
+  ],
+  "finished": "2026-12-19T06:19:10.450Z",
+  "status": "warn"
 }
