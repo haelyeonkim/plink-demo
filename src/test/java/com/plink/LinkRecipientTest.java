@@ -375,6 +375,43 @@ class LinkRecipientTest {
             .andExpect(jsonPath("$.body.artworks[0].priceCurrency").value("USD"));
     }
 
+    @Test void everyEndpointUnderAnAddressRefusesAnotherAccountsSlug() throws Exception {
+        long linkId = createLink();
+        String code = issue(linkId, "slug-check@example.com", "slug").get("shortCode").asText();
+        String slug = repository.findByEmail(EMAIL).orElseThrow().slug;
+        String wrong = "/api/links/s/somebody-else/" + code;
+
+        // The same answer the address itself gives: not this link's address.
+        mvc.perform(get(wrong)).andExpect(status().isNotFound());
+        mvc.perform(post(wrong + "/passkey/options").with(csrf())
+                .contentType("application/json").content("{\"choice\":\"new\"}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(wrong + "/passkey/session").with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post(wrong + "/passkey/finish").with(csrf())
+                .contentType("application/json").content("{}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(wrong + "/artwork-requests")).andExpect(status().isNotFound());
+        mvc.perform(post(wrong + "/artwork-requests/1").with(csrf())
+                .contentType("application/json").content("{\"action\":\"INTEREST\",\"version\":0}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(wrong + "/artwork-status/events")).andExpect(status().isNotFound());
+
+        // The issuing account's slug and the bare code still start a ceremony.
+        mvc.perform(post("/api/links/s/" + slug + "/" + code + "/passkey/options").with(csrf())
+                .contentType("application/json").content("{\"choice\":\"new\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/links/s/" + code + "/passkey/options").with(csrf())
+                .contentType("application/json").content("{\"choice\":\"new\"}"))
+            .andExpect(status().isOk());
+        // Without a passkey session the request list is refused, but not as a missing address.
+        int right = mvc.perform(get("/api/links/s/" + slug + "/" + code + "/artwork-requests"))
+            .andReturn().getResponse().getStatus();
+        int bare = mvc.perform(get("/api/links/s/" + code + "/artwork-requests"))
+            .andReturn().getResponse().getStatus();
+        assertNotEquals(404, right);
+        assertEquals(bare, right, "slug가 맞으면 slug 없는 주소와 같은 답이어야 합니다");
+    }
+
     @Test void anArtworkSelectionLinkKeepsItsSnapshotWhileItsSettingsChange() throws Exception {
         mvc.perform(post("/api/contents").session(session).with(csrf())
                 .contentType("application/json")
