@@ -412,6 +412,29 @@ class LinkRecipientTest {
         assertEquals(bare, right, "slug가 맞으면 slug 없는 주소와 같은 답이어야 합니다");
     }
 
+    @Test void aMalformedAddressIsToldApartFromAnEmptyOne() throws Exception {
+        long linkId = createLink();
+        mvc.perform(post("/api/links/" + linkId + "/recipients").session(session).with(csrf())
+                .contentType("application/json").content("{\"email\":\"  \"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error").value("수신자 이메일을 입력해 주세요."));
+        for (String malformed : new String[] { "not-an-email", "a@b", "a@b.", "a@@b.com", "a b@c.com", "@b.com" }) {
+            mvc.perform(post("/api/links/" + linkId + "/recipients").session(session).with(csrf())
+                    .contentType("application/json").content("{\"email\":\"" + malformed + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("수신자 이메일 형식을 확인해 주세요."));
+        }
+        // The bulk upload reports the same reason per row.
+        mvc.perform(post("/api/links/" + linkId + "/recipients/bulk").session(session).with(csrf())
+                .contentType("application/json")
+                .content("{\"notify\":false,\"rows\":[{\"email\":\"ok@example.com\"},{\"email\":\"a@b\"}]}"))
+            .andExpect(jsonPath("$.issued").value(1))
+            .andExpect(jsonPath("$.results[1].row").value(2))
+            .andExpect(jsonPath("$.results[1].error").value("수신자 이메일 형식을 확인해 주세요."));
+        // Test addresses on a dotted local domain still go through.
+        issue(linkId, "tester@localhost.localdomain", "로컬");
+    }
+
     @Test void anArtworkSelectionLinkKeepsItsSnapshotWhileItsSettingsChange() throws Exception {
         mvc.perform(post("/api/contents").session(session).with(csrf())
                 .contentType("application/json")
