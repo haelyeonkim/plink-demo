@@ -1,70 +1,78 @@
 {
   "id": "F26",
   "title": "위치 바인딩(geo ENFORCE)",
-  "run": "121906164282",
+  "run": "1219110302b7",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T06:16:42.304Z",
+  "started": "2026-12-19T11:03:02.704Z",
   "steps": [
     {
       "id": "setup",
       "title": "테스트 이벤트에 API로 geoMode=ENFORCE·좌표·반경 300m 설정",
       "status": "pass",
-      "ms": 101
+      "ms": 116
     },
     {
       "id": "bad-policy",
       "title": "(−) 잘못된 위치 정책 값은 400",
       "status": "pass",
-      "ms": 25
+      "ms": 29
     },
     {
       "id": "claim",
       "title": "등록할 때는 위치를 묻지 않는다",
       "status": "pass",
-      "ms": 5805
+      "ms": 5868
     },
     {
       "id": "far",
       "title": "(−) 반경 밖에서 입장하기 → 403 공연장 근처에서만 입장 코드를 열 수 있어요",
       "status": "pass",
-      "ms": 886
+      "ms": 896
     },
     {
       "id": "near-retry",
       "title": "반경 밖에서 거부된 뒤 가까이 와서 바로 다시 누르면 열린다 (새 위치를 읽어야 함)",
       "status": "pass",
-      "ms": 136
+      "ms": 119
     },
     {
       "id": "near",
       "title": "반경 안에서는 QR이 열린다 (새로 불러온 화면)",
       "status": "pass",
-      "ms": 196
+      "ms": 182
     },
     {
       "id": "inaccurate",
-      "title": "정확도 2km인 먼 위치는 판정하지 않고 열린다 (위치 정확도 부족으로 기록)",
+      "title": "(−) 정확도 2km인 위치는 판정할 수 없어 ENFORCE에서 거부: 403 + 위치 권한 안내(반경 밖 문구와 다름)",
       "status": "pass",
-      "ms": 184,
-      "note": {
-        "locationNote": "위치 정확도 부족"
-      }
+      "ms": 145
+    },
+    {
+      "id": "inaccurate-retry",
+      "title": "정확한 위치가 잡힌 뒤 새로 고치지 않고 다시 누르면 열린다",
+      "status": "pass",
+      "ms": 121
     },
     {
       "id": "denied",
-      "title": "위치 권한을 거부하면 위치 없이 진행되고 서버가 통과시킨다 (현재 동작 기록)",
+      "title": "(−) 위치 권한을 거부하면 위치 없이 요청되고 ENFORCE에서 거부: 403 + \"위치 권한을 켜고 … 다시 시도해 주세요.\"",
       "status": "pass",
-      "ms": 3666,
+      "ms": 3648,
       "note": {
-        "ms": 3563,
-        "locationNote": "위치 정보 없음"
+        "ms": 3570
       }
+    },
+    {
+      "id": "denied-retry",
+      "title": "위치 권한을 켜고 새로 고치지 않고 다시 누르면 열린다",
+      "status": "pass",
+      "ms": 86
     },
     {
       "id": "tabs-no-geo",
       "title": "채팅·알림판 탭은 위치를 묻지 않는다 (콘솔 입장 처리로 장내)",
       "status": "pass",
-      "ms": 4685,
+      "ms": 4667,
       "note": {
         "venueTab": false
       }
@@ -73,16 +81,22 @@
       "id": "advise",
       "title": "ADVISE로 바꾸면 반경 밖에서도 퇴장 QR이 열리고 반경 밖으로 기록",
       "status": "pass",
-      "ms": 216
+      "ms": 199
+    },
+    {
+      "id": "advise-unknown",
+      "title": "ADVISE에서는 위치를 판정할 수 없어도(정확도 2km·권한 거부) 열리고 그 사유만 기록",
+      "status": "pass",
+      "ms": 3850
     },
     {
       "id": "off",
       "title": "OFF로 바꾸면 위치를 묻지 않는다",
       "status": "pass",
-      "ms": 217
+      "ms": 182
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T06:16:59.201Z",
+  "finished": "2026-12-19T11:03:23.555Z",
   "status": "pass"
 }
