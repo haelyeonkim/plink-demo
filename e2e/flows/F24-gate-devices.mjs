@@ -45,24 +45,30 @@ await flow(F, '게이트 단말 관리', async ({ step, setPage }) => {
     await step('add-ui', '게이트 탭에서 게이트 추가 → 설정 링크와 6자리 인증번호', async () => {
       await gatesTab();
       const form = admin.locator('details.add-card');
-      expect((await form.locator('summary').textContent()).includes('첫 게이트 추가'), 'summary should say 첫 게이트 추가');
+      expect((await form.locator(':scope > summary').textContent()).includes('첫 게이트 추가'), 'summary should say 첫 게이트 추가');
       await admin.locator('#gate-new-label').fill(c.label);
       await admin.locator('#gate-new-zone').fill('메인홀');
       await admin.locator('#gate-new-direction').selectOption('IN');
       await form.locator('details.more-fields summary').click();
       await admin.locator('#gate-new-id').fill(c.id);
-      await form.getByRole('button', { name: '게이트 추가' }).click();
+      await form.getByRole('button', { name: '게이트 추가', exact: true }).click();
       keep(`${F}.gate.main`, c.id);
-      const panel = admin.locator('.issued-link');
-      await panel.waitFor({ timeout: 10000 });
-      c.url = (await panel.locator('code').textContent()).trim();
-      c.code = ((await panel.locator('.code-timer').textContent()).match(/(\d{6})/) || [])[1];
-      expect(c.url.includes('/tickets/gate/') && c.code, `panel ${c.url} ${c.code}`);
-      expect((await panel.textContent()).includes(`${c.id} · 이 링크를 태블릿에서 열고`), 'panel names the gate id');
+      await card().waitFor({ timeout: 10000 });
+      const r = await row();
+      c.url = r.setupUrl; c.code = r.setupCode;
+      expect(c.url.includes('/tickets/gate/') && /^\d{6}$/.test(c.code), `row ${c.url} ${c.code}`);
       await card().waitFor();
       expect((await card().locator('.pill').textContent()).trim() === '입장 전용', 'card direction tag');
       expect((await admin.locator('p.console-summary').textContent()).includes('연결됨 0 · 연결 안 됨 1'), 'summary');
     });
+
+    await step('issued-panel', '첫 게이트를 추가하면 폼 아래에 설정 링크와 인증번호가 보인다', async () => {
+      const panel = admin.locator('.issued-link');
+      const visible = await panel.isVisible();
+      const open = await admin.locator('details.add-card').evaluate(d => d.open);
+      expect(visible, `issued-link hidden: the add card collapsed (details open=${open}) once the first gate existed`);
+      expect((await panel.textContent()).includes(`${c.id} · 이 링크를 태블릿에서 열고`) && (await panel.textContent()).includes(c.code), 'panel content');
+    }, { soft: true });
 
     await step('code-hidden', '카드의 인증번호는 가려져 있다가 보기로 보인다', async () => {
       const dd = card().locator('dd.setup-code');

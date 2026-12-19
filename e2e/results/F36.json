@@ -1,0 +1,89 @@
+{
+  "id": "F36",
+  "title": "장내 채팅과 운영",
+  "run": "1219054809yq",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T05:48:09.667Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트와 보유자 A·B·C(휴대폰 등록)",
+      "status": "pass",
+      "ms": 17454,
+      "note": {
+        "sid": 68
+      }
+    },
+    {
+      "id": "locked",
+      "title": "(−) 입장 전에는 채팅 탭이 `채팅 · 입장 후 이용`으로 잠김, API 403 (TIX-30, COMM-02)",
+      "status": "pass",
+      "ms": 85
+    },
+    {
+      "id": "rules",
+      "title": "채팅 규칙: 입력 간격 0초, 인기 고정 좋아요 2, 자동 가림 신고 2 (COMM-10)",
+      "status": "pass",
+      "ms": 217
+    },
+    {
+      "id": "enter",
+      "title": "콘솔 발급 현황 상세의 `입장 처리`로 A 입장, B·C도 입장 (TIX-19)",
+      "status": "pass",
+      "ms": 223
+    },
+    {
+      "id": "write",
+      "title": "A가 쓰면 B 화면에 WS CHAT으로 나타남 (COMM-03)",
+      "status": "pass",
+      "ms": 1126,
+      "note": {
+        "nickname": "남남색 판다"
+      }
+    },
+    {
+      "id": "reply",
+      "title": "B가 A 글에 답장 → A 화면에 인용과 함께 보임",
+      "status": "pass",
+      "ms": 945
+    },
+    {
+      "id": "hot",
+      "title": "좋아요 2개(B·C) → A 글이 인기로 자동 고정 (COMM-04)",
+      "status": "pass",
+      "ms": 1329
+    },
+    {
+      "id": "own-like",
+      "title": "(−) 내 글에는 좋아요를 누를 수 없음 (400)",
+      "status": "pass",
+      "ms": 22
+    },
+    {
+      "id": "report",
+      "title": "신고 2건(B·C) → A의 두 번째 글이 자동으로 가려짐, WS CHAT_HIDE (COMM-05)",
+      "status": "pass",
+      "ms": 2598
+    },
+    {
+      "id": "console-feed",
+      "title": "콘솔 메시지 피드: 가려짐·신고 표시, `다시 보이기`로 되살림, `고정` (COMM-08)",
+      "status": "pass",
+      "ms": 1186,
+      "note": {
+        "row": "남색 판다12. 19. 오후 02:48 · 55HWEN33ULZJE2E 1219054809yq 신고될 글 0 0가려짐다시 보이기채팅 제한차단"
+      }
+    },
+    {
+      "id": "notice",
+      "title": "공지(고정 + 알림판 + 입장권 화면에 알림) → 보유자 ALERT 배너, 알림판 글 (COMM-06, COMM-07)",
+      "status": "fail",
+      "ms": 191,
+      "error": "locator.check: Error: strict mode violation: locator('form').filter({ has: locator('#chat-notice') }).locator('.console-checks').getByLabel(/입장권 화면에 알림/) resolved to 2 elements: |     1) <input type=\"checkbox\"/> aka getByRole('checkbox', { name: '입장권 화면에 알림 입장권 화면에 알림 설명' }) |     2) <button type=\"button\" class=\"info-tip\" aria-expanded=\"false\" aria-label=\"입장권 화면에 알림 설명\">…</button> aka getByRole('button', { name: '입장권 화면에 알림 설명' }) | ",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F36-notice.png"
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T05:48:35.807Z",
+  "status": "fail"
+}
