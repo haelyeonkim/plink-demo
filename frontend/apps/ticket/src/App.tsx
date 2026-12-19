@@ -13,6 +13,7 @@ import BoothManager from './components/BoothManager';
 import TicketAdmin from './components/TicketAdmin';
 import SessionCreate from './components/SessionCreate';
 import Login from '@shared/components/Login';
+import NotFound from '@shared/components/NotFound';
 
 /** The console list used to be /tickets/admin. */
 function ToConsole() {
@@ -43,6 +44,7 @@ export default function App() {
             element={<RequireAdmin scope="canTickets"><TicketAdmin /></RequireAdmin>} />
           <Route path="/tickets/sessions/new" element={<RequireAdmin scope="canTickets"><SessionCreate /></RequireAdmin>} />
           <Route path="/tickets/:sessionId/:token" element={<TicketPage />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       <Footer />

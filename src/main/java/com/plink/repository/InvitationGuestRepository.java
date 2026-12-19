@@ -86,6 +86,16 @@ public class InvitationGuestRepository {
             rsvp, new Timestamp(System.currentTimeMillis()), id, rsvp);
     }
 
+    /**
+     * Sends a guest who said yes to the back of the first-come line: their answer now counts
+     * from this moment. Used when a switched-off address is switched back on, so nobody who
+     * took the place meanwhile is pushed out by it.
+     */
+    public void requeue(long id) {
+        jdbc.update("UPDATE invitation_guest SET rsvp_at = ? WHERE id = ? AND rsvp = 'ATTENDING'",
+            new Timestamp(System.currentTimeMillis()), id);
+    }
+
     /** The first time the address was opened, kept once set. */
     public void recordOpen(long id) {
         jdbc.update("UPDATE invitation_guest SET opened_at = CURRENT_TIMESTAMP WHERE id = ? AND opened_at IS NULL", id);

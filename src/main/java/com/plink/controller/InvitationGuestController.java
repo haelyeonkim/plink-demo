@@ -9,8 +9,10 @@ import com.plink.ticket.service.PasskeyClaim;
 import com.plink.ticket.service.TicketService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 
 import java.util.LinkedHashMap;
@@ -63,19 +65,37 @@ public class InvitationGuestController {
         return ResponseEntity.ok(body);
     }
 
+    /**
+     * Refuses an address whose slug names another account than the one that sent the
+     * invitation, as {@link #info} does. Without a slug, or for a code nobody holds, the
+     * request goes on as before: the service answers an unknown code itself.
+     */
+    private void requireIssuer(String code, String slug) {
+        if (slug == null || slug.isBlank()) return;
+        Optional<Invitation> invitation = invitations.guestByCode(code).flatMap(guest -> invitations.find(guest.invitationId));
+        if (invitation.isPresent() && !addresses.matchesOwner(invitation.get().ownerSub, slug)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "초대장을 찾을 수 없어요.");
+        }
+    }
+
     @PostMapping("/passkey/options")
-    public Map<String, Object> options(@PathVariable String code, @RequestBody(required = false) Map<String, String> body,
-            HttpServletRequest request, HttpSession session) {
+    public Map<String, Object> options(@PathVariable String code, @PathVariable(required = false) String slug,
+            @RequestBody(required = false) Map<String, String> body, HttpServletRequest request, HttpSession session) {
+        requireIssuer(code, slug);
         return passkeys.start(code, body == null ? null : body.get("choice"), request.getRemoteAddr(), session);
     }
 
     @PostMapping("/passkey/finish")
-    public Map<String, Object> finish(@PathVariable String code, @RequestBody JsonNode credential, HttpSession session) {
+    public Map<String, Object> finish(@PathVariable String code, @PathVariable(required = false) String slug,
+            @RequestBody JsonNode credential, HttpSession session) {
+        requireIssuer(code, slug);
         return passkeys.finish(code, credential, session);
     }
 
     @PostMapping("/rsvp")
-    public Map<String, Object> reply(@PathVariable String code, @RequestBody Map<String, Object> body, HttpSession session) {
+    public Map<String, Object> reply(@PathVariable String code, @PathVariable(required = false) String slug,
+            @RequestBody Map<String, Object> body, HttpSession session) {
+        requireIssuer(code, slug);
         Object answer = body == null ? null : body.get("answer");
         return invitations.reply(code, answer == null ? null : answer.toString(), session);
     }

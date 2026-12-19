@@ -178,7 +178,9 @@ export default function AdminConsole() {
                       </button>
                     )}
                     {row.owner && <span className="claimed">소유자</span>}
-                    {row.locked && <span className="expired">잠김</span>}
+                    {row.locked && (
+                      <span className="expired" title="한 곳 이상에서 로그인 실패가 많아 최대 15분 동안 잠겼어요.">잠김</span>
+                    )}
                     <span>
                       {row.lastLoginAt
                         ? `최근 로그인 ${new Date(row.lastLoginAt).toLocaleDateString('ko-KR')}`
@@ -220,11 +222,11 @@ export default function AdminConsole() {
           <div className="form-row">
             <div className="field">
               <label htmlFor="account-email">이메일</label>
-              <input id="account-email" name="email" type="email" required />
+              <input id="account-email" name="email" type="email" maxLength={255} required />
             </div>
             <div className="field">
               <label htmlFor="account-name">이름 (선택)</label>
-              <input id="account-name" name="displayName" />
+              <input id="account-name" name="displayName" maxLength={100} />
             </div>
           </div>
           <div className="field">
