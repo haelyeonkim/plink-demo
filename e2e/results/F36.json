@@ -1,44 +1,44 @@
 {
   "id": "F36",
   "title": "장내 채팅과 운영",
-  "run": "1219054809yq",
+  "run": "1219054951mg",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T05:48:09.667Z",
+  "started": "2026-12-19T05:49:51.738Z",
   "steps": [
     {
       "id": "setup",
       "title": "테스트 이벤트와 보유자 A·B·C(휴대폰 등록)",
       "status": "pass",
-      "ms": 17454,
+      "ms": 17372,
       "note": {
-        "sid": 68
+        "sid": 70
       }
     },
     {
       "id": "locked",
       "title": "(−) 입장 전에는 채팅 탭이 `채팅 · 입장 후 이용`으로 잠김, API 403 (TIX-30, COMM-02)",
       "status": "pass",
-      "ms": 85
+      "ms": 93
     },
     {
       "id": "rules",
       "title": "채팅 규칙: 입력 간격 0초, 인기 고정 좋아요 2, 자동 가림 신고 2 (COMM-10)",
       "status": "pass",
-      "ms": 217
+      "ms": 212
     },
     {
       "id": "enter",
       "title": "콘솔 발급 현황 상세의 `입장 처리`로 A 입장, B·C도 입장 (TIX-19)",
       "status": "pass",
-      "ms": 223
+      "ms": 279
     },
     {
       "id": "write",
       "title": "A가 쓰면 B 화면에 WS CHAT으로 나타남 (COMM-03)",
       "status": "pass",
-      "ms": 1126,
+      "ms": 1137,
       "note": {
-        "nickname": "남남색 판다"
+        "nickname": "검검은 청설모"
       }
     },
     {
@@ -51,7 +51,7 @@
       "id": "hot",
       "title": "좋아요 2개(B·C) → A 글이 인기로 자동 고정 (COMM-04)",
       "status": "pass",
-      "ms": 1329
+      "ms": 1608
     },
     {
       "id": "own-like",
@@ -63,27 +63,69 @@
       "id": "report",
       "title": "신고 2건(B·C) → A의 두 번째 글이 자동으로 가려짐, WS CHAT_HIDE (COMM-05)",
       "status": "pass",
-      "ms": 2598
+      "ms": 2586
     },
     {
       "id": "console-feed",
       "title": "콘솔 메시지 피드: 가려짐·신고 표시, `다시 보이기`로 되살림, `고정` (COMM-08)",
       "status": "pass",
-      "ms": 1186,
+      "ms": 1168,
       "note": {
-        "row": "남색 판다12. 19. 오후 02:48 · 55HWEN33ULZJE2E 1219054809yq 신고될 글 0 0가려짐다시 보이기채팅 제한차단"
+        "row": "검은 청설모12. 19. 오후 02:50 · SVU6GJ2QJL5EE2E 1219054951mg 신고될 글 0 0가려짐다시 보이기채팅 제한차단"
       }
     },
     {
       "id": "notice",
       "title": "공지(고정 + 알림판 + 입장권 화면에 알림) → 보유자 ALERT 배너, 알림판 글 (COMM-06, COMM-07)",
+      "status": "pass",
+      "ms": 1182
+    },
+    {
+      "id": "alert-dismiss",
+      "title": "알림 닫기 → 새로고침해도 다시 안 보임 (로컬)",
+      "status": "pass",
+      "ms": 2040
+    },
+    {
+      "id": "alert-off",
+      "title": "콘솔에서 공지 알림 내리기",
+      "status": "pass",
+      "ms": 275
+    },
+    {
+      "id": "mute",
+      "title": "C를 채팅 제한 → C는 쓰지 못함(문구, API 403), 읽기는 됨 (COMM-09)",
+      "status": "pass",
+      "ms": 633
+    },
+    {
+      "id": "ban",
+      "title": "C를 차단 → B 화면에서 C의 글이 사라지고 C에게 차단 문구 (WS CHAT_HIDE)",
+      "status": "pass",
+      "ms": 301
+    },
+    {
+      "id": "rules-copy",
+      "title": "채팅 규칙 문구가 서버 동작과 맞음 (퇴장해도 쓸 수 있으니 \"장내에 있을 때만 쓸 수 있어요\"가 아니어야 함)",
       "status": "fail",
-      "ms": 191,
-      "error": "locator.check: Error: strict mode violation: locator('form').filter({ has: locator('#chat-notice') }).locator('.console-checks').getByLabel(/입장권 화면에 알림/) resolved to 2 elements: |     1) <input type=\"checkbox\"/> aka getByRole('checkbox', { name: '입장권 화면에 알림 입장권 화면에 알림 설명' }) |     2) <button type=\"button\" class=\"info-tip\" aria-expanded=\"false\" aria-label=\"입장권 화면에 알림 설명\">…</button> aka getByRole('button', { name: '입장권 화면에 알림 설명' }) | ",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F36-notice.png"
+      "ms": 317,
+      "error": "규칙: 좋아요 2개면 잠시 위에 고정돼요입장한 관람객만 볼 수 있고, 장내에 있을 때만 쓸 수 있어요",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F36-rules-copy.png"
+    },
+    {
+      "id": "after-exit",
+      "title": "A가 퇴장한 뒤에도 쓸 수 있음 (서버 기준, 기대값 주의)",
+      "status": "pass",
+      "ms": 333
+    },
+    {
+      "id": "cooldown",
+      "title": "(−) 입력 간격 60초로 바꾸면 바로 다시 쓸 때 429",
+      "status": "pass",
+      "ms": 684
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T05:48:35.807Z",
+  "finished": "2026-12-19T05:50:23.772Z",
   "status": "fail"
 }

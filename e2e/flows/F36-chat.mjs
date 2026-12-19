@@ -229,8 +229,9 @@ await flow(F, '장내 채팅과 운영', async ({ step, setPage }) => {
     await rules({ cooldownSeconds: 60 });
     setPage(b.page);
     await openChat(b);
-    await write(b, `${tag} 쿨다운 첫 글`);
-    const r = await api(b.page, 'POST', `${tokenPath(b)}/community/chat`, { body: `${tag} 쿨다운 둘째 글` });
+    // B wrote less than a minute ago, or writes now; either way the next one is too soon.
+    let r = await api(b.page, 'POST', `${tokenPath(b)}/community/chat`, { body: `${tag} 쿨다운 첫 글` });
+    if (r.status < 300) r = await api(b.page, 'POST', `${tokenPath(b)}/community/chat`, { body: `${tag} 쿨다운 둘째 글` });
     expect(r.status === 429 && /초 뒤에 보낼 수 있어요/.test(r.body.error || ''), `${r.status} ${JSON.stringify(r.body)}`);
     await b.page.reload();
     await b.page.locator('span.cr-timer[role=timer]').waitFor({ timeout: 10000 });

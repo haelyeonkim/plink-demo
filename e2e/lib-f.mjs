@@ -281,3 +281,34 @@ export async function seen(page, re, timeout = 10000) {
 export async function confirmDialog(page, label) {
   await page.locator('[role=alertdialog]').getByRole('button', { name: label, exact: true }).click();
 }
+
+/** A PNG (a QR picture, dark on white) on disk, for upload fields. */
+export async function pngFile(name, textIn = 'E2E') {
+  const QR = (await import('../frontend/node_modules/qrcode/lib/index.js')).default;
+  const { DIR } = await import('./lib.mjs');
+  const path = `${DIR.media}${name}.png`;
+  await QR.toFile(path, textIn, { width: 600, margin: 4 });
+  return path;
+}
+
+/**
+ * A booth manager invited by the console API for one of this flow's booths and signed in on
+ * a phone (mail code, then a new passkey). Returns the phone handle plus link and email.
+ */
+export async function boothManager(con, flow, booth, role = 'mgr') {
+  const email = addr(flow, role);
+  expect(kept(flow, `booth.${booth.boothId}`), 'booth is not this flow\'s');
+  const r = await api(con, 'POST', `/api/admin/booths/${booth.boothId}/managers`, { email, notify: false, gateId: booth.gateId });
+  expect(r.status === 201 && r.body.link, `manager ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+  const m = await phone(`${flow}-${role}`);
+  await m.page.goto(r.body.link);
+  const since = Date.now();
+  await m.page.fill('#bm-email', email);
+  await m.page.getByRole('button', { name: '인증번호 받기' }).click();
+  const code = await otpFromMail(email, since);
+  await m.page.fill('#bm-code', code);
+  await m.page.getByRole('button', { name: '확인' }).click();
+  await m.page.getByRole('button', { name: /이 휴대폰에 패스키 등록하기|내 패스키로 확인하기/ }).click();
+  await m.page.locator('.bm-kpis').waitFor({ timeout: 20000 });
+  return { ...m, email, link: r.body.link };
+}
