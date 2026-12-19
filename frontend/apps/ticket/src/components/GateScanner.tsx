@@ -701,7 +701,9 @@ export default function GateScanner() {
                 {(gate.offers ?? []).map(offer => (
                   <span className="booth-offer" key={offer.title}>
                     {offer.title}
-                    <b>{offer.waiting > 0 ? `${offer.waiting}장 남음` : '모두 사용'}</b>
+                    <b>{offer.issued === 0 ? '아직 지급 전'
+                      : offer.waiting > 0 ? `${offer.waiting}장 남음`
+                      : offer.redeemed > 0 ? '모두 사용' : '남은 쿠폰 없음'}</b>
                   </span>
                 ))}
               </span>
