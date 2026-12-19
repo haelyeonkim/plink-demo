@@ -251,6 +251,11 @@ public class FaceService {
         try {
             probe = embedder.embed(frames);
         } catch (ResponseStatusException nobody) {
+            // A face service that cannot be reached has seen nothing, so there is nothing
+            // to record and nobody to call absent. Passed on as it is, the terminal can
+            // tell an outage from an empty lane and switch its face lane off; read as "no
+            // face" it kept polling into the void and wrote an attempt every two seconds.
+            if (nobody.getStatusCode().is5xxServerError()) throw nobody;
             String reason = nobody.getReason();
             faces.recordAttempt(session.id, null, gateId, "GATE", "NO_FACE", null, null, null, reason);
             throw absent(reason == null ? "얼굴이 보이지 않아요." : reason);
