@@ -88,6 +88,11 @@ public class InvitationRepository {
         return keys.getKey().longValue();
     }
 
+    /** Holds the invitation's row until the transaction ends: who is added to it goes one at a time. */
+    public void lock(long id) {
+        jdbc.query("SELECT id FROM invitation WHERE id = ? FOR UPDATE", (rs, row) -> rs.getLong(1), id);
+    }
+
     public void delete(long id) { jdbc.update("DELETE FROM invitation WHERE id = ?", id); }
 
     public void setTicketSession(long id, Long sessionId) {

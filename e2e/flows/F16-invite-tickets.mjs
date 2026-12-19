@@ -3,7 +3,7 @@
 // Tickets go only into the [E2E] test event this flow makes; its id comes from that POST alone.
 import { flow, launch, context, signIn, api, expect, remember, pause } from '../lib.mjs';
 import { CRUN, addr, daysAhead, squash, createInvitation, openInvite, addGuestUI, guestRow, phone, claimInvite, rsvp,
-  claimTicket, createTestEvent, createGate, gateTablet, scanEntry, linkIn, mark, waitMail, noMail } from '../lib-c.mjs';
+  claimTicket, createTestEvent, createGate, gateTablet, scanEntry, linkIn, mark, waitMail, mailsTo } from '../lib-c.mjs';
 
 const TITLE = `[E2E] F16 ${CRUN} 초대`;
 const EVENT = `[E2E] F16 ${CRUN} 입장 이벤트`;
@@ -60,8 +60,35 @@ await flow('F16', '초대장 → 확정 게스트 입장권 → 등록 → 게�
     expect(squash(await panel.locator('button.btn-primary').innerText()) === '확정된 1명에게 입장권 발급', 'button');
   });
 
+  // Decision 2026-12-19: "새 입장 이벤트 만들기" asks first. The flow cancels, so its
+  // tickets still go only into the [E2E] test event it made above.
+  await step('INV-16-new-confirm', '"새 입장 이벤트 만들기"로 발급을 누르면 확인 대화상자(초대장 이름·일시·장소)가 먼저 뜨고, 취소하면 아무것도 만들지 않는다', async () => {
+    const panel = li.locator('section.invite-tickets');
+    expect(await panel.locator('select[aria-label="입장 이벤트"]').inputValue() === 'new', 'not on "new"');
+    let posted = false;
+    const onReq = r => { if (r.url().endsWith(`/api/links/invitations/${inv.id}/tickets`) && r.method() === 'POST') posted = true; };
+    page.on('request', onReq);
+    try {
+      await panel.locator('button.btn-primary', { hasText: '확정된 1명에게 입장권 발급' }).click();
+      const dlg = page.locator('div.modal[role=alertdialog]');
+      await dlg.waitFor();
+      expect(squash(await dlg.locator('h3').innerText()) === '새 입장 이벤트를 만들까요?', await dlg.locator('h3').innerText());
+      const text = squash(await dlg.innerText());
+      expect(text.includes('새 입장 이벤트를 만들고') && text.includes(TITLE) && text.includes('[E2E] 테스트홀'), text);
+      expect(await dlg.getByRole('button', { name: '이벤트 만들고 발급' }).isEnabled(), 'confirm disabled');
+      await dlg.getByRole('button', { name: '취소' }).click();
+      await dlg.waitFor({ state: 'detached' });
+      await pause(1500);
+    } finally {
+      page.off('request', onReq);
+    }
+    expect(!posted, 'tickets were requested without the confirm');
+    const d = (await api(page, 'GET', `/api/links/invitations/${inv.id}`)).body;
+    expect(!d.invitation.ticketSessionId, `an event was attached: ${d.invitation.ticketSessionId}`);
+  });
+
   let issueMail, ticketUrl;
-  await step('INV-16-issue', '내 테스트 이벤트를 골라 발급 → 안내, 표 "발급함", 패널에 연결된 이벤트', async () => {
+  await step('INV-16-issue', '내 테스트 이벤트를 골라 발급(확인 대화상자 없이 바로) → 안내, 표 "발급함", 패널에 연결된 이벤트', async () => {
     const panel = li.locator('section.invite-tickets');
     await panel.locator('select[aria-label="입장 이벤트"]').selectOption(String(ev.id));
     const from = mark();
@@ -71,6 +98,7 @@ await flow('F16', '초대장 → 확정 게스트 입장권 → 등록 → 게�
     ]);
     const run = await res.json();
     expect(res.status() === 200 && run.sessionId === ev.id && run.issued === 1 && run.failed.length === 0, JSON.stringify(run));
+    expect(await page.locator('div.modal[role=alertdialog]').count() === 0, 'a confirm for an existing event');
     await li.locator('p.notice-text', { hasText: `${EVENT}: 입장권 1장을 발급했어요.` }).waitFor();
     await guestRow(li, G).waitTicket('발급함');
     const a = panel.locator(`a[href="/tickets/admin/${ev.id}"]`);
@@ -184,8 +212,13 @@ await flow('F16', '초대장 → 확정 게스트 입장권 → 등록 → 게�
       await li.locator('p.notice-text', { hasText: `${EVENT}: 입장권 1장을 발급했어요.` }).waitFor();
       await guestRow(li, G).waitTicket('등록함');
     });
-    await step('INV-16-restore-mail', '되살린 입장권에는 메일이 가지 않는다(현재 동작)', () =>
-      noMail(G, { from: fromRestore, ms: 5000 }), { soft: true });
+    await step('INV-16-restore-mail', '되살린 입장권: "[이벤트] 입장권을 다시 사용할 수 있어요" 메일, 처음 받은 링크 그대로', async () => {
+      const m = await waitMail(G, { from: fromRestore, subject: /입장권을 다시 사용할 수 있어요/ });
+      expect(m.subject === `[${EVENT}] 입장권을 다시 사용할 수 있어요`, m.subject);
+      expect(m.links.includes(ticketUrl), `link ${m.links.join(' ')} vs ${ticketUrl}`);
+      expect(m.text.includes('처음 받은 링크와 같은 링크입니다.'), 'body');
+      expect(mailsTo(G, { from: fromRestore, subject: TICKET_MAIL }).length === 0, 'mailed as a new ticket');
+    }, { soft: true });
     await step('INV-16-ticket-back', '되살린 입장권은 같은 휴대폰에서 다시 열린다', async () => {
       setPage(g.page);
       await g.page.goto(ticketUrl);

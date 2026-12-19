@@ -424,8 +424,17 @@ class InvitationTest {
         assertEquals("REVOKED", ticketOf(id, second));
         mvc.perform(post(status).session(session).with(csrf()).contentType("application/json").content("{\"revoked\":false}"))
             .andExpect(status().isOk());
-        assertEquals(1, json(issueTickets(id, "{}").andExpect(status().isOk())).get("restored").asInt());
+        mailbox.clear();
+        JsonNode back = json(issueTickets(id, "{}").andExpect(status().isOk()));
+        assertEquals(1, back.get("restored").asInt());
+        assertEquals(0, back.get("mailFailed").asInt());
         assertEquals("ISSUED", ticketOf(id, second));
+        // And is told so, with the link they already have.
+        assertEquals(1, mailbox.sent.size());
+        assertEquals(second, mailbox.sent.get(0)[0]);
+        assertEquals("[2027 봄 프리뷰] 입장권을 다시 사용할 수 있어요", mailbox.sent.get(0)[1]);
+        assertTrue(mailbox.sent.get(0)[2].contains("/tickets/" + run.get("sessionId").asLong() + "/"), mailbox.sent.get(0)[2]);
+        assertTrue(mailbox.sent.get(0)[2].contains("처음 받은 링크와 같은 링크입니다."), mailbox.sent.get(0)[2]);
 
         // Removing the guest switches their ticket off for good.
         long ticketId = guests.findById(secondId).orElseThrow().ticketId;
@@ -632,6 +641,8 @@ class InvitationTest {
         assertEquals("REVOKED", ticketOf(id, c));
         assertEquals(1, json(issueTickets(id, "{\"notify\":false}").andExpect(status().isOk())).get("restored").asInt());
         assertEquals("ISSUED", ticketOf(id, b));
+        // Asked not to mail, the restored ticket goes back without one.
+        assertEquals(1, mailbox.sent.size(), "메일 없이 발급을 골랐으니 되살린 입장권도 메일이 없습니다");
 
         // Switching on a guest who is already on does not move them.
         Timestamp before = guests.findByCode(bCode).orElseThrow().rsvpAt;
@@ -657,6 +668,50 @@ class InvitationTest {
             .get("delivered").asBoolean());
         assertEquals(1, mailbox.sent.size());
         assertEquals("off@example.com", mailbox.sent.get(0)[0]);
+    }
+
+    /**
+     * One guest per email, as one ticket per address per event: the same email, whatever its
+     * case or spacing, is refused alone and skipped in a list. One switched off still counts
+     * - it is switched back on instead - and one deleted does not.
+     */
+    @Test void anEmailIsInvitedOnce() throws Exception {
+        long id = invitation("");
+        String code = codeOf(addGuest(id, "once@example.com"));
+        mailbox.clear();
+        mvc.perform(post("/api/links/invitations/" + id + "/guests").session(session).with(csrf())
+                .contentType("application/json").content("{\"email\":\" Once@EXAMPLE.com \"}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error").value("이미 받는 분으로 등록된 이메일이에요."));
+        assertTrue(mailbox.sent.isEmpty(), "거절한 추가는 메일을 보내지 않습니다");
+
+        mvc.perform(post("/api/links/invitations/" + id + "/guests/bulk").session(session).with(csrf())
+                .contentType("application/json")
+                .content("{\"notify\":false,\"rows\":[{\"email\":\"new@example.com\"},{\"email\":\"ONCE@example.com\"},"
+                    + "{\"email\":\"New@example.com\"}]}"))
+            .andExpect(jsonPath("$.issued").value(1))
+            .andExpect(jsonPath("$.failed").value(2))
+            .andExpect(jsonPath("$.results[0].ok").value(true))
+            .andExpect(jsonPath("$.results[1].row").value(2))
+            .andExpect(jsonPath("$.results[1].ok").value(false))
+            .andExpect(jsonPath("$.results[1].error").value("이미 받는 분으로 등록된 이메일이에요."))
+            .andExpect(jsonPath("$.results[2].row").value(3))
+            .andExpect(jsonPath("$.results[2].error").value("이미 받는 분으로 등록된 이메일이에요."));
+
+        setRevoked(id, code, true).andExpect(status().isOk());
+        mvc.perform(post("/api/links/invitations/" + id + "/guests").session(session).with(csrf())
+                .contentType("application/json").content("{\"email\":\"once@example.com\"}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("다시 사용")));
+
+        long guestId = guests.findByCode(code).orElseThrow().id;
+        mvc.perform(delete("/api/links/invitations/" + id + "/guests/" + guestId).session(session).with(csrf()))
+            .andExpect(status().isNoContent());
+        addGuest(id, "once@example.com");
+        assertEquals(2, guests.findByInvitation(id).size());
+
+        // Another invitation is another guest list.
+        addGuest(invitation(""), "once@example.com");
     }
 
     @Test void anAddressWithAnotherAccountsSlugIsRefusedForAnswersAndPasskeysToo() throws Exception {

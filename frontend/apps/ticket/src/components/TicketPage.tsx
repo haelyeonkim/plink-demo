@@ -454,7 +454,8 @@ export default function TicketPage() {
       if (!(err instanceof ApiError) || err.status !== 403) throw err;
       const view = await fetchTicket(sessionId, token);
       if (!view.locked) {
-        // Refused where the phone said it was: the next try asks for where it is now.
+        // Refused where the phone said it was, or for want of a position: the next try
+        // asks for where it is now.
         if (ticket?.event.geoCheck) positionRefused();
         throw err;
       }

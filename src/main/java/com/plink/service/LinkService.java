@@ -155,7 +155,26 @@ public class LinkService {
      * operator delivers it. The email is the identity their passkey binds to, which is
      * what makes one person's passkey work across their links and tickets alike.
      */
+    @Transactional
     public LinkRecipient issue(long linkId, String email, String label) {
+        return issue(linkId, email, label, true);
+    }
+
+    /**
+     * The address an invitation's guest gets on the invitation's material. The invitation
+     * has already refused a second guest at one email; one the organiser also issued on
+     * the link by hand keeps both, as before, rather than failing the guest's invitation.
+     */
+    public LinkRecipient issueMaterial(long linkId, String email, String label) {
+        return issue(linkId, email, label, false);
+    }
+
+    /** Refused while this link already has an address for that person, on or switched off. */
+    static final String DUPLICATE = "이미 수신자로 등록된 이메일이에요.";
+    static final String DUPLICATE_REVOKED =
+        "비활성화된 수신자로 이미 등록된 이메일이에요. 목록에서 '다시 사용'을 눌러 주세요.";
+
+    private LinkRecipient issue(long linkId, String email, String label, boolean onePerEmail) {
         String address = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
         if (address.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "수신자 이메일을 입력해 주세요.");
@@ -173,6 +192,18 @@ public class LinkService {
         String trimmed = label == null ? null : label.trim();
         if (trimmed != null && trimmed.length() > 255) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "수신자 메모는 255자 이내로 입력해 주세요.");
+        }
+        if (onePerEmail) {
+            // One address per person per link, as one ticket per address per event: a second
+            // would be a second door for the same passkey. Held on the link's row so two adds
+            // of one email at once cannot both pass. A deleted address is gone and does not
+            // count; one switched off does, and is switched back on instead.
+            linkRepository.lockById(linkId);
+            List<LinkRecipient> same = recipients.findByLinkAndEmail(linkId, address);
+            if (!same.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    same.stream().allMatch(LinkRecipient::revoked) ? DUPLICATE_REVOKED : DUPLICATE);
+            }
         }
         long id = recipients.insert(linkId, generateShortCode(), address,
             trimmed == null || trimmed.isEmpty() ? null : trimmed);

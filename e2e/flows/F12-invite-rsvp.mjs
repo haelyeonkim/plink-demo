@@ -237,11 +237,13 @@ await flow('F12', '초대장 만들기 → 초대 메일 → 게스트 패스키
   await step('INV-02-api-title-long', '(−) API: 제목 81자 400', () => bad({ eventTitle: '[E2E]' + 'x'.repeat(76) },
     '행사 이름은 80자 이내로 입력해 주세요.'), { soft: true });
 
-  await step('INV-06-duplicate', '같은 이메일을 한 번 더 추가하면? (현재 동작 기록)', async () => {
-    const r = await api(page, 'POST', `/api/links/invitations/${inv.id}/guests`, { email: A, label: '중복', notify: false });
+  // Decision 2026-12-19: one guest per email per invitation (trimmed, case ignored).
+  await step('INV-06-duplicate', '(−) 같은 이메일(대소문자·공백 달라도)을 한 번 더 추가하면 409 "이미 받는 분으로 등록된 이메일이에요."', async () => {
+    const r = await api(page, 'POST', `/api/links/invitations/${inv.id}/guests`, { email: ` ${A.toUpperCase()} `, label: '중복', notify: false });
     const d = (await api(page, 'GET', `/api/links/invitations/${inv.id}`)).body;
-    const same = d.guests.filter(x => x.email === A).length;
+    const same = d.guests.filter(x => x.email.toLowerCase() === A.toLowerCase()).length;
     if (r.status === 201) await api(page, 'DELETE', `/api/links/invitations/${inv.id}/guests/${r.body.id}`);
-    return { status: r.status, guestsWithSameEmail: same };
+    expect(r.status === 409 && r.body.error === '이미 받는 분으로 등록된 이메일이에요.', JSON.stringify(r));
+    expect(same === 1, `guests with the same email: ${same}`);
   }, { soft: true });
 });

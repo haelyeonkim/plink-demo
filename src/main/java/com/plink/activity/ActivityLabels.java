@@ -32,6 +32,7 @@ public final class ActivityLabels {
             {"ticket.reissued_by_holder", "본인 재발급"}, {"ticket.resent", "링크 다시 보냄"},
             {"ticket.mailed_first", "발급 메일 보냄"}, {"ticket.deleted", "입장권 삭제"},
             {"ticket.revoked", "비활성화"}, {"ticket.restored", "다시 활성화"}, {"ticket.bound", "등록"},
+            {"ticket.restored_mailed", "다시 활성화 메일"},
             {"ticket.qr_shown", "QR 띄움"}, {"coupon.qr_shown", "쿠폰 QR 띄움"},
             {"passkey.register", "패스키 등록"}, {"passkey.claim", "패스키로 등록"}, {"passkey.view", "패스키 본인 확인"},
             {"passkey.present", "패스키로 QR"}, {"passkey.transfer", "패스키로 양도"},

@@ -188,10 +188,7 @@ public class TicketPasskeyService {
                 // venue is told so rather than being asked for a fingerprint first.
                 EventSession eventSession = ticketService.requireSession(ticket.sessionId);
                 pending.geo = GeoCheck.evaluate(eventSession, lat, lon, accuracy);
-                if ("ENFORCE".equals(eventSession.geoMode) && Boolean.FALSE.equals(pending.geo.ok)) {
-                    throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "공연장 근처에서만 입장 코드를 열 수 있어요.");
-                }
+                GeoCheck.enforce(eventSession, pending.geo);
             }
             options = request.toCredentialsGetJson();
         }
@@ -225,9 +222,7 @@ public class TicketPasskeyService {
         }
         EventSession eventSession = ticketService.requireSession(current.sessionId);
         GeoCheck.Result geo = GeoCheck.evaluate(eventSession, lat, lon, accuracy);
-        if ("ENFORCE".equals(eventSession.geoMode) && Boolean.FALSE.equals(geo.ok)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "공연장 근처에서만 입장 코드를 열 수 있어요.");
-        }
+        GeoCheck.enforce(eventSession, geo);
         // The viewer mark was set by a user-verifying assertion, so the grant records it as such.
         return presentations.issue(current, direction, true, geo);
     }

@@ -447,6 +447,28 @@ public class TicketService {
         return result;
     }
 
+    /**
+     * Tells the holder that a ticket switched off is on again, with its own link, unchanged:
+     * a registered holder opens it on the same phone as before. False when the link cannot
+     * be recovered or the mail did not go.
+     */
+    public boolean mailRestored(long ticketId) {
+        Ticket ticket = tickets.findById(ticketId).orElse(null);
+        String url = ticket == null ? null : linkFor(ticket).orElse(null);
+        if (url == null) return false;
+        EventSession session = requireSession(ticket.sessionId);
+        String recipient = ticket.holderEmail != null ? ticket.holderEmail : ticket.issuedToEmail;
+        boolean mailed = mail.send(recipient, "[" + session.name + "] 입장권을 다시 사용할 수 있어요",
+            "사용할 수 없던 입장권을 다시 사용할 수 있게 되었어요. 아래 링크를 휴대폰에서 열어 주세요. "
+            + "처음 받은 링크와 같은 링크입니다.\n\n" + url
+            + "\n\n링크를 다른 사람에게 전달하지 마세요.");
+        if (mailed) tickets.recordDelivery(ticket.id, "EMAIL");
+        ActivityLog.emit(Activity.of(Activity.TICKET, "ticket.restored_mailed").ok(mailed)
+            .session(ticket.sessionId).ticket(ticket.id).summary(recipient)
+            .put("ticketRef", ticket.ticketRef).put("email", recipient));
+        return mailed;
+    }
+
     String smsText(EventSession session, String url) {
         return "[" + session.name + "] 입장권이 발급되었어요. 휴대폰에서 열고 등록해 주세요.\n" + url;
     }

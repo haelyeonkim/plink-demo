@@ -183,6 +183,62 @@ class TicketClaimTest {
     }
 
     /**
+     * Under ENFORCE a code opens only on a position that places the holder at the venue: too
+     * far is refused as before, and so now is no usable position at all - location denied,
+     * timed out, or too rough to judge - with its own reason. ADVISE still only records.
+     */
+    @Test void enforceOpensNoCodeWithoutAUsablePosition(
+            @Autowired com.plink.ticket.repository.TicketRepository ticketRows,
+            @Autowired com.plink.ticket.service.TicketPasskeyService passkeys) throws Exception {
+        long ticketId = tickets.resolve(sessionId, token).ticket.id;
+        long holderId = holders.findByEmail("holder@example.com").map(h -> h.id)
+            .orElseGet(() -> holders.create("holder@example.com", tickets.userHandleFor("holder@example.com")));
+        ticketRows.bind(ticketId, holderId, "holder@example.com");
+        MockHttpSession proven = new MockHttpSession();
+        passkeys.markViewer(proven, ticketRows.findById(ticketId).orElseThrow());
+        String noPosition = com.plink.ticket.service.GeoCheck.NO_POSITION;
+        String tooFar = "공연장 근처에서만 입장 코드를 열 수 있어요.";
+        String near = "\"lat\":\"37.5668\",\"lon\":\"126.9781\"";
+        String far = "\"lat\":\"35.1796\",\"lon\":\"129.0756\"";
+        java.util.function.Function<String, org.springframework.test.web.servlet.RequestBuilder> present = body ->
+            post(path() + "/present").with(csrf()).header("User-Agent", PHONE).session(proven)
+                .contentType("application/json").content("{\"direction\":\"IN\"" + body + "}");
+
+        sessions.updateGeoPolicy(sessionId, 37.5663, 126.9779, 300, "ENFORCE");
+        assertTrue(noPosition.contains("위치 권한") && !noPosition.equals(tooFar), noPosition);
+        // Denied or timed out: the phone sent nothing.
+        mvc.perform(present.apply("")).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error").value(noPosition));
+        // A reading too rough to judge, even one that happens to fall at the venue.
+        mvc.perform(present.apply("," + near + ",\"accuracy\":\"2000\"")).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error").value(noPosition));
+        mvc.perform(present.apply("," + far + ",\"accuracy\":\"20\"")).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error").value(tooFar));
+        mvc.perform(present.apply("," + near + ",\"accuracy\":\"20\"")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.grantId").exists())
+            .andExpect(jsonPath("$.locationNote").doesNotExist());
+        // The passkey's own way to a code is held to the same rule, before any prompt.
+        mvc.perform(post(path() + "/passkey/options").with(csrf()).header("User-Agent", PHONE)
+                .session(new MockHttpSession()).contentType("application/json").content("{\"direction\":\"IN\"}"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error").value(noPosition));
+        // Only proving the ticket is theirs asks nothing of where they are.
+        mvc.perform(post(path() + "/passkey/options").with(csrf()).header("User-Agent", PHONE)
+                .session(new MockHttpSession()).contentType("application/json").content("{\"intent\":\"VIEW\"}"))
+            .andExpect(status().isOk());
+
+        // ADVISE lets it through and notes why it could not judge.
+        sessions.updateGeoPolicy(sessionId, 37.5663, 126.9779, 300, "ADVISE");
+        mvc.perform(present.apply("")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.locationNote").value("위치 정보 없음"));
+        mvc.perform(present.apply("," + far + ",\"accuracy\":\"2000\"")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.locationNote").value("위치 정확도 부족"));
+        // And ENFORCE with no venue to measure from checks nothing.
+        sessions.updateGeoPolicy(sessionId, null, null, 300, "ENFORCE");
+        mvc.perform(present.apply("")).andExpect(status().isOk());
+    }
+
+    /**
      * How busy the venue is goes, like the live socket that pushes it, only to the browser
      * that answered a registered ticket's passkey: a forwarded link reads nothing.
      */

@@ -114,6 +114,35 @@ await flow('F15', '게스트 비활성화·삭제, 자료(보호 링크) 연동,
     for (const e of bulk) expect(ids[e]?.hasMaterial === true, `${e} has no material`);
   }, { soft: true });
 
+  // Decision 2026-12-19: one guest per email per invitation (trimmed, case ignored).
+  const DUP = '이미 받는 분으로 등록된 이메일이에요.';
+  await step('INV-06-dup-one', '(−) 이미 받는 분인 A를 한 명 추가(대소문자 달리) → 409 "이미 받는 분으로 등록된 이메일이에요.", 메일 없음', async () => {
+    const from = mark();
+    await li.locator('input[aria-label="받는 분 이메일"]').fill(A.toUpperCase());
+    const [res] = await Promise.all([
+      page.waitForResponse(r => /\/api\/links\/invitations\/\d+\/guests$/.test(r.url()) && r.request().method() === 'POST'),
+      li.locator('form.invite-add-one button[type=submit]').click(),
+    ]);
+    const body = await res.json();
+    expect(res.status() === 409 && body.error === DUP, `${res.status()} ${JSON.stringify(body)}`);
+    await li.locator('.error-text[role=alert]', { hasText: DUP }).waitFor();
+    const r = await api(page, 'POST', `/api/links/invitations/${inv.id}/guests`, { email: `  ${A} `, notify: false });
+    expect(r.status === 409 && r.body.error === DUP, JSON.stringify(r));
+    await pause(3000);
+    expect(mailsTo(A, { from }).length === 0, 'a refused add sent mail');
+  });
+  await step('INV-07-dup-bulk', '(−) 명단에 이미 받는 분인 B가 있으면 그 행만 건너뛰고 행 번호와 함께 실패로 보고', async () => {
+    await li.locator('input[aria-label="받는 분 이메일"]').fill('');
+    if (!(await li.locator('details.invite-add-bulk').getAttribute('open') !== null)) await li.locator('details.invite-add-bulk summary').click();
+    await li.locator('textarea.bulk-text').fill(`이메일,메모\n${bulk[0].toUpperCase()},중복 B\n`);
+    await li.locator('.bulk-import button.btn-primary', { hasText: '1건 발급하기' }).click();
+    await li.locator('.bulk-result', { hasText: '성공 0건 · 실패 1건' }).waitFor({ timeout: 15000 });
+    const err = await li.locator('ul.bulk-errors li').allInnerTexts();
+    expect(err.length === 1 && /^1행/.test(err[0]) && err[0].includes(DUP), err.join(' | '));
+    const n = (await api(page, 'GET', `/api/links/invitations/${inv.id}`)).body.guests.length;
+    expect(n === 4, `guests ${n}`);
+  });
+
   // ---- INV-09 revoke ----
   await step('INV-09-revoke', 'A 비활성화 → 행이 흐려지고 "다시 보내기"가 사라진다', async () => {
     await guestRow(li, A).button('비활성화').click();
@@ -122,6 +151,10 @@ await flow('F15', '게스트 비활성화·삭제, 자료(보호 링크) 연동,
     expect(squash(await guestRow(li, A).answer()) === '비활성', 'pill');
     expect(await guestRow(li, A).button('다시 보내기').count() === 0, 'resend still offered');
     expect(await guestRow(li, A).button('다시 사용').count() === 1, 'restore missing');
+  });
+  await step('INV-06-dup-revoked', '(−) 비활성화한 A의 이메일로 다시 추가 → 409, "다시 사용" 안내', async () => {
+    const r = await api(page, 'POST', `/api/links/invitations/${inv.id}/guests`, { email: A, notify: false });
+    expect(r.status === 409 && /다시 사용/.test(r.body.error), JSON.stringify(r));
   });
   await step('INV-09-guest', '(−) 비활성화된 A의 주소: "사용할 수 없는 초대장이에요.", RSVP 410', async () => {
     setPage(g.page);
@@ -175,6 +208,10 @@ await flow('F15', '게스트 비활성화·삭제, 자료(보호 링크) 연동,
     expect(await guestRow(li, D).tr.count() === 0, 'row still there');
     const r = await api(page, 'GET', guestApi(ids[D].url));
     expect(r.status === 404, `guest url ${r.status}`);
+  });
+  await step('INV-10-readd', '지운 D의 이메일은 다시 추가할 수 있다(새 주소)', async () => {
+    const r = await api(page, 'POST', `/api/links/invitations/${inv.id}/guests`, { email: D, notify: false });
+    expect(r.status === 201 && r.body.email === D && r.body.url !== ids[D].url, JSON.stringify(r).slice(0, 200));
   });
 
   // ---- INV-04 delete the invitation ----

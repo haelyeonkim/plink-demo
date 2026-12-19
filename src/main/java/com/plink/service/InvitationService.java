@@ -58,13 +58,16 @@ public class InvitationService {
     private final com.plink.ticket.repository.TicketRepository ticketRows;
     private final com.plink.ticket.repository.EventSessionRepository sessions;
     private final com.plink.ticket.service.EventAccess eventAccess;
+    private final org.springframework.transaction.support.TransactionTemplate transactions;
 
     public InvitationService(InvitationRepository invitations, InvitationGuestRepository guests, LinkRepository links,
             LinkRecipientRepository recipients, LinkService linkService, LinkAddresses addresses, EmailSender mail,
             TicketProperties properties, com.plink.ticket.service.TicketService tickets,
             com.plink.ticket.repository.TicketRepository ticketRows,
             com.plink.ticket.repository.EventSessionRepository sessions,
-            com.plink.ticket.service.EventAccess eventAccess) {
+            com.plink.ticket.service.EventAccess eventAccess,
+            org.springframework.transaction.PlatformTransactionManager transactionManager) {
+        this.transactions = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
         this.eventAccess = eventAccess;
         this.tickets = tickets;
         this.ticketRows = ticketRows;
@@ -292,6 +295,10 @@ public class InvitationService {
     /** The outcome of inviting one person: the guest, and whether the mail went. */
     public record Added(InvitationGuest guest, boolean delivered, boolean mailFailed, boolean materialSkipped) {}
 
+    static final String DUPLICATE = "이미 받는 분으로 등록된 이메일이에요.";
+    static final String DUPLICATE_REVOKED =
+        "비활성화된 받는 분으로 이미 등록된 이메일이에요. 목록에서 '다시 사용'을 눌러 주세요.";
+
     /** Invites one person: their own address, the material's address if any, and the mail if asked. */
     public Added addGuest(Invitation invitation, String email, String label, boolean notify) {
         String address = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
@@ -302,9 +309,20 @@ public class InvitationService {
         }
         String memo = trimmed(label);
         if (memo != null && memo.length() > 255) throw bad("메모는 255자 이내로 입력해 주세요.");
-        String code;
-        do { code = linkService.generateShortCode(); } while (guests.codeTaken(code));
-        long id = guests.insert(invitation.id, code, address, memo);
+        // One guest per email, as one ticket per address per event. Held on the invitation's
+        // row so two adds of one email at once cannot both pass. A deleted guest is gone and
+        // does not count; one switched off does, and is switched back on instead.
+        long id = transactions.execute(status -> {
+            invitations.lock(invitation.id);
+            List<InvitationGuest> same = guests.findByInvitationAndEmail(invitation.id, address);
+            if (!same.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    same.stream().allMatch(InvitationGuest::revoked) ? DUPLICATE_REVOKED : DUPLICATE);
+            }
+            String code;
+            do { code = linkService.generateShortCode(); } while (guests.codeTaken(code));
+            return guests.insert(invitation.id, code, address, memo);
+        });
         InvitationGuest guest = guests.findById(id).orElseThrow();
         boolean skipped = invitation.linkId != null && !attachMaterial(invitation, guest);
         guest = guests.findById(id).orElseThrow();
@@ -562,9 +580,9 @@ public class InvitationService {
      * Issues an entry ticket on the invitation's ticket event to every guest who has a place
      * and holds none yet. The event is the one already attached; or {@code sessionId}, which
      * attaches it; or, with {@code createEvent}, a new one made from the invitation's own
-     * name, date and place. A guest whose ticket was switched off gets it back; one who
-     * already holds a ticket there under the same address is matched to it rather than
-     * issued a second.
+     * name, date and place. A guest whose ticket was switched off gets it back, with a mail
+     * saying so when {@code notify}; one who already holds a ticket there under the same
+     * address is matched to it rather than issued a second.
      */
     public TicketRun issueTickets(Invitation invitation, Long sessionId, boolean createEvent, boolean notify) {
         Long target = invitation.ticketSessionId;
@@ -599,6 +617,9 @@ public class InvitationService {
                     if (held.get().revoked()) {
                         tickets.setRevoked(held.get().id, false);
                         restored++;
+                        // The holder was told nothing when it went off, but may have tried it
+                        // since: say it works again, on the link they already have.
+                        if (notify && !tickets.mailRestored(held.get().id)) mailFailed++;
                     }
                     continue;
                 }
@@ -726,7 +747,7 @@ public class InvitationService {
         if (link.isEmpty() || link.get().isExpired()) return false;
         if (guest.linkRecipientId != null && recipients.findById(guest.linkRecipientId)
                 .filter(recipient -> recipient.linkId == link.get().getId()).isPresent()) return true;
-        LinkRecipient recipient = linkService.issue(link.get().getId(), guest.email, guest.label);
+        LinkRecipient recipient = linkService.issueMaterial(link.get().getId(), guest.email, guest.label);
         // Already proven on the invitation: the material's address is theirs too.
         if (guest.holderId != null) recipients.bindIfUnclaimed(recipient.id, guest.holderId);
         guests.setLinkRecipient(guest.id, recipient.id);

@@ -42,6 +42,12 @@ public class InvitationGuestRepository {
         return jdbc.query("SELECT * FROM invitation_guest WHERE invitation_id = ? ORDER BY id DESC", MAPPER, invitationId);
     }
 
+    /** This invitation's guests at this email, on or switched off, compared trimmed and without case. */
+    public List<InvitationGuest> findByInvitationAndEmail(long invitationId, String email) {
+        return jdbc.query("SELECT * FROM invitation_guest WHERE invitation_id = ? AND LOWER(TRIM(email)) = ? ORDER BY id",
+            MAPPER, invitationId, email.trim().toLowerCase(java.util.Locale.ROOT));
+    }
+
     public Optional<InvitationGuest> findById(long id) {
         return jdbc.query("SELECT * FROM invitation_guest WHERE id = ?", MAPPER, id).stream().findFirst();
     }
