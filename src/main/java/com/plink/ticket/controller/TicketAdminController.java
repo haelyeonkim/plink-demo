@@ -1074,12 +1074,13 @@ public class TicketAdminController {
         return rows;
     }
 
-    /** Releases the terminal holding this gate, so another tablet can take it. */
+    /**
+     * Cuts off the terminal holding this gate, so it stops scanning; this or another tablet
+     * is connected again from the setup link and code.
+     */
     @PostMapping("/gates/{gateId}/release")
     public Map<String, Object> releaseGate(@PathVariable String gateId) {
-        gates.findById(gateId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "게이트를 찾을 수 없어요."));
-        gates.releaseDevice(gateId);
+        gateSetup.release(gateId);
         return Map.of("released", true);
     }
 
