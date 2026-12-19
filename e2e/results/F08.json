@@ -1,21 +1,21 @@
 {
   "id": "F08",
   "title": "외부 URL 링크, 붙여넣기·CSV 일괄 발급",
-  "run": "1219062345nb",
+  "run": "1219110220mh",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T06:23:45.290Z",
+  "started": "2026-12-19T11:02:20.033Z",
   "steps": [
     {
       "id": "link02-form",
       "title": "링크 추가 폼: 외부 주소 기본, 원본 주소 공개 경고, 만료 기본 72시간",
       "status": "pass",
-      "ms": 115
+      "ms": 117
     },
     {
       "id": "link02-title51",
       "title": "(−) 제목 칸은 50자에서 멈추고, 서버는 51자 제목을 \"링크 제목은 50자 이내로…\"로 거절한다",
       "status": "pass",
-      "ms": 22
+      "ms": 34
     },
     {
       "id": "link02-server-reason",
@@ -27,85 +27,103 @@
       "id": "link05-validate",
       "title": "(−) 붙여넣기 검증: 잘못된 형식·같은 줄 중복 → 줄별 오류, 제출 비활성",
       "status": "pass",
-      "ms": 79
+      "ms": 89
     },
     {
       "id": "link05-create",
       "title": "링크 만들고 2명 발급(메일 체크는 기본 OFF → 켬) → 발급 현황으로 이동",
       "status": "pass",
-      "ms": 322,
+      "ms": 357,
       "note": {
-        "linkId": 43
+        "linkId": 44
       }
     },
     {
       "id": "link21-mail-two",
       "title": "두 사람 모두 발급 메일을 받는다(주소가 서로 다름)",
       "status": "pass",
-      "ms": 16
+      "ms": 20
     },
     {
       "id": "link08-sample",
       "title": "CSV 양식 내려받기: 파일명·BOM·헤더",
       "status": "pass",
-      "ms": 102
+      "ms": 118
     },
     {
       "id": "link08-preview",
       "title": "CSV 파일 선택: 미리보기·필수 값 없음 건너뜀·메일 기본 OFF",
       "status": "pass",
-      "ms": 45
+      "ms": 49
     },
     {
       "id": "link08-submit",
-      "title": "CSV 3건 발급 → 성공 2·실패 1(서버 형식 검사), 같은 이메일 재발급은 허용",
+      "title": "CSV 3건 발급 → 성공 1·실패 2(서버 형식 검사 + 이미 받은 이메일은 건너뜀)",
       "status": "pass",
-      "ms": 111
+      "ms": 107
     },
     {
       "id": "link08-rownum",
-      "title": "(−) 실패 행 번호가 미리보기의 # (3행)과 같아야 함",
+      "title": "(−) 실패 행 번호가 미리보기의 # (3행, 4행)과 같아야 함",
       "status": "pass",
-      "ms": 1
+      "ms": 2
     },
     {
       "id": "link08-tab",
       "title": "시트에서 복사한 탭 구분 표도 열을 맞춰 읽는다(미리보기만)",
       "status": "pass",
-      "ms": 17
+      "ms": 20
     },
     {
       "id": "link07-nomail",
       "title": "한 명 발급, 메일 끔 → 링크 발급 문구, 메일이 가지 않음",
       "status": "pass",
-      "ms": 5123
+      "ms": 5165
     },
     {
       "id": "link09-copy",
       "title": "발급 현황: 복사 → 복사됨, 클립보드에 주소",
       "status": "pass",
-      "ms": 412
+      "ms": 433
     },
     {
       "id": "link09-dup",
-      "title": "같은 이메일이 두 줄(서로 다른 주소)로 있다 — 현재 허용",
+      "title": "같은 이메일은 한 링크에 한 주소뿐: a는 한 줄, 전체 4명(a, b, c, d)",
       "status": "pass",
-      "ms": 12
+      "ms": 18
+    },
+    {
+      "id": "link07-dup-one",
+      "title": "(−) 한 명 발급에 이미 받은 이메일(대소문자·공백 달라도) → 409 \"이미 수신자로 등록된 이메일이에요.\"",
+      "status": "pass",
+      "ms": 218
+    },
+    {
+      "id": "link07-dup-revoked",
+      "title": "(−) 비활성화한 수신자의 이메일도 중복: 409, \"다시 사용\" 안내",
+      "status": "pass",
+      "ms": 62
     },
     {
       "id": "link09-delete",
       "title": "수신자 삭제: 확인 대화상자 → 영구 삭제 → 그 주소는 404",
       "status": "pass",
-      "ms": 112
+      "ms": 220
+    },
+    {
+      "id": "link07-after-delete",
+      "title": "지운 수신자의 이메일은 다시 발급할 수 있다(새 주소)",
+      "status": "pass",
+      "ms": 16
     },
     {
       "id": "link19-open",
       "title": "수신자 a가 메일 주소로 받기 → 원본 링크 열기 주소가 외부 URL",
       "status": "pass",
-      "ms": 511
+      "ms": 307
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T06:23:53.076Z",
+  "finished": "2026-12-19T11:02:28.208Z",
   "status": "pass"
 }

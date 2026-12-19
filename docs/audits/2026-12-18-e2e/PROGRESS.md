@@ -149,10 +149,20 @@
 | F-5 | F36 | 채팅 규칙 '장내에서만'인데 서버는 퇴장 후에도 허용 | 중간 | 수정됨 — 퇴장 후 허용이 의도(3397339)라 문구를 맞춤. F36 기대값을 새 문구로 바꿔 재실행 | #82 |
 | F-6 | F38 | 얼굴 서비스 장애(503)를 게이트가 404로 받아 자동 꺼짐·경고 없음, 2초마다 시도 기록 | 중간 | 수정됨 | #83 |
 
-## 남은 일 (사용자 확인 필요)
+## 후속 결정과 처리 (2026-12-19)
 
-- A-2: 백엔드가 실제 클라이언트 IP를 못 봄(앞단 프록시 192.168.0.3 + `FORWARD_HEADERS_STRATEGY`). 로그인 잠금이 계정 전체에 걸린다.
-- 위치 제한(ENFORCE)에서 위치 권한을 거부하면 통과되는 현재 동작을 막을지.
-- 개인정보처리방침(`/privacy`) 내용이 2026-09-16 기준 — 활동 로그·내보내기·초대장 반영 검토. 지금은 noindex.
-- 로그가 개발자 전용이 되면서 F02·F39에서 '요청 로그의 비밀번호 가림' 확인을 못 함 — 테스트 계정을 스테이지 `PLINK_DEVELOPER_EMAILS`에 넣으면 되살릴 수 있다.
-- 정하지 않은 동작: 같은 이메일 중복 게스트/수신자 허용, 초대장에서 만든 입장 이벤트가 테스트 이벤트가 아님, 되살린 입장권은 메일 없음.
+- 위치 제한(ENFORCE)에서 위치를 못 얻으면 QR을 열지 않는다 → #86, F26 통과(14/14).
+- 링크 수신자·초대장 게스트의 중복 이메일 거부(일괄은 그 행만 건너뜀) → #86, F08·F12·F15 통과.
+- 초대장에서 되살린 입장권에 메일 → #86, F16 통과.
+- 초대장 내용으로 이벤트 만들기 전에 확인 창 → #86, F16 통과.
+- 스테이지 백엔드는 127.0.0.1에서만 받는다 → #85 (배포 후 F18 통과, WebSocket 포함).
+- 개인정보처리방침은 사용자가 직접 고친다(지금은 noindex).
+
+## 남은 일
+
+- **A-2 실제 접속 IP — 사용자가 192.168.0.3 nginx를 바꾸는 중.** 확인 결과 nginx는 X-Forwarded-For를 붙이지 않고, 클라이언트가 보낸 값을 그대로 넘긴다. 그래서 순서가 중요하다:
+  1. 사용자: passlink-stage server 블록에 `proxy_set_header X-Forwarded-For $remote_addr;` `X-Real-IP $remote_addr;` `X-Forwarded-Proto $scheme;` ($proxy_add_x_forwarded_for 아님 — 첫 홉이라 클라이언트 값을 버려야 함)
+  2. 확인: activity_log REQUEST의 detail.forwardedFor가 `<공인 IP>, 192.168.0.3` 모양인지(IP는 출력하지 말고 모양만), 가짜 X-Forwarded-For를 보낸 요청이 덮어써지는지.
+  3. 그다음에만 `.stage/.env`에 `FORWARD_HEADERS_STRATEGY=NATIVE`, `server.tomcat.remoteip.internal-proxies=127\.0\.0\.1|192\.168\.0\.3`, `plink.admin.max-failures-per-client`·`plink.links.max-failures-per-client`를 0에서 기본값으로 되돌림 → 스테이지 재시작 → F00 F01 F02 F40 재실행.
+  - nginx를 바꾸기 전에 NATIVE를 켜면 누구나 X-Forwarded-For로 주소를 바꿔 잠금을 피할 수 있다. 하지 말 것.
+- 로그가 개발자 전용이 되면서 '요청 로그의 비밀번호 가림'은 테스트 계정으로 확인 못 함 — 테스트 계정을 스테이지 `PLINK_DEVELOPER_EMAILS`에 넣으면 되살릴 수 있다.
