@@ -23,9 +23,15 @@ export const mailFor = tag => `taijun+${tag}@localhost.localdomain`;
 export const RUN = process.env.E2E_RUN || new Date().toISOString().slice(5, 16).replace(/[-T:]/g, '');
 
 // ---------- shared state between flows (ids, tokens) ----------
-const stateFile = DIR.state + 'state.json';
-export function state() { return existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : {}; }
-export function remember(key, value) { const s = state(); s[key] = value; writeFileSync(stateFile, JSON.stringify(s, null, 2)); }
+// One file per group (e2e/.state/<group>.json), so groups running at the same time never
+// overwrite each other. Ids of stage data must come from here, never be typed in.
+export function state(group = 'state') {
+  const f = `${DIR.state}${group}.json`;
+  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {};
+}
+export function remember(key, value, group = 'state') {
+  const s = state(group); s[key] = value; writeFileSync(`${DIR.state}${group}.json`, JSON.stringify(s, null, 2));
+}
 
 // ---------- browser ----------
 let browser;
@@ -169,6 +175,36 @@ export function logErrorsSince(offset) {
 }
 
 // ---------- fake camera ----------
+/**
+ * Replaces getUserMedia in every page of the context with a canvas stream, so a test can
+ * show any QR at any moment with showQr(page, text). The scanner's own jsQR path still runs.
+ */
+export async function fakeCamera(ctx) {
+  await ctx.addInitScript(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640; canvas.height = 480;
+    const g = canvas.getContext('2d');
+    const blank = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 480); };
+    blank();
+    let img = null;
+    setInterval(() => { blank(); if (img) g.drawImage(img, 80, 0, 480, 480); }, 50);
+    window.__showQr = url => new Promise(res => { const i = new Image(); i.onload = () => { img = i; res(true); }; i.src = url; });
+    window.__hideQr = () => { img = null; };
+    const fake = async () => canvas.captureStream(30);
+    if (navigator.mediaDevices) {
+      navigator.mediaDevices.getUserMedia = fake;
+      navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'fake', label: 'fake', groupId: 'f' }];
+    }
+  });
+}
+/** Shows a QR code for the text on a fakeCamera page (dark modules on white). */
+export async function showQr(page, text) {
+  const QR = (await import('../frontend/node_modules/qrcode/lib/index.js')).default;
+  const url = await QR.toDataURL(text, { width: 480, margin: 4 });
+  await page.evaluate(u => window.__showQr(u), url);
+}
+export async function hideQr(page) { await page.evaluate(() => window.__hideQr()); }
+
 /** A y4m clip showing a QR code for the text, for Chrome's fake camera. */
 export async function qrClip(name, text) {
   const QR = (await import('../frontend/node_modules/qrcode/lib/index.js')).default;
