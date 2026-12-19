@@ -60,7 +60,7 @@ async function send(url: string, row: ArtworkRequest | undefined, action: string
   if (!response.ok) {
     if (response.status === 403) throw new Error('인증이 만료되었거나 권한이 없습니다. 다시 로그인하거나 패스키로 링크를 열어 주세요.');
     const body = await response.json().catch(() => ({}));
-    throw new Error(body.detail || body.message || (response.status === 409 ? '상태가 변경되었거나 지금 처리할 수 없는 요청입니다. 최신 상태를 확인해 주세요.' : '요청을 처리하지 못했습니다. 입력 내용을 확인해 주세요.'));
+    throw new Error(body.error || body.detail || body.message || (response.status === 409 ? '상태가 변경되었거나 지금 처리할 수 없는 요청입니다. 최신 상태를 확인해 주세요.' : '요청을 처리하지 못했습니다. 입력 내용을 확인해 주세요.'));
   }
   return response.json() as Promise<RecipientRequest>;
 }
