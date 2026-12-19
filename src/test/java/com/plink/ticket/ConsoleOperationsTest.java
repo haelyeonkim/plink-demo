@@ -47,7 +47,22 @@ class ConsoleOperationsTest {
 
     private long newSession() {
         return sessions.insert("콘솔 테스트 " + Secrets.randomAlnum(6), null,
-            Timestamp.from(Instant.now().plus(5, ChronoUnit.HOURS)), null);
+            Timestamp.from(Instant.now().plus(5, ChronoUnit.HOURS)), null, "local:" + ORGANISER);
+    }
+
+    private static final long ORGANISER = 4242;
+
+    /** The account the events here belong to: a ticket organiser, not an owner. */
+    private static org.springframework.security.core.Authentication organiser() {
+        com.plink.account.AdminAccount account = new com.plink.account.AdminAccount();
+        account.id = ORGANISER;
+        account.email = "organiser@example.com";
+        account.passwordHash = "unused";
+        account.canTickets = true;
+        com.plink.account.AdminPrincipal principal = new com.plink.account.AdminPrincipal(account);
+        return org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
+            principal, null, principal.authorities().stream()
+                .map(org.springframework.security.core.authority.SimpleGrantedAuthority::new).toList());
     }
 
     @SuppressWarnings("unchecked")
@@ -299,7 +314,7 @@ class ConsoleOperationsTest {
         tickets.issue(sessionId, "tester01@example.com", "A-1", null, null);
         assertEquals("t***@example.com",
             rows(adminController.listTickets(sessionId, 0, 50, null, "ALL")).get(0).get("issuedToEmail"));
-        assertEquals(false, adminController.listSessions().stream()
+        assertEquals(false, adminController.listSessions(organiser()).stream()
             .filter(row -> ((Number) row.get("id")).longValue() == sessionId).findFirst().orElseThrow()
             .get("testEvent"));
 
@@ -385,14 +400,14 @@ class ConsoleOperationsTest {
         jdbc.update("UPDATE ticket SET status = 'BOUND', holder_id = ?, holder_email = ? WHERE id = ?",
             holderFor("one@example.com"), "one@example.com", one);
         jdbc.update("UPDATE ticket_presence SET state = 'INSIDE' WHERE ticket_id = ?", one);
-        Map<String, Object> row = adminController.listSessions().stream()
+        Map<String, Object> row = adminController.listSessions(organiser()).stream()
             .filter(r -> ((Number) r.get("id")).longValue() == sessionId).findFirst().orElseThrow();
         assertEquals(2L, row.get("ticketCount"));
         assertEquals(1L, row.get("boundCount"));
         assertEquals(1L, row.get("insideCount"));
         // An event with no tickets still says so, rather than leaving the counts out.
         long empty = newSession();
-        Map<String, Object> none = adminController.listSessions().stream()
+        Map<String, Object> none = adminController.listSessions(organiser()).stream()
             .filter(r -> ((Number) r.get("id")).longValue() == empty).findFirst().orElseThrow();
         assertEquals(0L, none.get("insideCount"));
     }

@@ -51,6 +51,7 @@ public class EventSessionRepository {
         s.dayCloseExit = rs.getBoolean("day_close_exit");
         s.dayCloseHour = rs.getInt("day_close_hour");
         s.inviteStatus = rs.getString("invite_status");
+        s.ownerSub = rs.getString("owner_sub");
         return s;
     };
 
@@ -72,16 +73,28 @@ public class EventSessionRepository {
         return jdbc.query("SELECT * FROM event_session ORDER BY starts_at DESC", MAPPER);
     }
 
+    /** The events one account made, newest first. */
+    public List<EventSession> findByOwner(String ownerSub) {
+        return jdbc.query("SELECT * FROM event_session WHERE owner_sub = ? ORDER BY starts_at DESC", MAPPER, ownerSub);
+    }
+
+    /** An event nobody owns: only owner accounts manage it. Consoles use the five-argument form. */
     public long insert(String name, String venue, Timestamp startsAt, Timestamp gateOpensAt) {
+        return insert(name, venue, startsAt, gateOpensAt, null);
+    }
+
+    /** @param ownerSub the subject of the account making it, which alone (with the owners) manages it */
+    public long insert(String name, String venue, Timestamp startsAt, Timestamp gateOpensAt, String ownerSub) {
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             PreparedStatement ps = connection.prepareStatement(
-                "INSERT INTO event_session (name, venue, starts_at, gate_opens_at) VALUES (?, ?, ?, ?)",
+                "INSERT INTO event_session (name, venue, starts_at, gate_opens_at, owner_sub) VALUES (?, ?, ?, ?, ?)",
                 new String[] { "id" });
             ps.setString(1, name);
             ps.setString(2, venue);
             ps.setTimestamp(3, startsAt);
             ps.setTimestamp(4, gateOpensAt);
+            ps.setString(5, ownerSub);
             return ps;
         }, keys);
         return keys.getKey().longValue();

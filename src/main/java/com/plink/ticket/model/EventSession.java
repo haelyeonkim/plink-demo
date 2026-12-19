@@ -5,6 +5,11 @@ import java.sql.Timestamp;
 public class EventSession {
     public long id;
     public String name, venue, reentryMode, unmatchedExit;
+    /**
+     * The account that made it, as {@code CurrentUser.subject}: only that account's console
+     * lists and opens it, and owner accounts. Null is an event nobody owns but the owners.
+     */
+    public String ownerSub;
     public Timestamp startsAt, gateOpensAt;
     public int reentryMax, reentryGraceMinutes, reentryCooldownSeconds, autoExitAfterMinutes;
     /** Whether the event admits by face at all; when off, tickets do not mention it. */

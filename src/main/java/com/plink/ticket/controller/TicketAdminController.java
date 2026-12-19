@@ -65,6 +65,7 @@ public class TicketAdminController {
     private final com.plink.ticket.repository.FaceRepository faceRows;
     private final com.plink.ticket.schedule.ScheduleService schedule;
     private final RevenueService revenue;
+    private final com.plink.ticket.service.EventAccess eventAccess;
 
     public TicketAdminController(EventSessionRepository sessions, TicketRepository tickets, GateRepository gates,
             AdmissionRepository admissions, TicketService ticketService, GateAuthService gateAuth,
@@ -82,7 +83,8 @@ public class TicketAdminController {
             com.plink.ticket.venue.VenueService venue,
             com.plink.ticket.repository.FaceRepository faceRows,
             com.plink.ticket.schedule.ScheduleService schedule,
-            RevenueService revenue) {
+            RevenueService revenue, com.plink.ticket.service.EventAccess eventAccess) {
+        this.eventAccess = eventAccess;
         this.revenue = revenue;
         this.schedule = schedule;
         this.faceRows = faceRows;
@@ -110,14 +112,15 @@ public class TicketAdminController {
         this.snapshots = snapshots;
     }
 
+    /** The caller's own events; every event for an owner account. */
     @GetMapping("/sessions")
-    public List<Map<String, Object>> listSessions() {
+    public List<Map<String, Object>> listSessions(Authentication user) {
         // Issued, registered and inside for every event, counted together rather than one
         // event at a time.
         Map<Long, TicketRepository.ListCounts> counts = tickets.listCounts();
         TicketRepository.ListCounts none = new TicketRepository.ListCounts(0, 0, 0);
         List<Map<String, Object>> result = new ArrayList<>();
-        for (EventSession session : sessions.findAll()) {
+        for (EventSession session : eventAccess.visible(actor(user))) {
             Map<String, Object> row = describe(session);
             TicketRepository.ListCounts count = counts.getOrDefault(session.id, none);
             row.put("ticketCount", count.issued());
@@ -128,15 +131,22 @@ public class TicketAdminController {
         return result;
     }
 
+    /** A new event, the caller's own. */
     @PostMapping("/sessions")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> createSession(@RequestBody Map<String, String> body) {
+    public Map<String, Object> createSession(@RequestBody Map<String, String> body, Authentication user) {
+        String owner = actor(user).subject();
         String name = required(body.get("name"), "이벤트 이름을 입력해 주세요.");
         Timestamp startsAt = timestamp(body.get("startsAt"), "시작 시각을 ISO 형식으로 입력해 주세요.");
         Timestamp gateOpensAt = body.get("gateOpensAt") == null ? null
             : timestamp(body.get("gateOpensAt"), "개찰 시각을 ISO 형식으로 입력해 주세요.");
-        long id = sessions.insert(name, body.get("venue"), startsAt, gateOpensAt);
+        long id = sessions.insert(name, body.get("venue"), startsAt, gateOpensAt, owner);
         return describe(ticketService.requireSession(id));
+    }
+
+    private static com.plink.ticket.service.EventAccess.Actor actor(Authentication user) {
+        return com.plink.ticket.service.EventAccess.Actor.of(user)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
     /**

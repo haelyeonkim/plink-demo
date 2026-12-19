@@ -434,6 +434,56 @@ class InvitationTest {
         assertEquals("REVOKED", jdbc.queryForObject("SELECT status FROM ticket WHERE id = ?", String.class, ticketId));
     }
 
+    /**
+     * An invitation issues tickets only into an event its owner may manage: one they made,
+     * or the one it makes for them - never another account's.
+     */
+    @Test void ticketsGoOnlyIntoTheOwnersOwnEvents() throws Exception {
+        String mine = "own-events-" + System.nanoTime() + "@example.com";
+        String theirs = "other-events-" + System.nanoTime() + "@example.com";
+        accounts.create(mine, PASSWORD, null, true, true, false);
+        accounts.create(theirs, PASSWORD, null, true, true, false);
+        MockHttpSession organiser = signedIn(mine), other = signedIn(theirs);
+        String event = "{\"name\":\"남의 행사\",\"startsAt\":\"" + future(5) + "\"}";
+        long othersEvent = json(mvc.perform(post("/api/admin/sessions").session(other).with(csrf())
+                .contentType("application/json").content(event)).andExpect(status().isCreated())).get("id").asLong();
+        long ownEvent = json(mvc.perform(post("/api/admin/sessions").session(organiser).with(csrf())
+                .contentType("application/json").content(event)).andExpect(status().isCreated())).get("id").asLong();
+
+        long id = json(mvc.perform(post("/api/links/invitations").session(organiser).with(csrf())
+                .contentType("application/json").content("{\"eventTitle\":\"내 행사\",\"startsAt\":\"" + future(5) + "\"}"))
+            .andExpect(status().isCreated())).get("id").asLong();
+        mvc.perform(post("/api/links/invitations/" + id + "/tickets").session(organiser).with(csrf())
+                .contentType("application/json").content("{\"sessionId\":" + othersEvent + "}"))
+            .andExpect(status().isNotFound());
+        assertEquals(null, invitations.owned(id, "local:" + repository.findByEmail(mine).orElseThrow().id).ticketSessionId);
+
+        // Their own is fine.
+        JsonNode run = json(mvc.perform(post("/api/links/invitations/" + id + "/tickets").session(organiser).with(csrf())
+                .contentType("application/json").content("{\"sessionId\":" + ownEvent + "}"))
+            .andExpect(status().isOk()));
+        assertEquals(ownEvent, run.get("sessionId").asLong());
+
+        // One made from the invitation is the invitation owner's.
+        long made = json(mvc.perform(post("/api/links/invitations").session(organiser).with(csrf())
+                .contentType("application/json").content("{\"eventTitle\":\"새 행사\",\"startsAt\":\"" + future(6) + "\"}"))
+            .andExpect(status().isCreated())).get("id").asLong();
+        long createdEvent = json(mvc.perform(post("/api/links/invitations/" + made + "/tickets").session(organiser).with(csrf())
+                .contentType("application/json").content("{\"createEvent\":true}"))
+            .andExpect(status().isOk())).get("sessionId").asLong();
+        assertEquals("local:" + repository.findByEmail(mine).orElseThrow().id,
+            jdbc.queryForObject("SELECT owner_sub FROM event_session WHERE id = ?", String.class, createdEvent));
+        mvc.perform(get("/api/admin/sessions/" + createdEvent + "/tickets").session(other))
+            .andExpect(status().isNotFound());
+
+        // An invitation already pointing at another account's event (attached before events
+        // had owners) issues nothing there.
+        jdbc.update("UPDATE invitation SET ticket_session_id = ? WHERE id = ?", othersEvent, made);
+        mvc.perform(post("/api/links/invitations/" + made + "/tickets").session(organiser).with(csrf())
+                .contentType("application/json").content("{}"))
+            .andExpect(status().isNotFound());
+    }
+
     @Test void issuingTicketsTakesTheTicketScope() throws Exception {
         String email = "links-only-" + System.nanoTime() + "@example.com";
         accounts.create(email, PASSWORD, null, true, false, false);

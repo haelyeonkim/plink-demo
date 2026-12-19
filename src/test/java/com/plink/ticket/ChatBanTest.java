@@ -247,6 +247,9 @@ class ChatBanTest {
         assertFalse(repo.banned(sessionId, a.ticketId()));
 
         MockHttpSession organiser = signIn("ban-organiser@example.com", true);
+        // The event is theirs: only its own account reaches it.
+        jdbc.update("UPDATE event_session SET owner_sub = ? WHERE id = ?",
+            "local:" + accountRows.findByEmail("ban-organiser@example.com").orElseThrow().id, sessionId);
         mvc.perform(post("/api/admin/sessions/" + sessionId + "/chat/ban").session(organiser).with(csrf())
                 .contentType("application/json").content(ban))
             .andExpect(status().isOk())
