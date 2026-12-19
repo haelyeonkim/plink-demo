@@ -182,6 +182,32 @@ class TicketClaimTest {
             .andExpect(jsonPath("$.direction").value("IN"));
     }
 
+    /**
+     * How busy the venue is goes, like the live socket that pushes it, only to the browser
+     * that answered a registered ticket's passkey: a forwarded link reads nothing.
+     */
+    @Test void crowdingWaitsForThePasskeyOnARegisteredTicket(
+            @Autowired com.plink.ticket.repository.TicketRepository ticketRows,
+            @Autowired com.plink.ticket.service.TicketPasskeyService passkeys) throws Exception {
+        long ticketId = tickets.resolve(sessionId, token).ticket.id;
+        long holderId = holders.findByEmail("holder@example.com").map(h -> h.id)
+            .orElseGet(() -> holders.create("holder@example.com", tickets.userHandleFor("holder@example.com")));
+        ticketRows.bind(ticketId, holderId, "holder@example.com");
+
+        mvc.perform(get(path() + "/crowding").header("User-Agent", PHONE))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.zones").doesNotExist());
+        mvc.perform(get(path() + "/crowding").header("User-Agent", PHONE).session(new MockHttpSession()))
+            .andExpect(status().isForbidden());
+
+        // The holder's page, once its passkey has answered, still reads it.
+        MockHttpSession proven = new MockHttpSession();
+        passkeys.markViewer(proven, ticketRows.findById(ticketId).orElseThrow());
+        mvc.perform(get(path() + "/crowding").header("User-Agent", PHONE).session(proven))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.zones").isArray());
+    }
+
     /** Recovering onto a new phone ends what the old phone could see, at once. */
     @Test void aRebindEndsTheOldPhonesView(
             @Autowired com.plink.ticket.repository.TicketRepository ticketRows,
