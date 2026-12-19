@@ -69,9 +69,11 @@ start() {
   else
     echo "==> Starting stage backend on :$BACKEND_PORT ..."
     # Only the server itself goes to the background, so $! is its pid and nothing is
-    # left holding this script's output open.
+    # left holding this script's output open. It listens on loopback only: every request
+    # reaches it through the frontend server on this host, and a backend open to the LAN
+    # would let any machine there claim whatever X-Forwarded-For it likes.
     ( cd "$STAGE_DIR" || exit 1
-      nohup java -jar app.jar --server.port="$BACKEND_PORT" >> logs/backend.log 2>&1 < /dev/null &
+      nohup java -jar app.jar --server.address=127.0.0.1 --server.port="$BACKEND_PORT" >> logs/backend.log 2>&1 < /dev/null &
       echo $! > "$STAGE_DIR/backend.pid" )
   fi
   if running "$STAGE_DIR/frontend.pid"; then
