@@ -160,7 +160,7 @@ export default function LinkCreate() {
         </div>}
         <div className="field form-wide">
           <label htmlFor="title">제목 <span className="form-optional">선택</span></label>
-          <input id="title" name="title" placeholder="예: Q3 브랜드 리뉴얼 제안서" />
+          <input id="title" name="title" maxLength={50} placeholder="예: Q3 브랜드 리뉴얼 제안서" />
         </div>
         <div className="field">
           <label htmlFor="maxViews">최대 열람 <span className="form-optional">선택</span></label>

@@ -149,7 +149,17 @@ export default function BulkImport({ fields, sampleName, notifyLabel, onSubmit, 
   async function submit() {
     setBusy(true); setError(''); setResult(null);
     try {
-      setResult(await onSubmit(rows.filter((_, index) => problems[index] === null), notify));
+      // Rows set aside are not sent, so the server numbers what it got; its row numbers
+      // are turned back into the preview's #, which is the one the operator fixes.
+      const sent = rows.flatMap((_, index) => (problems[index] === null ? [index] : []));
+      const outcome = await onSubmit(sent.map(index => rows[index]), notify);
+      setResult({
+        ...outcome,
+        results: (outcome.results ?? []).map(row => {
+          const index = sent[row.row - 1];
+          return index === undefined ? row : { ...row, row: index + 1 };
+        }),
+      });
       setText('');
       if (file.current) file.current.value = '';
     } catch (err) {

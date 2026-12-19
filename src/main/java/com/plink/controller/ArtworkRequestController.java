@@ -14,15 +14,21 @@ import java.util.*;
 public class ArtworkRequestController {
     private final ArtworkRequestService requests;
     private final ArtworkRequestInbox inbox;
-    public ArtworkRequestController(ArtworkRequestService requests, ArtworkRequestInbox inbox) { this.requests = requests; this.inbox = inbox; }
+    private final RecipientSlug slugs;
+    public ArtworkRequestController(ArtworkRequestService requests, ArtworkRequestInbox inbox, RecipientSlug slugs) {
+        this.requests = requests; this.inbox = inbox; this.slugs = slugs;
+    }
 
     @GetMapping({"/api/links/s/{code}/artwork-requests", "/api/links/s/{slug}/{code}/artwork-requests"})
-    public ResponseEntity<List<Map<String, Object>>> mine(@PathVariable String code, HttpServletRequest request) {
+    public ResponseEntity<List<Map<String, Object>>> mine(@PathVariable(required = false) String slug,
+            @PathVariable String code, HttpServletRequest request) {
+        slugs.check(slug, code);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(requests.mineWithNotices(code, request.getSession(false)));
     }
     @PostMapping({"/api/links/s/{code}/artwork-requests/{artworkId}", "/api/links/s/{slug}/{code}/artwork-requests/{artworkId}"})
-    public Map<String, Object> act(@PathVariable String code, @PathVariable long artworkId,
-            @RequestBody ArtworkRequestService.Command command, HttpServletRequest request) {
+    public Map<String, Object> act(@PathVariable(required = false) String slug, @PathVariable String code,
+            @PathVariable long artworkId, @RequestBody ArtworkRequestService.Command command, HttpServletRequest request) {
+        slugs.check(slug, code);
         return requests.view(requests.recipient(code, artworkId, command, request.getSession(false)));
     }
     @GetMapping("/api/links/artwork-requests")

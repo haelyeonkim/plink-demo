@@ -374,4 +374,103 @@ class LinkRecipientTest {
             .andExpect(jsonPath("$.body.artworks[0].priceAmount").value("1000"))
             .andExpect(jsonPath("$.body.artworks[0].priceCurrency").value("USD"));
     }
+
+    @Test void everyEndpointUnderAnAddressRefusesAnotherAccountsSlug() throws Exception {
+        long linkId = createLink();
+        String code = issue(linkId, "slug-check@example.com", "slug").get("shortCode").asText();
+        String slug = repository.findByEmail(EMAIL).orElseThrow().slug;
+        String wrong = "/api/links/s/somebody-else/" + code;
+
+        // The same answer the address itself gives: not this link's address.
+        mvc.perform(get(wrong)).andExpect(status().isNotFound());
+        mvc.perform(post(wrong + "/passkey/options").with(csrf())
+                .contentType("application/json").content("{\"choice\":\"new\"}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(wrong + "/passkey/session").with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post(wrong + "/passkey/finish").with(csrf())
+                .contentType("application/json").content("{}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(wrong + "/artwork-requests")).andExpect(status().isNotFound());
+        mvc.perform(post(wrong + "/artwork-requests/1").with(csrf())
+                .contentType("application/json").content("{\"action\":\"INTEREST\",\"version\":0}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(wrong + "/artwork-status/events")).andExpect(status().isNotFound());
+
+        // The issuing account's slug and the bare code still start a ceremony.
+        mvc.perform(post("/api/links/s/" + slug + "/" + code + "/passkey/options").with(csrf())
+                .contentType("application/json").content("{\"choice\":\"new\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/links/s/" + code + "/passkey/options").with(csrf())
+                .contentType("application/json").content("{\"choice\":\"new\"}"))
+            .andExpect(status().isOk());
+        // Without a passkey session the request list is refused, but not as a missing address.
+        int right = mvc.perform(get("/api/links/s/" + slug + "/" + code + "/artwork-requests"))
+            .andReturn().getResponse().getStatus();
+        int bare = mvc.perform(get("/api/links/s/" + code + "/artwork-requests"))
+            .andReturn().getResponse().getStatus();
+        assertNotEquals(404, right);
+        assertEquals(bare, right, "slug가 맞으면 slug 없는 주소와 같은 답이어야 합니다");
+    }
+
+    @Test void aMalformedAddressIsToldApartFromAnEmptyOne() throws Exception {
+        long linkId = createLink();
+        mvc.perform(post("/api/links/" + linkId + "/recipients").session(session).with(csrf())
+                .contentType("application/json").content("{\"email\":\"  \"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error").value("수신자 이메일을 입력해 주세요."));
+        for (String malformed : new String[] { "not-an-email", "a@b", "a@b.", "a@@b.com", "a b@c.com", "@b.com" }) {
+            mvc.perform(post("/api/links/" + linkId + "/recipients").session(session).with(csrf())
+                    .contentType("application/json").content("{\"email\":\"" + malformed + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("수신자 이메일 형식을 확인해 주세요."));
+        }
+        // The bulk upload reports the same reason per row.
+        mvc.perform(post("/api/links/" + linkId + "/recipients/bulk").session(session).with(csrf())
+                .contentType("application/json")
+                .content("{\"notify\":false,\"rows\":[{\"email\":\"ok@example.com\"},{\"email\":\"a@b\"}]}"))
+            .andExpect(jsonPath("$.issued").value(1))
+            .andExpect(jsonPath("$.results[1].row").value(2))
+            .andExpect(jsonPath("$.results[1].error").value("수신자 이메일 형식을 확인해 주세요."));
+        // Test addresses on a dotted local domain still go through.
+        issue(linkId, "tester@localhost.localdomain", "로컬");
+    }
+
+    @Test void anArtworkSelectionLinkKeepsItsSnapshotWhileItsSettingsChange() throws Exception {
+        mvc.perform(post("/api/contents").session(session).with(csrf())
+                .contentType("application/json")
+                .content("{\"title\":\"설정 원본\",\"body\":{\"artworks\":[{\"title\":\"설정 작품\",\"artist\":\"작가\"}]}}"))
+            .andExpect(status().isCreated());
+        long artworkId = 0;
+        for (JsonNode row : json(mvc.perform(get("/api/contents/artworks").session(session))
+                .andReturn().getResponse().getContentAsString())) {
+            if ("설정 작품".equals(row.get("title").asString())) artworkId = row.get("id").asLong();
+        }
+        assertTrue(artworkId > 0);
+        JsonNode link = json(mvc.perform(post("/api/links/artworks").session(session).with(csrf())
+                .contentType("application/json").content("{\"artworkIds\":[" + artworkId + "]}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        long linkId = link.get("id").asLong();
+        long snapshot = link.get("contentId").asLong();
+
+        mvc.perform(get("/api/links/" + linkId).session(session))
+            .andExpect(jsonPath("$.contentKind").value("SELECTION"));
+        // What the console sends for such a link: everything but the destination.
+        mvc.perform(put("/api/links/" + linkId).session(session).with(csrf())
+                .contentType("application/json").content("{\"title\":\"바뀐 제목\",\"maxViews\":3}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.maxViews").value(3))
+            .andExpect(jsonPath("$.contentId").value(snapshot));
+        // Moving it off its own snapshot is refused.
+        long other = json(mvc.perform(post("/api/contents").session(session).with(csrf())
+                .contentType("application/json").content("{\"title\":\"다른 콘텐츠\",\"body\":{}}"))
+            .andReturn().getResponse().getContentAsString()).get("id").asLong();
+        mvc.perform(put("/api/links/" + linkId).session(session).with(csrf())
+                .contentType("application/json").content("{\"contentId\":" + other + "}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/links/" + linkId).session(session).with(csrf())
+                .contentType("application/json").content("{\"originalUrl\":\"https://example.com\"}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/links/" + linkId).session(session))
+            .andExpect(jsonPath("$.contentId").value(snapshot));
+    }
 }

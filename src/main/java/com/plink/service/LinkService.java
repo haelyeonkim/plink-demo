@@ -157,10 +157,13 @@ public class LinkService {
      */
     public LinkRecipient issue(long linkId, String email, String label) {
         String address = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
-        if (address.isEmpty() || address.length() > 255
-                || address.indexOf('@') < 1 || address.indexOf('@') != address.lastIndexOf('@')
-                || address.endsWith("@") || address.contains(" ")) {
+        if (address.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "수신자 이메일을 입력해 주세요.");
+        }
+        // The same rule the link form and the ticket sign-in apply: one @, a dot in the
+        // domain, no spaces. An empty cell and a typo are told apart.
+        if (address.length() > 255 || !address.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "수신자 이메일 형식을 확인해 주세요.");
         }
         // An expired link opens for nobody: an address issued on it would reach a dead end.
         if (linkRepository.findById(linkId).map(ProtectedLink::isExpired).orElse(false)) {
