@@ -1,0 +1,147 @@
+{
+  "id": "F09",
+  "title": "작품 선택 링크→작품 요청→인박스",
+  "run": "1219062239xw",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:22:39.563Z",
+  "steps": [
+    {
+      "id": "cont04-price",
+      "title": "직접 작성: 금액 표시(USD+환율) 미리보기, 가격 문의 작품 추가",
+      "status": "pass",
+      "ms": 1521
+    },
+    {
+      "id": "cont04-invalid",
+      "title": "(−) 잘못된 금액은 저장 때 서버 사유로 거절된다",
+      "status": "pass",
+      "ms": 811
+    },
+    {
+      "id": "cont03-save",
+      "title": "두 작품 콘텐츠 저장",
+      "status": "pass",
+      "ms": 1457,
+      "note": {
+        "contentId": 15
+      }
+    },
+    {
+      "id": "link04-create",
+      "title": "작품 선택 링크: 두 작품을 고르고 만들기",
+      "status": "pass",
+      "ms": 214,
+      "note": {
+        "linkId": 42
+      }
+    },
+    {
+      "id": "cont09-hidden",
+      "title": "스냅샷(SELECTION) 콘텐츠는 콘텐츠 목록에 나오지 않는다",
+      "status": "pass",
+      "ms": 50
+    },
+    {
+      "id": "issue",
+      "title": "수신자 A·B 발급(메일 없음)",
+      "status": "pass",
+      "ms": 22
+    },
+    {
+      "id": "link20-open",
+      "title": "A가 받기 → 두 작품, 미판매 배지, 가격, 요청 버튼",
+      "status": "pass",
+      "ms": 309
+    },
+    {
+      "id": "art01-a",
+      "title": "A: 관심 있음 → 홀딩 요청(승인 대기)",
+      "status": "pass",
+      "ms": 206
+    },
+    {
+      "id": "art01-b",
+      "title": "B: 홀딩 요청 + 구매 의사 전달",
+      "status": "pass",
+      "ms": 482
+    },
+    {
+      "id": "art02-inbox",
+      "title": "인박스(전달 링크 필터): 집계 홀딩 요청 1·구매의사 1·전체 반응 2, 행 2개",
+      "status": "pass",
+      "ms": 183
+    },
+    {
+      "id": "art02-search",
+      "title": "검색(이메일)과 상태 버튼 필터",
+      "status": "pass",
+      "ms": 1773
+    },
+    {
+      "id": "art04-work",
+      "title": "담당 / 메모: 상담 중·담당자 저장 → 행에 반영",
+      "status": "pass",
+      "ms": 743
+    },
+    {
+      "id": "art03-approve",
+      "title": "B 홀딩 승인(종료 시각 2일 뒤) → B 홀딩 확정, A 요청 종료",
+      "status": "pass",
+      "ms": 1699
+    },
+    {
+      "id": "art01-stale-error",
+      "title": "(−) A 화면이 늦게 갱신된 상태로 관심 해제 → 서버 사유(상태가 변경되었습니다…)가 보여야 함",
+      "status": "pass",
+      "ms": 36
+    },
+    {
+      "id": "art03-a-closed",
+      "title": "A 화면: 요청 종료 사유, 대기 배지, 홀딩 요청·구매 의사 비활성(20초 안)",
+      "status": "pass",
+      "ms": 27
+    },
+    {
+      "id": "art03-sell",
+      "title": "판매 확정 → B 판매 완료",
+      "status": "pass",
+      "ms": 1218
+    },
+    {
+      "id": "link20-sold-live",
+      "title": "A·B 화면: 판매 완료 배지가 새로고침 없이(SSE) 15초 안에 바뀜, B에 판매 취소 요청",
+      "status": "pass",
+      "ms": 9326
+    },
+    {
+      "id": "art05-history",
+      "title": "이력 패널: 수신자 이력과 관리자 처리 기록",
+      "status": "pass",
+      "ms": 354
+    },
+    {
+      "id": "art01-api-error",
+      "title": "(−) 판매된 작품에 홀딩 요청 API → 409와 서버 사유 본문",
+      "status": "pass",
+      "ms": 25,
+      "note": {
+        "server": "현재 홀딩 요청을 할 수 없는 작품입니다."
+      }
+    },
+    {
+      "id": "cont10-owner",
+      "title": "owner의 /admin/artworks에서 판매 완료로 보인다(읽기만)",
+      "status": "pass",
+      "ms": 482
+    },
+    {
+      "id": "link04-settings",
+      "title": "(−) 작품 선택 링크의 설정 저장 → 설정을 저장했어요가 나와야 함",
+      "status": "pass",
+      "ms": 30185
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:23:31.481Z",
+  "status": "pass"
+}

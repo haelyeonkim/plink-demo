@@ -1,0 +1,98 @@
+{
+  "id": "F20",
+  "title": "비활성화된 입장권과 게이트",
+  "run": "1219061446va",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:14:46.801Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트·겸용 게이트·입장권 준비, 휴대폰에서 등록 (TIX-11, TIX-23, GATE-01, GATE-03)",
+      "status": "pass",
+      "ms": 8678,
+      "note": {
+        "sessionId": 93,
+        "ref": "CEAJGOGB5WKI",
+        "gateId": "g-7xprbkzj"
+      }
+    },
+    {
+      "id": "revoke-open-qr",
+      "title": "보유자가 입장 QR을 띄운 상태에서 콘솔 상세 `비활성화`(확인 없음) → 알림 (TIX-17)",
+      "status": "pass",
+      "ms": 1529
+    },
+    {
+      "id": "gate-expired",
+      "title": "게이트가 그 화면을 읽으면 `거부 · 만료된 코드예요. 다시 인증해 주세요.` (−, §4-6)",
+      "status": "pass",
+      "ms": 139
+    },
+    {
+      "id": "holder-410",
+      "title": "보유자 화면은 다시 불러오면 `입장권을 열 수 없어요` + `사용할 수 없는 입장권이에요.`(410) (−, TIX-17, TIX-29)",
+      "status": "pass",
+      "ms": 94
+    },
+    {
+      "id": "console-revoked",
+      "title": "발급 현황에서 그 행이 `비활성` (TIX-14)",
+      "status": "pass",
+      "ms": 167
+    },
+    {
+      "id": "restore",
+      "title": "`다시 사용하기` → 같은 브라우저에서 패스키 없이 다시 열리고 입장 (TIX-17)",
+      "status": "pass",
+      "ms": 8408
+    },
+    {
+      "id": "offline-queue",
+      "title": "게이트가 서버에 닿지 않을 때(502) 퇴장을 읽으면 `오프라인 기록`, `오프라인 대기 1건` (GATE-09)",
+      "status": "pass",
+      "ms": 3102
+    },
+    {
+      "id": "offline-revoke-sync",
+      "title": "대기 중에 입장권을 비활성화하고 연결이 돌아오면 `오프라인 기록 1건이 장내 상태와 어긋나…` (−, GATE-09)",
+      "status": "pass",
+      "ms": 342,
+      "note": {
+        "reason": "사용할 수 없는 입장권이에요."
+      }
+    },
+    {
+      "id": "offline-reason",
+      "title": "충돌 사유가 `사용할 수 없는 입장권이에요.`(비활성) — `미등록`이 아님 (−, GATE-06, GATE-09)",
+      "status": "pass",
+      "ms": 0
+    },
+    {
+      "id": "anomalies",
+      "title": "`GET …/anomalies`의 offlineConflicts에 그 기록이 있음 (TIX-21)",
+      "status": "pass",
+      "ms": 19
+    },
+    {
+      "id": "still-inside",
+      "title": "비활성화는 장내에 있는 사람을 내보내지 않음 — 콘솔 상세 `장내` 유지 (TIX-17)",
+      "status": "pass",
+      "ms": 200
+    },
+    {
+      "id": "restore-409",
+      "title": "같은 주소로 새 입장권을 발급한 뒤 옛 입장권 `다시 사용하기` → 409 `사용 중인 입장권이 이미 있어요` (−, TIX-17)",
+      "status": "pass",
+      "ms": 282
+    },
+    {
+      "id": "revoked-api-scan",
+      "title": "비활성 입장권은 새 QR도 열 수 없음: 보유자 `/present` 410 (−, TIX-17)",
+      "status": "pass",
+      "ms": 16
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:15:10.167Z",
+  "status": "pass"
+}

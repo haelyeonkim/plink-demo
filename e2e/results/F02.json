@@ -1,0 +1,167 @@
+{
+  "id": "F02",
+  "title": "로그인 실패, 잠금, 로그아웃",
+  "run": "12190627078f",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:27:07.123Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "owner가 1회용 계정을 만든다 (링크 권한만)",
+      "status": "pass",
+      "ms": 616,
+      "note": {
+        "id": 19
+      }
+    },
+    {
+      "id": "google-off",
+      "title": "stage는 Google 로그인이 꺼져 있고 버튼이 없다 (ACC-03)",
+      "status": "pass",
+      "ms": 177
+    },
+    {
+      "id": "google-error",
+      "title": "/login?error=google-denied와 ?error=x 문구 (ACC-03)",
+      "status": "pass",
+      "ms": 105
+    },
+    {
+      "id": "wrong-password",
+      "title": "(−) 틀린 비밀번호는 401과 공통 문구",
+      "status": "pass",
+      "ms": 205
+    },
+    {
+      "id": "unknown-email",
+      "title": "(−) 없는 이메일도 같은 401 문구 (계정 존재를 드러내지 않음)",
+      "status": "pass",
+      "ms": 127
+    },
+    {
+      "id": "csrf-missing",
+      "title": "(−) CSRF 헤더 없는 로그인 POST는 403 (ACC-04)",
+      "status": "pass",
+      "ms": 46
+    },
+    {
+      "id": "lock-unknown",
+      "title": "(−) 없는 이메일로 5회 실패하면 6번째는 429 잠금 문구 (ACC-02)",
+      "status": "pass",
+      "ms": 653,
+      "note": {
+        "statuses": "401,401,401,401,401,429"
+      }
+    },
+    {
+      "id": "lock-right-password",
+      "title": "(−) 잠긴 1회용 계정은 맞는 비밀번호도 429로 거부",
+      "status": "pass",
+      "ms": 540
+    },
+    {
+      "id": "unauth-api",
+      "title": "(−) 로그인 없이 보호 API는 401 JSON 문구 (ACC-04)",
+      "status": "pass",
+      "ms": 7
+    },
+    {
+      "id": "guard-redirect",
+      "title": "(−) 로그아웃 상태에서 /admin/data/logs?q=x → /login?next=… (ACC-06)",
+      "status": "pass",
+      "ms": 132
+    },
+    {
+      "id": "csrf-rotated",
+      "title": "(−) 로그인 전에 받은 CSRF 토큰은 로그인 뒤 403 (ACC-01, ACC-04)",
+      "status": "pass",
+      "ms": 453
+    },
+    {
+      "id": "already-signed-in",
+      "title": "로그인한 채 /links/login을 열면 /links로 바로 간다",
+      "status": "pass",
+      "ms": 78
+    },
+    {
+      "id": "logout-desktop",
+      "title": "데스크톱 계정 메뉴 → 로그아웃 → 로그인 화면 (ACC-05)",
+      "status": "pass",
+      "ms": 173
+    },
+    {
+      "id": "next-evil",
+      "title": "(−) /links/login?next=//evil.example로 로그인 → /links (open redirect 방어)",
+      "status": "pass",
+      "ms": 226
+    },
+    {
+      "id": "next-backslash",
+      "title": "(−) ?next=/%5Cevil.example 도 /links",
+      "status": "pass",
+      "ms": 223
+    },
+    {
+      "id": "next-ok",
+      "title": "?next=/links/contents 는 그 화면으로 돌아간다",
+      "status": "pass",
+      "ms": 229
+    },
+    {
+      "id": "site-login",
+      "title": "/login(사이트)으로 로그인하면 /ticketmain에 도착 (ACC-01)",
+      "status": "pass",
+      "ms": 273
+    },
+    {
+      "id": "logout-api",
+      "title": "로그아웃 API는 204이고 이후 세션은 비어 있다 (ACC-05)",
+      "status": "pass",
+      "ms": 229
+    },
+    {
+      "id": "logout-mobile",
+      "title": "휴대폰 메뉴 → 로그아웃 → /tickets/login (ACC-05, ACC-10)",
+      "status": "pass",
+      "ms": 590
+    },
+    {
+      "id": "log-dev-only",
+      "title": "개발자가 아닌 owner에게 로그 API(로그·분류·저장한 보기)는 403이다 (DATA-03)",
+      "status": "pass",
+      "ms": 55,
+      "note": {
+        "/api/admin/data/logs": 403,
+        "/api/admin/data/categories": 403,
+        "/api/admin/data/views": 403
+      }
+    },
+    {
+      "id": "log-dev-only-ui",
+      "title": "로그 화면 주소를 직접 열면 개발자 전용 안내만 나오고 표는 없다",
+      "status": "pass",
+      "ms": 99
+    },
+    {
+      "id": "request-ids",
+      "title": "로그인 응답마다 X-Request-Id가 붙는다 (로그와 맞춰 볼 수 있게)",
+      "status": "pass",
+      "ms": 0
+    },
+    {
+      "id": "locked-chip",
+      "title": "잠긴 1회용 계정 행에 \"잠김\" 표시가 보인다 (ACC-21)",
+      "status": "pass",
+      "ms": 106
+    },
+    {
+      "id": "cleanup",
+      "title": "1회용 계정 삭제",
+      "status": "pass",
+      "ms": 26
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:27:13.105Z",
+  "status": "pass"
+}

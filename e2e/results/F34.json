@@ -1,0 +1,115 @@
+{
+  "id": "F34",
+  "title": "보유자 일행 초대",
+  "run": "1219061643qd",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:16:43.463Z",
+  "steps": [
+    {
+      "id": "event",
+      "title": "테스트 이벤트와 보유자 A",
+      "status": "pass",
+      "ms": 6181,
+      "note": {
+        "sid": 98,
+        "a": "UG4A5YM3HQH3"
+      }
+    },
+    {
+      "id": "settings",
+      "title": "콘솔 초대 설정: 모든 입장권 1명, 일행 모두에게 상태 공개 (GROUP-01)",
+      "status": "pass",
+      "ms": 298
+    },
+    {
+      "id": "invite-b",
+      "title": "A가 ?view=group에서 B 초대 → `[…] 초대 입장권이 도착했어요` 메일 (GROUP-04)",
+      "status": "pass",
+      "ms": 364,
+      "note": {
+        "pill": "등록 대기"
+      }
+    },
+    {
+      "id": "invite-full",
+      "title": "(−) 두 번째 초대는 인원 초과: 버튼 대신 `1명 모두 초대했어요`, API 409",
+      "status": "pass",
+      "ms": 16
+    },
+    {
+      "id": "resend",
+      "title": "초대 메일 다시 보내기 1회 → 같은 링크 메일 (GROUP-06)",
+      "status": "pass",
+      "ms": 1086
+    },
+    {
+      "id": "resend-429",
+      "title": "(−) 바로 또 다시 보내기 → 429 `조금 전에 다시 보냈어요. 10분 뒤에`",
+      "status": "pass",
+      "ms": 75
+    },
+    {
+      "id": "rename",
+      "title": "부를 이름 바꾸기 민지 → 지수 (GROUP-05)",
+      "status": "pass",
+      "ms": 168
+    },
+    {
+      "id": "b-claim",
+      "title": "B가 메일 링크로 열면 초대 환영 화면 → 등록 (GROUP-08)",
+      "status": "pass",
+      "ms": 5735,
+      "note": {
+        "hero": "t***@localhost.localdomain 님이 초대했어요[E2E] F34 1219061643qd에함께 가요일시12. 19. (토) 오후 4:00장소E2E 홀일행2명이 함께해요"
+      }
+    },
+    {
+      "id": "b-free",
+      "title": "초대 입장권은 0원 (REV-02)",
+      "status": "pass",
+      "ms": 11,
+      "note": {
+        "revenue": 10000,
+        "free": 1,
+        "invited": 1
+      }
+    },
+    {
+      "id": "a-sees-b",
+      "title": "A의 일행 화면에 B가 등록됨 → 콘솔 입장 처리 뒤 `입장` 상태 (GROUP-03)",
+      "status": "pass",
+      "ms": 178,
+      "note": {
+        "before": "미입장",
+        "after": "15:16 입장"
+      }
+    },
+    {
+      "id": "console-group",
+      "title": "콘솔 A 상세의 일행 블록과 입장권별 초대 인원 2명으로 변경 (GROUP-02)",
+      "status": "pass",
+      "ms": 221
+    },
+    {
+      "id": "cancel-c",
+      "title": "A가 C를 초대한 뒤 취소 → `[…] 초대가 취소되었어요` 메일 (GROUP-07)",
+      "status": "pass",
+      "ms": 660
+    },
+    {
+      "id": "c-link",
+      "title": "(−) 취소된 초대 링크는 열리지 않음 (404)",
+      "status": "pass",
+      "ms": 91
+    },
+    {
+      "id": "cancel-b",
+      "title": "(−) 등록을 마친 B의 초대는 취소할 수 없음 (409)",
+      "status": "pass",
+      "ms": 27
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:16:59.412Z",
+  "status": "pass"
+}

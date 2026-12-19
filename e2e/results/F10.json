@@ -1,0 +1,141 @@
+{
+  "id": "F10",
+  "title": "PDF·URL 콘텐츠 가져오기",
+  "run": "1219060946gr",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:09:46.103Z",
+  "steps": [
+    {
+      "id": "cont08-import",
+      "title": "PDF 가져오기(라벨 양식 2점) → 저장되고 편집 화면, 결과 확인 경고",
+      "status": "pass",
+      "ms": 323,
+      "note": {
+        "contentId": 10
+      }
+    },
+    {
+      "id": "cont08-parsed",
+      "title": "가져온 작품: 2점, 작가·제목·연도·재료, 규격 세로×가로×깊이(mm→cm)",
+      "status": "pass",
+      "ms": 13
+    },
+    {
+      "id": "cont03-imported-title",
+      "title": "(−) 가져온 콘텐츠도 제목을 고칠 수 있어야 함(지금은 전시 정보 칸이 숨겨짐)",
+      "status": "pass",
+      "ms": 2
+    },
+    {
+      "id": "cont05-jpeg",
+      "title": "가져온 작품에 JPEG 업로드·연도 수정 → 저장 → 다시 열어도 유지",
+      "status": "pass",
+      "ms": 303
+    },
+    {
+      "id": "cont05-notimage",
+      "title": "(−) PNG로 이름만 바꾼 텍스트 → 서버 거절(이미지를 읽을 수 없어요)",
+      "status": "pass",
+      "ms": 34
+    },
+    {
+      "id": "cont05-gif",
+      "title": "(−) GIF → 화면에서 거절(JPEG 또는 PNG)",
+      "status": "pass",
+      "ms": 8
+    },
+    {
+      "id": "cont05-pixels",
+      "title": "(−) 5000×5000 PNG(2,500만 화소) → 해상도 거절",
+      "status": "pass",
+      "ms": 33
+    },
+    {
+      "id": "cont01-pdfmeta",
+      "title": "콘텐츠 목록: PDF 표시와 원본 파일명",
+      "status": "pass",
+      "ms": 67
+    },
+    {
+      "id": "cont08-broken",
+      "title": "(−) 텍스트 파일을 .pdf로 → PDF를 읽지 못했어요",
+      "status": "pass",
+      "ms": 106
+    },
+    {
+      "id": "cont08-name",
+      "title": "(−) 진짜 PDF라도 파일명이 .txt → PDF 파일만 가져올 수 있어요",
+      "status": "pass",
+      "ms": 117
+    },
+    {
+      "id": "cont08-scan",
+      "title": "(−) 텍스트 없는 PDF(스캔본 흉내) → 텍스트를 읽을 수 없습니다",
+      "status": "pass",
+      "ms": 102
+    },
+    {
+      "id": "cont08-noworks",
+      "title": "(−) 작품 캡션 없는 PDF → 작품 단위를 구분하지 못했어요",
+      "status": "pass",
+      "ms": 116
+    },
+    {
+      "id": "cont08-100mb",
+      "title": "(−) 100MB 넘는 PDF → 올리기 전에 화면에서 거절",
+      "status": "pass",
+      "ms": 94
+    },
+    {
+      "id": "cont07-loopback",
+      "title": "(−) URL 가져오기 거절: http://127.0.0.1/",
+      "status": "pass",
+      "ms": 104
+    },
+    {
+      "id": "cont07-localhost",
+      "title": "(−) URL 가져오기 거절: http://localhost:11080/api/auth/session",
+      "status": "pass",
+      "ms": 119
+    },
+    {
+      "id": "cont07-private",
+      "title": "(−) URL 가져오기 거절: http://10.0.0.1/",
+      "status": "pass",
+      "ms": 118
+    },
+    {
+      "id": "cont07-metadata",
+      "title": "(−) URL 가져오기 거절: http://169.254.169.254/latest/meta-data/",
+      "status": "pass",
+      "ms": 116
+    },
+    {
+      "id": "cont07-ipv6",
+      "title": "(−) URL 가져오기 거절: http://[::1]/",
+      "status": "pass",
+      "ms": 116
+    },
+    {
+      "id": "cont07-ftp",
+      "title": "(−) URL 가져오기 거절: ftp://example.com/list",
+      "status": "pass",
+      "ms": 116
+    },
+    {
+      "id": "cont07-userinfo",
+      "title": "(−) URL 가져오기 거절: https://user@example.com/",
+      "status": "pass",
+      "ms": 116
+    },
+    {
+      "id": "cont01-delete",
+      "title": "콘텐츠 삭제: 확인 취소하면 남고, 확인하면 목록에서 사라짐",
+      "status": "pass",
+      "ms": 993
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:09:49.889Z",
+  "status": "pass"
+}

@@ -1,0 +1,79 @@
+{
+  "id": "F23",
+  "title": "게이트 오프라인 큐→재동기화→충돌",
+  "run": "1219061259zm",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:12:59.686Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트, 겸용 게이트 2대, 보유자 A·B 등록, 태블릿 연결",
+      "status": "pass",
+      "ms": 12337
+    },
+    {
+      "id": "queue",
+      "title": "오프라인 게이트에서 A 스캔 → 오프라인 기록 · 오프라인 대기 1건",
+      "status": "pass",
+      "ms": 507
+    },
+    {
+      "id": "resync",
+      "title": "25초 뒤 다시 연결 → 동기화되어 대기 0건, A는 장내",
+      "status": "pass",
+      "ms": 25086,
+      "note": {
+        "waitedMs": 85
+      }
+    },
+    {
+      "id": "captured-time",
+      "title": "동기화된 입장은 스캔 시각으로 기록된다 (#42 회귀)",
+      "status": "pass",
+      "ms": 19,
+      "note": {
+        "offsetFromCaptureSec": 0,
+        "beforeSyncSec": 25
+      }
+    },
+    {
+      "id": "conflict",
+      "title": "(−) B를 오프라인 큐에 넣고 온라인 게이트 2로 먼저 입장 → 복구 시 충돌 알림",
+      "status": "pass",
+      "ms": 1063
+    },
+    {
+      "id": "anomalies",
+      "title": "콘솔 anomalies의 offlineConflicts에 B의 충돌이 남는다",
+      "status": "pass",
+      "ms": 23,
+      "note": {
+        "conflicts": 1
+      }
+    },
+    {
+      "id": "http-502",
+      "title": "서버 5xx도 오프라인으로 큐에 넣고, 복구되면 15초 주기로 동기화",
+      "status": "pass",
+      "ms": 18010
+    },
+    {
+      "id": "booth-no-queue",
+      "title": "(−) 부스 단말은 오프라인이어도 큐에 넣지 않는다 → 연결 안 됨 · 보류 안 함",
+      "status": "pass",
+      "ms": 3383
+    },
+    {
+      "id": "cleanup",
+      "title": "이 흐름의 게이트와 부스 삭제",
+      "status": "pass",
+      "ms": 48,
+      "note": {
+        "gates": 2
+      }
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:14:00.929Z",
+  "status": "pass"
+}

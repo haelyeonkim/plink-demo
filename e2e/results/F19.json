@@ -1,0 +1,124 @@
+{
+  "id": "F19",
+  "title": "다른 기기·잠금 화면·복구 한도·동시 등록",
+  "run": "12190614021l",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:14:02.079Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "org 로그인, 흐름 전용 테스트 이벤트 준비, 입장권 발급(메일) (TIX-11)",
+      "status": "pass",
+      "ms": 1813,
+      "note": {
+        "sessionId": 87,
+        "ref": "QXDCWXMBQDME"
+      }
+    },
+    {
+      "id": "claim-a",
+      "title": "휴대폰 A에서 등록 (TIX-23)",
+      "status": "pass",
+      "ms": 5730
+    },
+    {
+      "id": "lock-b",
+      "title": "다른 휴대폰 B(패스키 없음)로 같은 링크를 열면 `본인 확인이 필요해요` 잠금 화면 (−, TIX-24)",
+      "status": "pass",
+      "ms": 280
+    },
+    {
+      "id": "lock-b-auto",
+      "title": "잠금 화면이 자동으로 패스키 확인을 시도하고, 실패하면 문구를 보이고 잠금 유지 (TIX-24)",
+      "status": "pass",
+      "ms": 2795,
+      "note": {
+        "error": "인증이 취소되었어요. 다시 시도해 주세요."
+      }
+    },
+    {
+      "id": "lock-b-api",
+      "title": "잠금 상태에서 QR 요청은 403 `패스키로 본인 확인을 먼저 해 주세요.` (−, TIX-24)",
+      "status": "pass",
+      "ms": 12
+    },
+    {
+      "id": "recover-wrong",
+      "title": "`휴대폰을 바꿨거나 패스키가 없어요`에 틀린 이메일 → 403 `일치하지 않아요` (−, TIX-25)",
+      "status": "pass",
+      "ms": 2500,
+      "note": {
+        "error": "입장권을 받은 이메일과 일치하지 않아요. 받으신 주소를 다시 확인해 주세요."
+      }
+    },
+    {
+      "id": "recover-1",
+      "title": "맞는 이메일 → `새 링크를 보냈어요`, `[…] 입장권 재발급 링크` 메일, 남은 횟수 1 (TIX-25)",
+      "status": "pass",
+      "ms": 172
+    },
+    {
+      "id": "old-link-404",
+      "title": "옛 링크는 `입장권을 열 수 없어요` + `입장권을 찾을 수 없어요.`(404) (−, TIX-29)",
+      "status": "pass",
+      "ms": 76
+    },
+    {
+      "id": "claim-b",
+      "title": "새 링크를 휴대폰 B에서 등록 → `장외` (TIX-23, TIX-25)",
+      "status": "pass",
+      "ms": 5440
+    },
+    {
+      "id": "old-device-locked",
+      "title": "옛 휴대폰 A가 새 링크를 열면 잠금 화면(A의 패스키로는 안 열림) (−, TIX-24)",
+      "status": "pass",
+      "ms": 2883
+    },
+    {
+      "id": "recover-2",
+      "title": "두 번째 복구(휴대폰 C, 잠금 화면 경로) 성공, 남은 횟수 0 (TIX-25)",
+      "status": "pass",
+      "ms": 11079
+    },
+    {
+      "id": "recover-3",
+      "title": "세 번째 복구(등록 기기의 `입장권 관리 › 기기를 바꿨어요`)는 429 `재발급 가능 횟수를 모두 사용했어요…` (−, TIX-25)",
+      "status": "pass",
+      "ms": 938
+    },
+    {
+      "id": "b-retired",
+      "title": "두 번째 복구 뒤 휴대폰 B의 링크(두 번째 링크)는 404 (−, TIX-25)",
+      "status": "pass",
+      "ms": 15
+    },
+    {
+      "id": "detail-count",
+      "title": "콘솔 상세의 `전달`에 `재발급 2회` 표시 (TIX-14)",
+      "status": "pass",
+      "ms": 201
+    },
+    {
+      "id": "console-reissue",
+      "title": "콘솔 `새 링크로 재발급` 두 번 → 매번 `[…] 입장권 링크` 메일, 이전 링크 404 (TIX-16)",
+      "status": "pass",
+      "ms": 857
+    },
+    {
+      "id": "console-then-recover",
+      "title": "콘솔 재발급 2회 뒤 보유자 복구는 429 (횟수 공유) (−, TIX-16, TIX-25)",
+      "status": "pass",
+      "ms": 402
+    },
+    {
+      "id": "race-409",
+      "title": "등록 전 링크를 두 휴대폰이 동시에 등록하면 늦게 끝낸 쪽은 409 `이미 등록이 끝난 입장권이에요.` (−, TIX-23)",
+      "status": "pass",
+      "ms": 8742
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:14:46.454Z",
+  "status": "pass"
+}

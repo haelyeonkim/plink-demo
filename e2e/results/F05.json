@@ -1,0 +1,68 @@
+{
+  "id": "F05",
+  "title": "링크: 다른 기기 차단과 기존 패스키",
+  "run": "1219060929jw",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:09:29.958Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "링크 4개와 수신자를 API로 준비(메일 없음)",
+      "status": "pass",
+      "ms": 152,
+      "note": {
+        "links": [
+          26,
+          27,
+          28,
+          29
+        ]
+      }
+    },
+    {
+      "id": "link19-claim",
+      "title": "휴대폰 A가 새 패스키로 받기 → 원본 링크 열기(새 탭, noopener)",
+      "status": "pass",
+      "ms": 513
+    },
+    {
+      "id": "link16-otherdevice",
+      "title": "(−) 다른 휴대폰 B(패스키 없음)에서 열면 다른 기기 안내, 열리지 않음",
+      "status": "pass",
+      "ms": 264
+    },
+    {
+      "id": "link15-existing",
+      "title": "같은 사람이 두 번째 링크를 \"내 패스키로 받기\"로 받는다",
+      "status": "pass",
+      "ms": 226
+    },
+    {
+      "id": "link16-synced",
+      "title": "같은 패스키를 옮긴 \"동기화 기기\" C에서는 열린다",
+      "status": "pass",
+      "ms": 275
+    },
+    {
+      "id": "link15-console",
+      "title": "콘솔: 두 링크 모두 등록 완료",
+      "status": "pass",
+      "ms": 29
+    },
+    {
+      "id": "link14-race",
+      "title": "(−) 두 휴대폰이 같은 새 주소를 동시에 등록 → 두 번째는 409",
+      "status": "pass",
+      "ms": 310
+    },
+    {
+      "id": "link14-cancel",
+      "title": "(−) 기기에서 패스키 만들기를 거부하면 안내 문구, 등록되지 않음",
+      "status": "pass",
+      "ms": 308
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:09:33.160Z",
+  "status": "pass"
+}

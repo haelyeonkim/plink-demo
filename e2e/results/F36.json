@@ -1,0 +1,129 @@
+{
+  "id": "F36",
+  "title": "장내 채팅과 운영",
+  "run": "12190617319w",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:17:31.182Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트와 보유자 A·B·C(휴대폰 등록)",
+      "status": "pass",
+      "ms": 17693,
+      "note": {
+        "sid": 101
+      }
+    },
+    {
+      "id": "locked",
+      "title": "(−) 입장 전에는 채팅 탭이 `채팅 · 입장 후 이용`으로 잠김, API 403 (TIX-30, COMM-02)",
+      "status": "pass",
+      "ms": 94
+    },
+    {
+      "id": "rules",
+      "title": "채팅 규칙: 입력 간격 0초, 인기 고정 좋아요 2, 자동 가림 신고 2 (COMM-10)",
+      "status": "pass",
+      "ms": 254
+    },
+    {
+      "id": "enter",
+      "title": "콘솔 발급 현황 상세의 `입장 처리`로 A 입장, B·C도 입장 (TIX-19)",
+      "status": "pass",
+      "ms": 279
+    },
+    {
+      "id": "write",
+      "title": "A가 쓰면 B 화면에 WS CHAT으로 나타남 (COMM-03)",
+      "status": "pass",
+      "ms": 1175,
+      "note": {
+        "nickname": "주주황 부엉이"
+      }
+    },
+    {
+      "id": "reply",
+      "title": "B가 A 글에 답장 → A 화면에 인용과 함께 보임",
+      "status": "pass",
+      "ms": 940
+    },
+    {
+      "id": "hot",
+      "title": "좋아요 2개(B·C) → A 글이 인기로 자동 고정 (COMM-04)",
+      "status": "pass",
+      "ms": 1504
+    },
+    {
+      "id": "own-like",
+      "title": "(−) 내 글에는 좋아요를 누를 수 없음 (400)",
+      "status": "pass",
+      "ms": 25
+    },
+    {
+      "id": "report",
+      "title": "신고 2건(B·C) → A의 두 번째 글이 자동으로 가려짐, WS CHAT_HIDE (COMM-05)",
+      "status": "pass",
+      "ms": 2605
+    },
+    {
+      "id": "console-feed",
+      "title": "콘솔 메시지 피드: 가려짐·신고 표시, `다시 보이기`로 되살림, `고정` (COMM-08)",
+      "status": "pass",
+      "ms": 1167,
+      "note": {
+        "row": "주황 부엉이12. 19. 오후 03:17 · K3MAAIXFQKD5E2E 12190617319w 신고될 글 0 0가려짐다시 보이기채팅 제한차단"
+      }
+    },
+    {
+      "id": "notice",
+      "title": "공지(고정 + 알림판 + 입장권 화면에 알림) → 보유자 ALERT 배너, 알림판 글 (COMM-06, COMM-07)",
+      "status": "pass",
+      "ms": 1180
+    },
+    {
+      "id": "alert-dismiss",
+      "title": "알림 닫기 → 새로고침해도 다시 안 보임 (로컬)",
+      "status": "pass",
+      "ms": 1887
+    },
+    {
+      "id": "alert-off",
+      "title": "콘솔에서 공지 알림 내리기",
+      "status": "pass",
+      "ms": 135
+    },
+    {
+      "id": "mute",
+      "title": "C를 채팅 제한 → C는 쓰지 못함(문구, API 403), 읽기는 됨 (COMM-09)",
+      "status": "pass",
+      "ms": 443
+    },
+    {
+      "id": "ban",
+      "title": "C를 차단 → B 화면에서 C의 글이 사라지고 C에게 차단 문구 (WS CHAT_HIDE)",
+      "status": "pass",
+      "ms": 165
+    },
+    {
+      "id": "rules-copy",
+      "title": "채팅 규칙 문구가 서버 동작과 맞음 (퇴장해도 쓸 수 있으니 \"장내에 있을 때만 쓸 수 있어요\"가 아니어야 함)",
+      "status": "pass",
+      "ms": 122
+    },
+    {
+      "id": "after-exit",
+      "title": "A가 퇴장한 뒤에도 쓸 수 있음 (서버 기준, 기대값 주의)",
+      "status": "pass",
+      "ms": 202
+    },
+    {
+      "id": "cooldown",
+      "title": "(−) 입력 간격 60초로 바꾸면 바로 다시 쓸 때 429",
+      "status": "pass",
+      "ms": 338
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:18:02.171Z",
+  "status": "pass"
+}

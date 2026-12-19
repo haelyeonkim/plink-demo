@@ -1,0 +1,110 @@
+{
+  "id": "F06",
+  "title": "링크 한도·만료·비활성화",
+  "run": "12190622346t",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:22:34.500Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "외부 URL 링크와 수신자 2명 준비(API, 메일 없음)",
+      "status": "pass",
+      "ms": 82,
+      "note": {
+        "linkId": 40
+      }
+    },
+    {
+      "id": "link11-max",
+      "title": "링크 설정: 최대 열람 2로 저장 → 현재값 2회",
+      "status": "pass",
+      "ms": 172
+    },
+    {
+      "id": "views-1-2",
+      "title": "수신자가 두 번 연다(등록 1회 + 재열람 1회)",
+      "status": "pass",
+      "ms": 492
+    },
+    {
+      "id": "link18-exhausted",
+      "title": "(−) 세 번째: 열람 가능한 횟수를 모두 사용했어요, options 410",
+      "status": "pass",
+      "ms": 64
+    },
+    {
+      "id": "link06-exhausted",
+      "title": "콘솔: 개요 \"열람 한도에 도달했어요\", 목록 \"열람 한도 도달\"",
+      "status": "pass",
+      "ms": 151
+    },
+    {
+      "id": "link11-unlimit",
+      "title": "최대 열람 0(제한 없음)으로 바꾸면 다시 열린다",
+      "status": "pass",
+      "ms": 303
+    },
+    {
+      "id": "link09-revoke",
+      "title": "발급 현황: 수신자 비활성화 → 비활성 표시",
+      "status": "pass",
+      "ms": 151
+    },
+    {
+      "id": "link18-revoked",
+      "title": "(−) 비활성화된 주소: 수신자에게 만료로 보이고 options 410",
+      "status": "pass",
+      "ms": 79
+    },
+    {
+      "id": "link09-restore",
+      "title": "다시 사용 → 같은 패스키로 다시 열린다",
+      "status": "pass",
+      "ms": 520
+    },
+    {
+      "id": "link10-revoked-open",
+      "title": "폐기된 주소를 GET해도 링크 열림(INITIAL_OPEN) 기록이 남는다(현재 동작 기록)",
+      "status": "pass",
+      "ms": 248,
+      "note": {
+        "initialOpensBefore": 1,
+        "after": 2,
+        "recorded": true
+      }
+    },
+    {
+      "id": "link11-past",
+      "title": "만료 일시를 과거로 저장 → 개요 \"만료된 링크예요\", 목록 만료 필터",
+      "status": "pass",
+      "ms": 772
+    },
+    {
+      "id": "link07-expired",
+      "title": "(−) 만료된 링크: 발급 탭 경고·버튼 비활성, API 발급 400",
+      "status": "pass",
+      "ms": 87
+    },
+    {
+      "id": "link18-expired",
+      "title": "(−) 수신자 화면: 이 링크는 만료되었어요, options 410",
+      "status": "pass",
+      "ms": 60
+    },
+    {
+      "id": "link11-extend",
+      "title": "만료를 미래로 늘리면 다시 열린다",
+      "status": "pass",
+      "ms": 767
+    },
+    {
+      "id": "link06-kpi",
+      "title": "개요 KPI: 발급 2(비활성 1개 포함), 등록 완료 1",
+      "status": "pass",
+      "ms": 83
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:22:39.254Z",
+  "status": "pass"
+}

@@ -34,3 +34,8 @@ face-service/logs/
 # Python bytecode from the face service
 __pycache__/
 *.pyc
+
+# Browser test run state, screenshots and fake camera clips (e2e/README.md).
+e2e/.state/
+e2e/.shots/
+e2e/.media/

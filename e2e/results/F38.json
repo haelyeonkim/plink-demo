@@ -1,0 +1,102 @@
+{
+  "id": "F38",
+  "title": "얼굴 입장(실패 경로만)",
+  "run": "121906275665",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:27:56.029Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트와 보유자 A(휴대폰 등록, 가짜 카메라)",
+      "status": "pass",
+      "ms": 6095,
+      "note": {
+        "sid": 111
+      }
+    },
+    {
+      "id": "enable",
+      "title": "콘솔 이벤트 설정에서 `얼굴 입장 사용` 켜기(필수 아님) (FACE-05)",
+      "status": "pass",
+      "ms": 1142
+    },
+    {
+      "id": "consent",
+      "title": "보유자 `입장권 관리`의 얼굴 입장: 동의 → `동의를 기록했어요` (FACE-01, FACE-02)",
+      "status": "pass",
+      "ms": 226
+    },
+    {
+      "id": "enrol-503",
+      "title": "(−) 셀피 촬영 후 등록 → `얼굴 인식 서비스를 사용할 수 없어요…` (503) (FACE-03)",
+      "status": "pass",
+      "ms": 1360,
+      "note": {
+        "error": "얼굴 인식 서비스를 사용할 수 없어요. 안내 데스크에서 도움을 받아 주세요."
+      }
+    },
+    {
+      "id": "withdraw",
+      "title": "동의 철회(화면에 철회 버튼이 없어 API) → 동의 없음 상태로 돌아감 (FACE-04)",
+      "status": "pass",
+      "ms": 27,
+      "note": {
+        "withdrawButtonOnScreen": false
+      }
+    },
+    {
+      "id": "inside",
+      "title": "(−) 장내에 있으면 등록 거부: 화면 안내 + API 409",
+      "status": "pass",
+      "ms": 174
+    },
+    {
+      "id": "gate-connect",
+      "title": "얼굴 레인을 끈 채로 게이트 태블릿 연결",
+      "status": "pass",
+      "ms": 356
+    },
+    {
+      "id": "face-lane",
+      "title": "얼굴 레인을 켬: 서비스 장애(503) 3번 뒤 스스로 꺼지고 안내 (GATE-10, FACE-06, F-6 수정 확인)",
+      "status": "pass",
+      "ms": 6366,
+      "note": {
+        "seconds": 6.4,
+        "statuses": [
+          503,
+          503,
+          503
+        ]
+      }
+    },
+    {
+      "id": "face-lane-off",
+      "title": "얼굴 레인을 껐고 더 이상 /face 요청이 없음 (시도 기록 중단)",
+      "status": "pass",
+      "ms": 7016,
+      "note": {
+        "calls": 3
+      }
+    },
+    {
+      "id": "face-only",
+      "title": "(−) 얼굴 전용 이벤트에 QR → `이 이벤트는 얼굴 인식으로만 입장할 수 있어요.`",
+      "status": "pass",
+      "ms": 714,
+      "note": {
+        "verdict": "거부이 이벤트는 얼굴 인식으로만 입장할 수 있어요.거부됨"
+      }
+    },
+    {
+      "id": "cleanup",
+      "title": "정리: 얼굴 입장 끄기, 게이트 토큰 폐기·삭제",
+      "status": "pass",
+      "ms": 129,
+      "note": "face off 200; gate token 200, gate delete 200"
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:28:20.280Z",
+  "status": "pass"
+}

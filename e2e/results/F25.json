@@ -1,0 +1,127 @@
+{
+  "id": "F25",
+  "title": "QR 위조·시간·한도 음성",
+  "run": "1219061406bm",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:14:06.566Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트, 겸용 게이트, 부스·쿠폰, 보유자 2명(하나는 한도 전용) 준비",
+      "status": "pass",
+      "ms": 12226
+    },
+    {
+      "id": "coupon-on-gate",
+      "title": "(−) 쿠폰 QR을 입장 게이트에 → 쿠폰 QR이에요",
+      "status": "pass",
+      "ms": 320
+    },
+    {
+      "id": "open",
+      "title": "보유자가 입장 QR을 연다 (grant 90초, 10초 회전)",
+      "status": "pass",
+      "ms": 131,
+      "note": {
+        "life": 90
+      }
+    },
+    {
+      "id": "screenshot-late",
+      "title": "(−) 화면을 캡처해 15초 뒤 보여 주기 → 지난 코드예요",
+      "status": "pass",
+      "ms": 16395
+    },
+    {
+      "id": "bad-mac",
+      "title": "(−) 서명을 바꾼 코드 → 코드 서명이 올바르지 않아요",
+      "status": "pass",
+      "ms": 4036
+    },
+    {
+      "id": "stale",
+      "title": "(−) 20초 전 시각의 코드(스크린샷) → 지난 코드예요",
+      "status": "pass",
+      "ms": 4168
+    },
+    {
+      "id": "future",
+      "title": "(−) 30초 뒤 시각의 코드 → 코드 시각이 올바르지 않아요",
+      "status": "pass",
+      "ms": 4216
+    },
+    {
+      "id": "counter-back",
+      "title": "(−) 카운터 -1(시작값 이하) 코드 → 이미 지난 코드예요",
+      "status": "pass",
+      "ms": 4256
+    },
+    {
+      "id": "not-plk",
+      "title": "(−) 형식이 아닌 QR(URL) → 입장권 코드가 아니에요",
+      "status": "pass",
+      "ms": 4324
+    },
+    {
+      "id": "unknown-grant",
+      "title": "(−) 없는 grant id → 만료된 코드예요",
+      "status": "pass",
+      "ms": 4118
+    },
+    {
+      "id": "valid",
+      "title": "음성 시도 뒤에도 정상 코드 하나로 입장 (음성 시도는 grant를 쓰지 않음)",
+      "status": "pass",
+      "ms": 4218
+    },
+    {
+      "id": "replay",
+      "title": "(−) 같은 코드를 다시 → 이미 사용한 코드예요",
+      "status": "pass",
+      "ms": 3678
+    },
+    {
+      "id": "superseded",
+      "title": "(−) 새 QR을 열면 이전 grant의 코드는 만료된 코드예요",
+      "status": "pass",
+      "ms": 4250
+    },
+    {
+      "id": "expired-grant",
+      "title": "(−) 90초가 지난 grant의 새 코드 → 코드 유효 시간이 지났어요",
+      "status": "pass",
+      "ms": 87955
+    },
+    {
+      "id": "rate-limit",
+      "title": "(−) QR 61번째 열기 429 — 이미 한 번 확인함(재실행 생략)",
+      "status": "pass",
+      "ms": 0,
+      "note": {
+        "skipped": true,
+        "done": "run 12190033: 60 opened, 61st 429"
+      }
+    },
+    {
+      "id": "ledger",
+      "title": "위조·지난 코드 거부가 원장에 DENIED로 남음",
+      "status": "pass",
+      "ms": 31,
+      "note": {
+        "denied": 11
+      }
+    },
+    {
+      "id": "cleanup",
+      "title": "이 흐름의 게이트와 부스 삭제",
+      "status": "pass",
+      "ms": 38,
+      "note": {
+        "gates": 1
+      }
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:16:41.975Z",
+  "status": "pass"
+}

@@ -1,0 +1,88 @@
+{
+  "id": "F26",
+  "title": "위치 바인딩(geo ENFORCE)",
+  "run": "121906164282",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T06:16:42.304Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트에 API로 geoMode=ENFORCE·좌표·반경 300m 설정",
+      "status": "pass",
+      "ms": 101
+    },
+    {
+      "id": "bad-policy",
+      "title": "(−) 잘못된 위치 정책 값은 400",
+      "status": "pass",
+      "ms": 25
+    },
+    {
+      "id": "claim",
+      "title": "등록할 때는 위치를 묻지 않는다",
+      "status": "pass",
+      "ms": 5805
+    },
+    {
+      "id": "far",
+      "title": "(−) 반경 밖에서 입장하기 → 403 공연장 근처에서만 입장 코드를 열 수 있어요",
+      "status": "pass",
+      "ms": 886
+    },
+    {
+      "id": "near-retry",
+      "title": "반경 밖에서 거부된 뒤 가까이 와서 바로 다시 누르면 열린다 (새 위치를 읽어야 함)",
+      "status": "pass",
+      "ms": 136
+    },
+    {
+      "id": "near",
+      "title": "반경 안에서는 QR이 열린다 (새로 불러온 화면)",
+      "status": "pass",
+      "ms": 196
+    },
+    {
+      "id": "inaccurate",
+      "title": "정확도 2km인 먼 위치는 판정하지 않고 열린다 (위치 정확도 부족으로 기록)",
+      "status": "pass",
+      "ms": 184,
+      "note": {
+        "locationNote": "위치 정확도 부족"
+      }
+    },
+    {
+      "id": "denied",
+      "title": "위치 권한을 거부하면 위치 없이 진행되고 서버가 통과시킨다 (현재 동작 기록)",
+      "status": "pass",
+      "ms": 3666,
+      "note": {
+        "ms": 3563,
+        "locationNote": "위치 정보 없음"
+      }
+    },
+    {
+      "id": "tabs-no-geo",
+      "title": "채팅·알림판 탭은 위치를 묻지 않는다 (콘솔 입장 처리로 장내)",
+      "status": "pass",
+      "ms": 4685,
+      "note": {
+        "venueTab": false
+      }
+    },
+    {
+      "id": "advise",
+      "title": "ADVISE로 바꾸면 반경 밖에서도 퇴장 QR이 열리고 반경 밖으로 기록",
+      "status": "pass",
+      "ms": 216
+    },
+    {
+      "id": "off",
+      "title": "OFF로 바꾸면 위치를 묻지 않는다",
+      "status": "pass",
+      "ms": 217
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T06:16:59.201Z",
+  "status": "pass"
+}
