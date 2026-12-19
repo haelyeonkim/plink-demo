@@ -84,7 +84,7 @@ class BoardApprovalTest {
         }
         mailbox.clear();
         sessionId = sessions.insert("알림판 승인 이벤트 " + Secrets.randomAlnum(6), "메인홀",
-            Timestamp.from(Instant.now().plus(2, ChronoUnit.HOURS)), null);
+            Timestamp.from(Instant.now().plus(2, ChronoUnit.HOURS)), null, "local:986");
         boothId = booths.insert(sessionId, "커피 스탠드", "입구 옆");
         otherBoothId = booths.insert(sessionId, "굿즈 부스", null);
     }

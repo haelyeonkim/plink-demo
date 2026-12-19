@@ -67,7 +67,7 @@ class BoothTerminalConsoleTest {
 
     @BeforeEach void event() {
         sessionId = sessions.insert("부스 단말 이벤트 " + Secrets.randomAlnum(6), "메인홀",
-            Timestamp.from(Instant.now().plus(2, ChronoUnit.HOURS)), null);
+            Timestamp.from(Instant.now().plus(2, ChronoUnit.HOURS)), null, "local:995");
         boothId = booths.insert(sessionId, "커피 스탠드", "입구 옆");
         otherBoothId = booths.insert(sessionId, "굿즈 부스", null);
     }

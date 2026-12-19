@@ -39,7 +39,8 @@ import static org.mockito.Mockito.*;
 class ConsoleSocketAccessTest {
     private final LiveEvents events = mock(LiveEvents.class);
     private final AdminAccountRepository accounts = mock(AdminAccountRepository.class);
-    private final ConsoleSocketHandler handler = new ConsoleSocketHandler(events, mock(LiveSnapshots.class), accounts);
+    private final com.plink.ticket.service.EventAccess access = mock(com.plink.ticket.service.EventAccess.class);
+    private final ConsoleSocketHandler handler = new ConsoleSocketHandler(events, mock(LiveSnapshots.class), accounts, access);
 
     private WebSocketSession socket(Authentication signedIn) {
         Map<String, Object> attributes = new HashMap<>();
@@ -91,6 +92,33 @@ class ConsoleSocketAccessTest {
         joins(google());
         refused(admin(false));
         refused(null);
+    }
+
+    /** Another account's event is not there for this one: the channel closes before it joins. */
+    @Test void anotherAccountsEventDoesNotOpen() throws Exception {
+        when(access.requireOwnedSession(eq(7L), any(com.plink.ticket.service.EventAccess.Actor.class), any()))
+            .thenThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND));
+        refused(admin(true));
+        refused(google());
+    }
+
+    /** An owner watching someone else's event is cut off once the account is no longer an owner. */
+    @Test void anOwnerLosingTheRoleStopsWatchingOthersEvents() throws Exception {
+        AdminAccount owner = account(true, "unused");
+        owner.owner = true;
+        when(accounts.findById(1L)).thenReturn(Optional.of(owner));
+        WebSocketSession socket = opened(signedIn(admin(true)));
+        handler.recheck();
+        verify(socket, never()).close(any(CloseStatus.class));
+
+        AdminAccount demoted = account(true, "unused");
+        when(accounts.findById(1L)).thenReturn(Optional.of(demoted));
+        when(access.requireOwnedSession(eq(7L), any(com.plink.ticket.service.EventAccess.Actor.class), any()))
+            .thenThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND));
+        handler.recheck();
+        cutOff(socket);
     }
 
     // ---- After the handshake ----

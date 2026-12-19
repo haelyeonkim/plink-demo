@@ -4,6 +4,7 @@ import com.plink.account.AdminAccount;
 import com.plink.account.AdminAccountRepository;
 import com.plink.account.AdminPrincipal;
 import com.plink.config.SecurityConfig;
+import com.plink.ticket.service.EventAccess;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpSessionEvent;
 import jakarta.servlet.http.HttpSessionListener;
@@ -53,12 +54,15 @@ public class ConsoleSocketHandler extends TextWebSocketHandler implements HttpSe
     private final LiveEvents events;
     private final LiveSnapshots snapshots;
     private final AdminAccountRepository accounts;
+    private final EventAccess access;
     private final Set<WebSocketSession> open = ConcurrentHashMap.newKeySet();
 
-    public ConsoleSocketHandler(LiveEvents events, LiveSnapshots snapshots, AdminAccountRepository accounts) {
+    public ConsoleSocketHandler(LiveEvents events, LiveSnapshots snapshots, AdminAccountRepository accounts,
+            EventAccess access) {
         this.events = events;
         this.snapshots = snapshots;
         this.accounts = accounts;
+        this.access = access;
     }
 
     /**
@@ -93,6 +97,8 @@ public class ConsoleSocketHandler extends TextWebSocketHandler implements HttpSe
         long sessionId;
         try { sessionId = Long.parseLong(parts[4]); }
         catch (NumberFormatException malformed) { socket.close(CloseStatus.BAD_DATA); return; }
+        // Another account's event is not there for this one, as on every console route.
+        if (!manages(authentication(socket), sessionId)) { socket.close(CloseStatus.POLICY_VIOLATION); return; }
 
         socket.getAttributes().put(TicketSocketHandler.SESSION_KEY, sessionId);
         open.add(socket);
@@ -101,12 +107,30 @@ public class ConsoleSocketHandler extends TextWebSocketHandler implements HttpSe
     }
 
     private boolean allowed(WebSocketSession socket) {
-        Object context = socket.getAttributes()
-            .get(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
-        if (!(context instanceof SecurityContext security)) return false;
         // The very rule /api/admin/** is held to, Google sign-ins included: the channel
         // only shows what those routes already do.
-        return SecurityConfig.grants(security.getAuthentication(), AdminPrincipal.TICKETS, true);
+        return SecurityConfig.grants(authentication(socket), AdminPrincipal.TICKETS, true);
+    }
+
+    private static Authentication authentication(WebSocketSession socket) {
+        Object context = socket.getAttributes()
+            .get(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        return context instanceof SecurityContext security ? security.getAuthentication() : null;
+    }
+
+    /** Whether the signed-in account may watch this event: its own, or any for an owner. */
+    private boolean manages(Authentication signedIn, long sessionId) {
+        return EventAccess.Actor.of(signedIn)
+            .map(actor -> manages(actor, sessionId)).orElse(false);
+    }
+
+    private boolean manages(EventAccess.Actor actor, long sessionId) {
+        try {
+            access.requireOwnedSession(sessionId, actor, EventAccess.NO_EVENT);
+            return true;
+        } catch (org.springframework.web.server.ResponseStatusException notTheirs) {
+            return false;
+        }
     }
 
     /**
@@ -130,9 +154,16 @@ public class ConsoleSocketHandler extends TextWebSocketHandler implements HttpSe
         if (!SecurityConfig.grants(current, AdminPrincipal.TICKETS, true)) return false;
         if (!(current.getPrincipal() instanceof AdminPrincipal admin)) return true;
         Optional<AdminAccount> account = looked.computeIfAbsent(admin.id, accounts::findById);
-        return account.isPresent()
-            && AdminPrincipal.stamp(account.get().passwordHash).equals(admin.credentialStamp)
-            && account.get().canTickets;
+        if (account.isEmpty()
+                || !AdminPrincipal.stamp(account.get().passwordHash).equals(admin.credentialStamp)
+                || !account.get().canTickets) {
+            return false;
+        }
+        // An owner watching someone else's event stops once the account is an owner no more.
+        if (account.get().owner || !(socket.getAttributes().get(TicketSocketHandler.SESSION_KEY) instanceof Long id)) {
+            return true;
+        }
+        return manages(new EventAccess.Actor(admin.subject(), false), id);
     }
 
     /** Holds every open console channel to the account as it is now; one read per account. */

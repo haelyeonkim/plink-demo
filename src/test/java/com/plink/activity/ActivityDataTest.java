@@ -72,7 +72,7 @@ class ActivityDataTest {
 
     private long newSession() {
         return sessions.insert("데이터 테스트 " + Secrets.randomAlnum(6), null,
-            Timestamp.from(Instant.now().plus(5, ChronoUnit.HOURS)), null);
+            Timestamp.from(Instant.now().plus(5, ChronoUnit.HOURS)), null, "local:998");
     }
 
     private List<Map<String, Object>> rows(String where, Object... args) {

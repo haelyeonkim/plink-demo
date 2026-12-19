@@ -385,7 +385,7 @@ class InviteTest {
 
     @Test void theConsoleSavesTheSettingAndListsWhoInvitedWhom() throws Exception {
         long sessionId = newSession(Map.of());
-        MockHttpSession organiser = signIn("invite-organiser@example.com");
+        MockHttpSession organiser = organiserOf(sessionId, "invite-organiser@example.com");
         mvc.perform(get("/api/admin/sessions").session(organiser))
             .andExpect(status().isOk());
         String policy = "/api/admin/sessions/" + sessionId + "/policy";
@@ -453,7 +453,7 @@ class InviteTest {
 
     @Test void aTicketsOwnCountOverridesItsTierBothWays() throws Exception {
         long sessionId = newSession(Map.of("VIP", 2));
-        MockHttpSession organiser = signIn("override-organiser@example.com");
+        MockHttpSession organiser = organiserOf(sessionId, "override-organiser@example.com");
         Holder general = holder(sessionId, "override-general@example.com", "일반");
         Holder vip = holder(sessionId, "override-vip@example.com", "VIP");
         assertEquals(0, view(general).get("quota"));
@@ -500,7 +500,7 @@ class InviteTest {
 
     @Test void anInviteeCannotBeGivenACount() throws Exception {
         long sessionId = newSession(Map.of("", 1));
-        MockHttpSession organiser = signIn("override-organiser@example.com");
+        MockHttpSession organiser = organiserOf(sessionId, "override-organiser@example.com");
         Holder inviter = holder(sessionId, "override-host@example.com", null);
         long guest = invite(inviter, "override-guest@example.com");
         setQuota(organiser, guest, "{\"quota\":2}").andExpect(status().isConflict());
@@ -521,7 +521,7 @@ class InviteTest {
 
     @Test void loweringBelowWhatIsUsedKeepsTheInvites() throws Exception {
         long sessionId = newSession(Map.of("", 3));
-        MockHttpSession organiser = signIn("override-organiser@example.com");
+        MockHttpSession organiser = organiserOf(sessionId, "override-organiser@example.com");
         Holder inviter = holder(sessionId, "lowered@example.com", null);
         long one = invite(inviter, "lowered-one@example.com");
         long two = invite(inviter, "lowered-two@example.com");
@@ -538,7 +538,7 @@ class InviteTest {
 
     @Test void theCancelCapFollowsTheTicketsOwnCount() throws Exception {
         long sessionId = newSession(Map.of());
-        MockHttpSession organiser = signIn("override-organiser@example.com");
+        MockHttpSession organiser = organiserOf(sessionId, "override-organiser@example.com");
         Holder inviter = holder(sessionId, "cap-host@example.com", null);
         setQuota(organiser, inviter.ticketId(), "{\"quota\":2}").andExpect(status().isOk());
         Holder h = fresh(inviter);
@@ -558,7 +558,7 @@ class InviteTest {
     @Test void theCountIsCheckedAndOnlyTicketAccountsMaySetIt() throws Exception {
         long sessionId = newSession(Map.of());
         Holder holder = holder(sessionId, "guarded@example.com", null);
-        MockHttpSession organiser = signIn("override-organiser@example.com");
+        MockHttpSession organiser = organiserOf(sessionId, "override-organiser@example.com");
         for (String bad : List.of("{\"quota\":101}", "{\"quota\":-1}", "{\"quota\":1.5}",
                 "{\"quota\":\"3\"}", "{}")) {
             setQuota(organiser, holder.ticketId(), bad).andExpect(status().isBadRequest());
@@ -747,7 +747,7 @@ class InviteTest {
 
     @Test void theConsoleShowsATicketsGroupAndNarrowsToInvitees() throws Exception {
         long sessionId = newSession(Map.of("", 3));
-        MockHttpSession organiser = signIn("group-organiser@example.com");
+        MockHttpSession organiser = organiserOf(sessionId, "group-organiser@example.com");
         Holder inviter = holder(sessionId, "console-host@example.com", null);
         Map<String, Object> sent = invites.invite(inviter.resolved(), inviter.session(), "console-guest@example.com", "지훈");
         long guest = ((Number) sent.get("ticketId")).longValue();
@@ -794,6 +794,14 @@ class InviteTest {
         mvc.perform(get(group).session(signIn("links-only-organiser@example.com", false))).andExpect(status().isForbidden());
         mvc.perform(get(group).session(inviter.session())).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/admin/tickets/99999999/group").session(organiser)).andExpect(status().isNotFound());
+    }
+
+    /** Signs in an organiser and makes the event theirs: an event is only its own account's. */
+    private MockHttpSession organiserOf(long sessionId, String email) throws Exception {
+        MockHttpSession session = signIn(email);
+        jdbc.update("UPDATE event_session SET owner_sub = ? WHERE id = ?",
+            "local:" + accountRows.findByEmail(email).orElseThrow().id, sessionId);
+        return session;
     }
 
     private MockHttpSession signIn(String email) throws Exception { return signIn(email, true); }
