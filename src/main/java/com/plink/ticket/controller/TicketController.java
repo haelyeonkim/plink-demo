@@ -155,12 +155,16 @@ public class TicketController {
      * against the busiest place, which ranks the doors without claiming a fullness.
      *
      * <p>The same snapshot the live socket pushes, so a holder polling and a holder
-     * connected see one number rather than two that drift.
+     * connected see one number rather than two that drift. Like that socket, a registered
+     * ticket shows it only to the browser that answered its passkey, not to whoever was
+     * forwarded the link.
      */
     @GetMapping("/crowding")
-    public Map<String, Object> crowding(@PathVariable long sessionId, @PathVariable String token) {
-        Ticket ticket = tickets.resolve(sessionId, token).ticket;
-        return snapshots.crowding(ticket.sessionId);
+    public Map<String, Object> crowding(@PathVariable long sessionId, @PathVariable String token,
+            HttpServletRequest request) {
+        TicketService.Resolved resolved = tickets.resolve(sessionId, token);
+        requireViewer(resolved, request);
+        return snapshots.crowding(resolved.ticket.sessionId);
     }
 
     @GetMapping("/face")
