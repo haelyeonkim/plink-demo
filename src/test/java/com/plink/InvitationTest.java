@@ -516,4 +516,77 @@ class InvitationTest {
         assertTrue(recipients.findByLink(linkId).isEmpty());
         mvc.perform(get("/api/links/i/" + code)).andExpect(status().isNotFound());
     }
+
+    private String standingOf(long id, String email) throws Exception {
+        for (JsonNode row : json(mvc.perform(get("/api/links/invitations/" + id).session(session))).get("guests")) {
+            if (row.get("email").asText().equals(email)) {
+                return row.get("standing").isNull() ? null : row.get("standing").asText() + " " + row.get("standingPosition").asInt();
+            }
+        }
+        throw new AssertionError("no guest " + email);
+    }
+
+    private ResultActions setRevoked(long id, String code, boolean revoked) throws Exception {
+        long guestId = guests.findByCode(code).orElseThrow().id;
+        return mvc.perform(post("/api/links/invitations/" + id + "/guests/" + guestId + "/status").session(session).with(csrf())
+            .contentType("application/json").content("{\"revoked\":" + revoked + "}"));
+    }
+
+    @Test void aGuestSwitchedBackOnJoinsTheEndOfTheLineAndDisplacesNobody() throws Exception {
+        long id = invitation(",\"admission\":\"FIRST_COME\",\"capacity\":1");
+        String a = "a-" + System.nanoTime() + "@example.com", b = "b-" + System.nanoTime() + "@example.com",
+            c = "c-" + System.nanoTime() + "@example.com";
+        String aCode = codeOf(addGuest(id, a)), bCode = codeOf(addGuest(id, b)), cCode = codeOf(addGuest(id, c));
+        MockHttpSession aBrowser = openedBy(aCode), bBrowser = openedBy(bCode), cBrowser = openedBy(cCode);
+        answer(aBrowser, aCode, "ATTENDING").andExpect(status().isOk());
+        Thread.sleep(20);
+        answer(bBrowser, bCode, "ATTENDING").andExpect(status().isOk());
+        Thread.sleep(20);
+        answer(cBrowser, cCode, "ATTENDING").andExpect(status().isOk());
+        answer(aBrowser, aCode, "DECLINED").andExpect(status().isOk());
+        assertEquals("CONFIRMED 1", standingOf(id, b));
+        assertEquals(1, json(issueTickets(id, "{\"createEvent\":true,\"notify\":false}").andExpect(status().isOk())).get("issued").asInt());
+        assertEquals("ISSUED", ticketOf(id, b));
+
+        // B is switched off: C moves up, is told, and is issued a ticket.
+        mailbox.clear();
+        Thread.sleep(20);
+        setRevoked(id, bCode, true).andExpect(status().isOk());
+        assertEquals("CONFIRMED 1", standingOf(id, c));
+        assertEquals(1, mailbox.sent.size());
+        assertEquals(c, mailbox.sent.get(0)[0]);
+        assertTrue(mailbox.sent.get(0)[1].contains("참석이 확정됐어요"));
+        assertEquals("REVOKED", ticketOf(id, b));
+        assertEquals(1, json(issueTickets(id, "{\"notify\":false}").andExpect(status().isOk())).get("issued").asInt());
+        assertEquals("ISSUED", ticketOf(id, c));
+
+        // B back on: C, who was told the place is theirs, keeps it and the ticket; B waits behind.
+        mailbox.clear();
+        Thread.sleep(20);
+        setRevoked(id, bCode, false).andExpect(status().isOk());
+        assertEquals("CONFIRMED 1", standingOf(id, c));
+        assertEquals("WAITLIST 1", standingOf(id, b));
+        assertEquals("ISSUED", ticketOf(id, c));
+        assertEquals("REVOKED", ticketOf(id, b));
+        assertTrue(mailbox.sent.isEmpty(), "아무도 자리가 바뀌지 않았으니 메일도 없습니다: " + mailbox.sent.size());
+        assertEquals(0, json(issueTickets(id, "{\"notify\":false}").andExpect(status().isOk())).get("restored").asInt());
+        JsonNode seen = json(answer(bBrowser, bCode, "ATTENDING").andExpect(status().isOk()));
+        assertEquals("WAITLIST", seen.get("standing").asText());
+        assertTrue(seen.get("ticket").isNull(), seen.toString());
+
+        // When C drops out, B is next: moved up, told, and the old ticket comes back.
+        answer(cBrowser, cCode, "DECLINED").andExpect(status().isOk());
+        assertEquals("CONFIRMED 1", standingOf(id, b));
+        assertEquals(1, mailbox.sent.size());
+        assertEquals(b, mailbox.sent.get(0)[0]);
+        assertEquals("REVOKED", ticketOf(id, c));
+        assertEquals(1, json(issueTickets(id, "{\"notify\":false}").andExpect(status().isOk())).get("restored").asInt());
+        assertEquals("ISSUED", ticketOf(id, b));
+
+        // Switching on a guest who is already on does not move them.
+        Timestamp before = guests.findByCode(bCode).orElseThrow().rsvpAt;
+        Thread.sleep(20);
+        setRevoked(id, bCode, false).andExpect(status().isOk());
+        assertEquals(before, guests.findByCode(bCode).orElseThrow().rsvpAt);
+    }
 }

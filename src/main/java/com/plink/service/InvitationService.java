@@ -349,11 +349,17 @@ public class InvitationService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "받는 분을 찾을 수 없어요."));
     }
 
-    /** Switches one guest's address off, or back on - and their address on the material with it. */
+    /**
+     * Switches one guest's address off, or back on - and their address on the material with it.
+     * A guest switched back on who had said yes joins the end of a first-come line as of now,
+     * not their old place in it: whoever moved up while they were off, and was told so, keeps
+     * the place and any ticket that came with it.
+     */
     public InvitationGuest setGuestRevoked(Invitation invitation, long guestId, boolean revoked) {
         InvitationGuest guest = guest(invitation, guestId);
         Set<Long> waiting = waiting(invitation);
         guests.updateStatus(guest.id, revoked ? "REVOKED" : guest.claimed() ? "BOUND" : "ISSUED");
+        if (!revoked && guest.revoked()) guests.requeue(guest.id);
         if (guest.linkRecipientId != null) {
             recipients.findById(guest.linkRecipientId).ifPresent(recipient ->
                 recipients.updateStatus(recipient.id, revoked ? "REVOKED" : recipient.claimed() ? "BOUND" : "ISSUED"));
