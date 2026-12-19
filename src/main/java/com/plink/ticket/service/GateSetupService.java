@@ -187,6 +187,26 @@ public class GateSetupService {
     }
 
     /**
+     * Releases the tablet holding a gate, from the console, so that it really stops.
+     *
+     * <p>Clearing the binding alone left the tablet its token, and a gate with no device
+     * is claimed by the first one to call - so the released tablet bound itself again on
+     * its next request and carried on scanning. The token changes with the release: the
+     * old tablet is refused from then on, and whichever tablet is to hold the gate next,
+     * the same one or another, is connected from the setup link and code, which hand out
+     * the new token. The end date is left as it was; replacing it is the token rotation's.
+     */
+    @Transactional
+    public void release(String gateId) {
+        Gate gate = gates.findById(gateId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "게이트를 찾을 수 없어요."));
+        String token = Secrets.randomToken(24);
+        gates.releaseDevice(gate.id, auth.hash(token), cipher.seal(token));
+        ActivityLog.emit(Activity.of(Activity.BOOTH, "gate.device_released").session(gate.sessionId).gate(gate.id)
+            .summary(gate.label).put("previous", gate.boundDevice));
+    }
+
+    /**
      * Registers a terminal and opens its setup at once, so it can be enrolled from the
      * answer. A blank id is made up: it is a name for the log, not something to invent.
      */

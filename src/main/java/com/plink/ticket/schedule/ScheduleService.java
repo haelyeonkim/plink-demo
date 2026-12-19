@@ -370,6 +370,9 @@ public class ScheduleService {
             if (!event.contains(date)) throw bad("일정에 없는 날짜예요: " + date);
             chosen.add(date);
         }
+        // A pass with no days admits nobody on any day, and every ticket issued with it
+        // would be turned away at the door. Null - every day - is how "no restriction" is said.
+        if (chosen.isEmpty()) throw bad("입장 가능한 날을 하루 이상 고르거나 '전 일정'으로 두세요.");
         return List.copyOf(chosen);
     }
 

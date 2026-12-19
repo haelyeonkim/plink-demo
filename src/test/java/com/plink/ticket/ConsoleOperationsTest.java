@@ -40,6 +40,7 @@ class ConsoleOperationsTest {
     @Autowired GateRepository gates;
     @Autowired com.plink.ticket.repository.HolderRepository holders;
     @Autowired GateAuthService gateAuth;
+    @Autowired com.plink.ticket.service.GateSetupService gateSetup;
     @Autowired com.plink.ticket.controller.TicketAdminController adminController;
     @Autowired TextCipher cipher;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
@@ -195,9 +196,45 @@ class ConsoleOperationsTest {
             () -> gateAuth.authenticate(gateId, token, "tablet-2"));
         assertTrue(conflict.getReason().contains("다른 단말에서 사용 중"), conflict.getReason());
 
-        // Releasing it from the console lets the replacement in.
-        gates.releaseDevice(gateId);
-        assertEquals(gateId, gateAuth.authenticate(gateId, token, "tablet-2").id);
+        // Releasing it from the console lets the replacement in, with the token the setup
+        // code now hands out.
+        gateSetup.release(gateId);
+        String handedOut = cipher.open(gates.findById(gateId).orElseThrow().tokenCipher);
+        assertEquals(gateId, gateAuth.authenticate(gateId, handedOut, "tablet-2").id);
+    }
+
+    /**
+     * "단말 연결 해제" promises the tablet stops scanning. Freeing the binding alone let the
+     * released tablet - still holding the token - claim the empty gate again on its next
+     * request. Released, it is refused; the setup link and code connect a tablet again.
+     */
+    @Test void aReleasedTabletCannotBindItselfAgain() {
+        long sessionId = newSession();
+        Map<String, Object> setup = gateSetup.register(sessionId, null, "정문", "A", "IN", "ADMISSION", null);
+        String gateId = (String) setup.get("gateId");
+        String setupToken = tokenOf((String) setup.get("setupUrl"));
+        String token = (String) gateSetup.complete(setupToken, (String) setup.get("setupCode"), "tablet-1")
+            .get("gateToken");
+        assertEquals(gateId, gateAuth.authenticate(gateId, token, "tablet-1").id);
+        Timestamp until = gates.findById(gateId).orElseThrow().tokenExpiresAt;
+
+        adminController.releaseGate(gateId);
+
+        assertNull(gates.findById(gateId).orElseThrow().boundDevice);
+        for (String device : new String[] { "tablet-1", "tablet-2", null }) {
+            ResponseStatusException refused = assertThrows(ResponseStatusException.class,
+                () -> gateAuth.authenticate(gateId, token, device), "해제한 단말의 토큰은 더 이상 통하지 않습니다");
+            assertEquals(HttpStatus.UNAUTHORIZED, refused.getStatusCode());
+        }
+        assertNull(gates.findById(gateId).orElseThrow().boundDevice, "해제한 태블릿이 다시 묶이면 안 됩니다");
+        assertEquals(until, gates.findById(gateId).orElseThrow().tokenExpiresAt, "해제는 유효기간을 바꾸지 않습니다");
+
+        // The same tablet - or another - is connected again from the link and code.
+        String again = (String) gateSetup.complete(setupToken, (String) setup.get("setupCode"), "tablet-1")
+            .get("gateToken");
+        assertNotEquals(token, again);
+        assertEquals(gateId, gateAuth.authenticate(gateId, again, "tablet-1").id);
+        assertEquals("tablet-1", gates.findById(gateId).orElseThrow().boundDevice);
     }
 
     @Test void rotatingAGateTokenAlsoFreesTheTerminal() {
@@ -779,7 +816,6 @@ class ConsoleOperationsTest {
 
     // --- gate setup and terminal binding ---------------------------------------
 
-    @Autowired com.plink.ticket.service.GateSetupService gateSetup;
     @Autowired com.plink.ticket.controller.GateController gateController;
 
     private String setupToken(Map<String, Object> opened) {

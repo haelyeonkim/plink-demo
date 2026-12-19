@@ -244,6 +244,7 @@ class FaceTrackTest {
         ResponseStatusException refused = assertThrows(ResponseStatusException.class,
             () -> gateController.face(entry.id, "t", null, framesOf(capture("kappa").get(0))));
         assertEquals(HttpStatus.FORBIDDEN, refused.getStatusCode());
+        assertTrue(refused.getReason().contains("사용할 수 없는 입장권"), refused.getReason());
         assertEquals(1, denials(sessionId), "거절은 원장에 남습니다");
         assertFalse(admissionRepository.find(ticket.id).map(p -> p.inside()).orElse(false));
     }

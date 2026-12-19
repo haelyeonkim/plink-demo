@@ -6,7 +6,9 @@ import {
   ApiError, fetchCommunity, fetchInvites, presentCoupon, fetchFaceStatus, fetchTicket, fetchVenue, presentTicket, reissueTicket, unreachable,
   type CommunitySummary, type InviteView, type TicketCoupon, type TicketSchedule, type TicketView, type VenueView,
 } from '../ticket/api';
-import { coarsePosition, passkeyError, runCeremony, supportsPasskeys, type CeremonyStage } from '../ticket/passkey';
+import {
+  coarsePosition, passkeyError, positionRefused, runCeremony, supportsPasskeys, type CeremonyStage,
+} from '../ticket/passkey';
 import ClaimConsent from '@shared/components/ClaimConsent';
 import ConfirmDialog from '@shared/components/ConfirmDialog';
 import { alreadyOnDevice, preferredChoice, rememberPasskey, type ClaimChoice } from '@shared/passkeyClaim';
@@ -451,7 +453,11 @@ export default function TicketPage() {
     } catch (err) {
       if (!(err instanceof ApiError) || err.status !== 403) throw err;
       const view = await fetchTicket(sessionId, token);
-      if (!view.locked) throw err;
+      if (!view.locked) {
+        // Refused where the phone said it was: the next try asks for where it is now.
+        if (ticket?.event.geoCheck) positionRefused();
+        throw err;
+      }
       await sealed('unlock', onStage => runCeremony(sessionId, token, { intent: 'VIEW', onStage }));
       await reload();
       setGrant(await open());

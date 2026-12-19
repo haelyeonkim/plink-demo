@@ -149,6 +149,29 @@ class FieldOpsTest {
         assertFalse(ledger.find(ticket.id).orElseThrow().inside(), "입장 후 퇴장까지 반영됩니다");
     }
 
+    /**
+     * A ticket switched off while a terminal was offline is still registered to its
+     * holder; the conflict must say it was switched off, not that it never registered.
+     */
+    @Test void aRevokedTicketReplayedOfflineIsCalledRevoked() {
+        long sessionId = newSession();
+        Ticket ticket = boundTicket(sessionId);
+        Gate entry = gate(sessionId, "IN");
+        Map<String, Object> grant = presentations.issue(ticket, "IN", true);
+        String code = TicketCodes.code(grant, 1);
+        tickets.setRevoked(ticket.id, true);
+
+        Map<String, Object> replayed = offline.replay(entry,
+            List.of(Map.of("code", code, "capturedAt", Instant.now().toString())));
+        assertEquals(0, replayed.get("applied"));
+        assertEquals(1, replayed.get("flagged"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> conflicts = (List<Map<String, Object>>) replayed.get("conflicts");
+        String reason = String.valueOf(conflicts.get(0).get("reason"));
+        assertTrue(reason.contains("사용할 수 없는 입장권"), reason);
+        assertFalse(reason.contains("등록이 완료되지 않은"), reason);
+    }
+
     @Test void anExpiredCodeStillCountsWhenItWasCapturedOffline() {
         long sessionId = newSession();
         Ticket ticket = boundTicket(sessionId);

@@ -1728,6 +1728,9 @@ export default function TicketAdmin() {
               </p>
             )}
             <div className="gate-grid">{byNeed(doors).map(card)}</div>
+            {/* Outside the add card: adding the first gate folds that card away, and the
+                link and code just made must stay in view. */}
+            {setupPanel && doors.some(gate => gate.gateId === gateSetup?.gateId) && setupPanel}
             <details className="console-card add-card" open={doors.length === 0}>
               <summary>{doors.length === 0 ? '첫 게이트 추가' : '게이트 추가'}
                 <InfoTip label="게이트 추가">
@@ -1767,7 +1770,6 @@ export default function TicketAdmin() {
                   </div>
                 </details>
                 <button className="btn-secondary" type="submit" disabled={busy}>게이트 추가</button>
-                {setupPanel && doors.some(gate => gate.gateId === gateSetup?.gateId) && setupPanel}
               </form>
             </details>
           </div>

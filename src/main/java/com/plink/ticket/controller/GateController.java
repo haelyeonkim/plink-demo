@@ -149,7 +149,10 @@ public class GateController {
             // each of those as a refusal filled the ledger with DENIED rows for an empty
             // corridor and buried the real ones. What it saw is already in the face
             // attempts.
-            if (refused.getStatusCode().value() != HttpStatus.NOT_FOUND.value()) {
+            // An unreachable face service is no verdict about anybody either: the
+            // terminal stops asking after a few of these, and the ledger stays clean.
+            if (refused.getStatusCode().value() != HttpStatus.NOT_FOUND.value()
+                    && !refused.getStatusCode().is5xxServerError()) {
                 admissions.recordDenied(gate, null, "FACE", refused.getReason());
             }
             throw refused;

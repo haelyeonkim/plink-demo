@@ -163,6 +163,32 @@ class ScheduleTest {
         assertEquals("ENDED", schedule.holderView(event(id), everyDay, at("2030-05-14T12:00")).get("state"));
     }
 
+    /**
+     * A pass with no days can never come in. It is refused when it is made or saved; a
+     * pass made without naming days is an every-day pass.
+     */
+    @Test void aPassMustAdmitOnSomeDay() {
+        long id = threeDays();
+        java.util.HashMap<String, Object> empty = new java.util.HashMap<>();
+        empty.put("name", "빈 종류");
+        empty.put("days", List.of());
+        ResponseStatusException refused = assertThrows(ResponseStatusException.class,
+            () -> schedule.createPass(id, empty));
+        assertEquals(HttpStatus.BAD_REQUEST, HttpStatus.valueOf(refused.getStatusCode().value()));
+        assertTrue(refused.getReason().contains("하루 이상"), refused.getReason());
+
+        long everyDay = pass(id, "자유권", null);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((List<Map<String, Object>>) schedule.console(id).get("passes")).stream()
+            .filter(p -> ((Number) p.get("id")).longValue() == everyDay).findFirst().orElseThrow();
+        assertNull(row.get("days"), "날짜를 고르지 않은 종류는 전 일정입니다");
+
+        java.util.HashMap<String, Object> emptied = new java.util.HashMap<>();
+        emptied.put("name", "자유권");
+        emptied.put("days", List.of());
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> schedule.updatePass(id, everyDay, emptied)));
+    }
+
     @Test void passesStayWithinTheSchedule() {
         long id = threeDays();
         java.util.HashMap<String, Object> outside = new java.util.HashMap<>();

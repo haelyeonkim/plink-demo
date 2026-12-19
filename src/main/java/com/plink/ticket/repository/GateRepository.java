@@ -103,9 +103,13 @@ public class GateRepository {
         return jdbc.update("DELETE FROM gate WHERE id = ?", id);
     }
 
-    /** Frees the gate so another terminal can take it, from the console. */
-    public void releaseDevice(String id) {
-        jdbc.update("UPDATE gate SET bound_device = NULL, bound_at = NULL WHERE id = ?", id);
+    /**
+     * Frees the gate and swaps its token in one statement, from the console. The end date
+     * stays as set: releasing is about which tablet holds the gate, not about time.
+     */
+    public void releaseDevice(String id, String tokenHmac, String tokenCipher) {
+        jdbc.update("UPDATE gate SET token_hmac = ?, token_cipher = ?, bound_device = NULL, bound_at = NULL "
+            + "WHERE id = ?", tokenHmac, tokenCipher, id);
     }
 
     public void rotateToken(String id, String tokenHmac, String tokenCipher,
