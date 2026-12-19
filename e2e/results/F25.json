@@ -1,0 +1,94 @@
+{
+  "id": "F25",
+  "title": "QR 위조·시간·한도 음성",
+  "run": "12190031",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T00:31:06.568Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트, 겸용 게이트, 부스·쿠폰, 보유자 2명(하나는 한도 전용) 준비",
+      "status": "pass",
+      "ms": 11929
+    },
+    {
+      "id": "coupon-on-gate",
+      "title": "(−) 쿠폰 QR을 입장 게이트에 → 쿠폰 QR이에요",
+      "status": "pass",
+      "ms": 212
+    },
+    {
+      "id": "open",
+      "title": "보유자가 입장 QR을 연다 (grant 90초, 10초 회전)",
+      "status": "pass",
+      "ms": 85,
+      "note": {
+        "life": 90
+      }
+    },
+    {
+      "id": "screenshot-late",
+      "title": "(−) 화면을 캡처해 15초 뒤 보여 주기 → 지난 코드예요",
+      "status": "pass",
+      "ms": 16337
+    },
+    {
+      "id": "bad-mac",
+      "title": "(−) 서명을 바꾼 코드 → 코드 서명이 올바르지 않아요",
+      "status": "pass",
+      "ms": 4088
+    },
+    {
+      "id": "stale",
+      "title": "(−) 20초 전 시각의 코드(스크린샷) → 지난 코드예요",
+      "status": "pass",
+      "ms": 4250
+    },
+    {
+      "id": "future",
+      "title": "(−) 30초 뒤 시각의 코드 → 코드 시각이 올바르지 않아요",
+      "status": "pass",
+      "ms": 4202
+    },
+    {
+      "id": "counter-zero",
+      "title": "(−) 카운터를 0으로 되돌린 코드 → 이미 지난 코드예요",
+      "status": "fail",
+      "ms": 4404,
+      "error": "got 입장 · OVOKTNDBJIM5",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F25-counter-zero.png"
+    },
+    {
+      "id": "not-plk",
+      "title": "(−) 형식이 아닌 QR(URL) → 입장권 코드가 아니에요",
+      "status": "pass",
+      "ms": 3348
+    },
+    {
+      "id": "unknown-grant",
+      "title": "(−) 없는 grant id → 만료된 코드예요",
+      "status": "pass",
+      "ms": 4212
+    },
+    {
+      "id": "valid",
+      "title": "음성 시도 뒤에도 정상 코드 하나로 입장 (음성 시도는 grant를 쓰지 않음)",
+      "status": "fail",
+      "ms": 4357,
+      "error": "got 거부 · 이미 사용한 코드예요.",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F25-valid.png"
+    },
+    {
+      "id": "cleanup",
+      "title": "이 흐름의 게이트와 부스 삭제",
+      "status": "pass",
+      "ms": 43,
+      "note": {
+        "gates": 1
+      }
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T00:32:04.969Z",
+  "status": "fail"
+}

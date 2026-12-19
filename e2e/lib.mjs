@@ -125,7 +125,8 @@ function decodeQP(s) {
   return Buffer.from(bytes).toString('utf8');
 }
 function decodeHeader(v) {
-  return v.replace(/=\?utf-8\?([BQ])\?([^?]*)\?=/gi, (_, enc, text) => enc.toUpperCase() === 'B'
+  // RFC 2047: whitespace between adjacent encoded-words is not part of the text.
+  return v.replace(/\?=\s+=\?/g, '?==?').replace(/=\?utf-8\?([BQ])\?([^?]*)\?=/gi, (_, enc, text) => enc.toUpperCase() === 'B'
     ? Buffer.from(text, 'base64').toString('utf8') : decodeQP(text.replace(/_/g, ' ')));
 }
 /** Decoded text of every body part in a raw message. */
@@ -152,15 +153,26 @@ export function mails() {
     const get = name => decodeHeader((head.match(new RegExp(`^${name}:\\s*(.*)$`, 'mi')) || [])[1] || '');
     const text = bodies(raw);
     const links = [...new Set((text.match(/https?:\/\/[^\s"'<>)]+/g) || []).map(u => u.replace(/&amp;/g, '&')))];
-    return { to: get('To'), subject: get('Subject'), date: get('Date'), text, links };
+    return { id: get('Message-ID') || head.slice(0, 120), to: get('To'), subject: get('Subject'), date: get('Date'), text, links };
   });
 }
-export function mailCount() { return mails().length; }
+// The mailbox can shrink while a flow waits (something outside the tests has emptied it),
+// so a position is not a safe "after". mailCount() returns the count as before, and also
+// remembers which messages existed then; waitMail({ after }) skips exactly those.
+const seenAt = new Map();
+export function mailCount() {
+  const all = mails();
+  seenAt.set(all.length, new Set(all.map(m => m.id)));
+  return all.length;
+}
 /** Waits for a mail to the address (after skip earlier ones) and returns it. */
 export async function waitMail(to, { after = 0, timeout = 30000, subject } = {}) {
   const end = Date.now() + timeout;
+  const seen = seenAt.get(after);
   while (Date.now() < end) {
-    const hit = mails().slice(after).filter(m => m.to.includes(to) && (!subject || subject.test(m.subject))).pop();
+    const all = mails();
+    const fresh = seen ? all.filter(m => !seen.has(m.id)) : all.slice(all.length >= after ? after : 0);
+    const hit = fresh.filter(m => m.to.toLowerCase().includes(to.toLowerCase()) && (!subject || subject.test(m.subject))).pop();
     if (hit) return hit;
     await pause(1000);
   }

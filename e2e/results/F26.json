@@ -1,0 +1,32 @@
+{
+  "id": "F26",
+  "title": "위치 바인딩(geo ENFORCE)",
+  "run": "12190032",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T00:32:41.394Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트에 API로 geoMode=ENFORCE·좌표·반경 300m 설정",
+      "status": "pass",
+      "ms": 95
+    },
+    {
+      "id": "bad-policy",
+      "title": "(−) 잘못된 위치 정책 값은 400",
+      "status": "pass",
+      "ms": 23
+    },
+    {
+      "id": "claim",
+      "title": "등록할 때는 위치를 묻지 않는다",
+      "status": "fail",
+      "ms": 20575,
+      "error": "locator.waitFor: Timeout 20000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('h2 .pill').filter({ hasText: /장외|장내/ }) to be visible\u001b[22m | ",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F26-claim.png"
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T00:33:02.822Z",
+  "status": "fail"
+}

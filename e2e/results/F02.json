@@ -1,0 +1,181 @@
+{
+  "id": "F02",
+  "title": "로그인 실패, 잠금, 로그아웃",
+  "run": "12190025",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T00:25:01.349Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "owner가 1회용 계정을 만든다 (링크 권한만)",
+      "status": "pass",
+      "ms": 425,
+      "note": {
+        "id": 10
+      }
+    },
+    {
+      "id": "google-off",
+      "title": "stage는 Google 로그인이 꺼져 있고 버튼이 없다 (ACC-03)",
+      "status": "pass",
+      "ms": 190
+    },
+    {
+      "id": "google-error",
+      "title": "/login?error=google-denied와 ?error=x 문구 (ACC-03)",
+      "status": "pass",
+      "ms": 94
+    },
+    {
+      "id": "wrong-password",
+      "title": "(−) 틀린 비밀번호는 401과 공통 문구",
+      "status": "pass",
+      "ms": 169
+    },
+    {
+      "id": "unknown-email",
+      "title": "(−) 없는 이메일도 같은 401 문구 (계정 존재를 드러내지 않음)",
+      "status": "pass",
+      "ms": 109
+    },
+    {
+      "id": "csrf-missing",
+      "title": "(−) CSRF 헤더 없는 로그인 POST는 403 (ACC-04)",
+      "status": "pass",
+      "ms": 73
+    },
+    {
+      "id": "lock-unknown",
+      "title": "(−) 없는 이메일로 5회 실패하면 6번째는 429 잠금 문구 (ACC-02)",
+      "status": "pass",
+      "ms": 651,
+      "note": {
+        "statuses": "401,401,401,401,401,429"
+      }
+    },
+    {
+      "id": "lock-right-password",
+      "title": "(−) 잠긴 1회용 계정은 맞는 비밀번호도 429로 거부",
+      "status": "pass",
+      "ms": 536
+    },
+    {
+      "id": "unauth-api",
+      "title": "(−) 로그인 없이 보호 API는 401 JSON 문구 (ACC-04)",
+      "status": "pass",
+      "ms": 9
+    },
+    {
+      "id": "guard-redirect",
+      "title": "(−) 로그아웃 상태에서 /admin/data/logs?q=x → /login?next=… (ACC-06)",
+      "status": "pass",
+      "ms": 146
+    },
+    {
+      "id": "csrf-rotated",
+      "title": "(−) 로그인 전에 받은 CSRF 토큰은 로그인 뒤 403 (ACC-01, ACC-04)",
+      "status": "pass",
+      "ms": 398
+    },
+    {
+      "id": "already-signed-in",
+      "title": "로그인한 채 /links/login을 열면 /links로 바로 간다",
+      "status": "pass",
+      "ms": 41
+    },
+    {
+      "id": "logout-desktop",
+      "title": "데스크톱 계정 메뉴 → 로그아웃 → 로그인 화면 (ACC-05)",
+      "status": "pass",
+      "ms": 132
+    },
+    {
+      "id": "next-evil",
+      "title": "(−) /links/login?next=//evil.example로 로그인 → /links (open redirect 방어)",
+      "status": "pass",
+      "ms": 188
+    },
+    {
+      "id": "next-backslash",
+      "title": "(−) ?next=/%5Cevil.example 도 /links",
+      "status": "pass",
+      "ms": 182
+    },
+    {
+      "id": "next-ok",
+      "title": "?next=/links/contents 는 그 화면으로 돌아간다",
+      "status": "pass",
+      "ms": 186
+    },
+    {
+      "id": "site-login",
+      "title": "/login(사이트)으로 로그인하면 /ticketmain에 도착 (ACC-01)",
+      "status": "pass",
+      "ms": 184
+    },
+    {
+      "id": "logout-api",
+      "title": "로그아웃 API는 204이고 이후 세션은 비어 있다 (ACC-05)",
+      "status": "pass",
+      "ms": 201
+    },
+    {
+      "id": "logout-mobile",
+      "title": "휴대폰 메뉴 → 로그아웃 → /tickets/login (ACC-05, ACC-10)",
+      "status": "pass",
+      "ms": 426
+    },
+    {
+      "id": "log-auth-locked",
+      "title": "로그 AUTH·실패 필터에 없는 이메일의 unknown_account 5건과 locked 1건 (DATA-03)",
+      "status": "pass",
+      "ms": 15,
+      "note": {
+        "ip": "127.0.0.1"
+      }
+    },
+    {
+      "id": "log-auth-ui",
+      "title": "로그 화면: 필터 칩, 건수, 실패 행 표시 (DATA-03, DATA-04)",
+      "status": "pass",
+      "ms": 109
+    },
+    {
+      "id": "log-redacted",
+      "title": "로그인 요청 로그의 원본에 비밀번호가 없고 [가림]으로 남는다 (ACC-01, DATA-04)",
+      "status": "pass",
+      "ms": 64
+    },
+    {
+      "id": "log-redacted-ui",
+      "title": "로그 행을 눌러 원본을 펼쳐도 비밀번호가 보이지 않는다 (DATA-04)",
+      "status": "pass",
+      "ms": 161
+    },
+    {
+      "id": "locked-chip",
+      "title": "잠긴 1회용 계정 행에 \"잠김\" 표시가 보인다 (ACC-21)",
+      "status": "fail",
+      "ms": 168,
+      "error": "locked=false, chip=0",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F02-locked-chip.png"
+    },
+    {
+      "id": "client-ip",
+      "title": "로그의 클라이언트 주소가 실제 주소다 (127.0.0.1이 아니어야 잠금이 사람마다 걸림)",
+      "status": "fail",
+      "ms": 100,
+      "error": "ip=127.0.0.1, forwardedFor=192.168.0.3",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F02-client-ip.png"
+    },
+    {
+      "id": "cleanup",
+      "title": "1회용 계정 삭제",
+      "status": "pass",
+      "ms": 25
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T00:25:06.913Z",
+  "status": "fail"
+}

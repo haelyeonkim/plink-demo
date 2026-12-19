@@ -1,0 +1,260 @@
+{
+  "id": "F03",
+  "title": "공개 페이지 둘러보기(데스크톱과 휴대폰)",
+  "run": "12190028",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T00:28:51.551Z",
+  "steps": [
+    {
+      "id": "root-302",
+      "title": "`/`는 302로 /ticketmain, 쿼리는 그대로 (FRONT-01)",
+      "status": "pass",
+      "ms": 105
+    },
+    {
+      "id": "og-head",
+      "title": "/ticketmain, /linkmain HTML에 title·description·og 태그 (FRONT-02)",
+      "status": "pass",
+      "ms": 14
+    },
+    {
+      "id": "noindex",
+      "title": "X-Robots-Tag: 공개 4쪽에는 없고 콘솔·로그인·API·/x/에는 noindex (FRONT-02)",
+      "status": "pass",
+      "ms": 35
+    },
+    {
+      "id": "d-page-ticketmain",
+      "title": "[desktop] /ticketmain: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 1003
+    },
+    {
+      "id": "d-page-linkmain",
+      "title": "[desktop] /linkmain: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 591
+    },
+    {
+      "id": "d-page-linkguide",
+      "title": "[desktop] /linkguide: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 579
+    },
+    {
+      "id": "d-page-ticketguide",
+      "title": "[desktop] /ticketguide: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 597
+    },
+    {
+      "id": "d-page-login",
+      "title": "[desktop] /login: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 566
+    },
+    {
+      "id": "d-page-links-login",
+      "title": "[desktop] /links/login: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 547
+    },
+    {
+      "id": "d-page-tickets-login",
+      "title": "[desktop] /tickets/login: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 651
+    },
+    {
+      "id": "d-guest-menu",
+      "title": "[desktop] 로그인 전 메뉴는 가이드만, \"로그인\" 링크는 브랜드 로그인으로 (ACC-10)",
+      "status": "pass",
+      "ms": 127
+    },
+    {
+      "id": "d-ticketmain",
+      "title": "[desktop] /ticketmain: 제목, 기능 둘러보기 스크롤, 기능 탭, FAQ (FRONT-03)",
+      "status": "pass",
+      "ms": 2549
+    },
+    {
+      "id": "d-ticketmain-start",
+      "title": "[desktop] /ticketmain \"시작하기\" → /tickets/login?next=%2Ftickets (FRONT-07)",
+      "status": "pass",
+      "ms": 290
+    },
+    {
+      "id": "d-linkmain",
+      "title": "[desktop] /linkmain: 제목, 기능 둘러보기 없음, FAQ 3개, 시작하기 → /links/login (FRONT-04, FRONT-07)",
+      "status": "pass",
+      "ms": 140
+    },
+    {
+      "id": "d-home-link",
+      "title": "[desktop] 로그인 화면 \"홈으로 돌아가기\": /links/login → /linkmain, /login → /ticketmain (FRONT-07)",
+      "status": "pass",
+      "ms": 286
+    },
+    {
+      "id": "d-walk-link",
+      "title": "[desktop] /linkguide Walkthrough 4단계 → 잠김 → 처음부터 다시 (FRONT-05, FRONT-06)",
+      "status": "pass",
+      "ms": 231
+    },
+    {
+      "id": "d-walk-ticket",
+      "title": "[desktop] /ticketguide Walkthrough 4단계 → 잠김 → 처음부터 다시 (FRONT-05, FRONT-06)",
+      "status": "pass",
+      "ms": 232
+    },
+    {
+      "id": "d-hash",
+      "title": "[desktop] /ticketmain#guide → /ticketguide, #trust → 해시 없는 주소로 바꾸고 그 섹션으로 스크롤 (FRONT-03)",
+      "status": "pass",
+      "ms": 1344
+    },
+    {
+      "id": "d-standalone",
+      "title": "[desktop] /x/<임의>, /s/<임의>는 로고만 있는 헤더, 메뉴·Footer 없음 (FRONT-08, DATA-09)",
+      "status": "pass",
+      "ms": 1157
+    },
+    {
+      "id": "d-unknown",
+      "title": "[desktop] (−) 모르는 경로 /no-such-page 는 404 안내를 보여 줘야 한다 (FRONT-09)",
+      "status": "fail",
+      "ms": 179,
+      "error": "main is empty: no 404 page",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F03-d-unknown.png"
+    },
+    {
+      "id": "d-privacy",
+      "title": "[desktop] (−) /privacy 에 개인정보처리방침이 열려야 한다 (FRONT-09)",
+      "status": "fail",
+      "ms": 122,
+      "error": "no privacy page (Privacy.tsx has no route)",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F03-d-privacy.png"
+    },
+    {
+      "id": "m-page-ticketmain",
+      "title": "[mobile] /ticketmain: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 1311
+    },
+    {
+      "id": "m-page-linkmain",
+      "title": "[mobile] /linkmain: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 655
+    },
+    {
+      "id": "m-page-linkguide",
+      "title": "[mobile] /linkguide: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 655
+    },
+    {
+      "id": "m-page-ticketguide",
+      "title": "[mobile] /ticketguide: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 605
+    },
+    {
+      "id": "m-page-login",
+      "title": "[mobile] /login: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 576
+    },
+    {
+      "id": "m-page-links-login",
+      "title": "[mobile] /links/login: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 583
+    },
+    {
+      "id": "m-page-tickets-login",
+      "title": "[mobile] /tickets/login: 탭 제목, 브랜드, 로고, Footer, 가로 넘침 0, 오류 0 (ACC-10~12)",
+      "status": "pass",
+      "ms": 717
+    },
+    {
+      "id": "m-guest-menu",
+      "title": "[mobile] 로그인 전 메뉴는 가이드만, \"로그인\" 링크는 브랜드 로그인으로 (ACC-10)",
+      "status": "pass",
+      "ms": 296
+    },
+    {
+      "id": "m-ticketmain",
+      "title": "[mobile] /ticketmain: 제목, 기능 둘러보기 스크롤, 기능 탭, FAQ (FRONT-03)",
+      "status": "pass",
+      "ms": 5116
+    },
+    {
+      "id": "m-ticketmain-start",
+      "title": "[mobile] /ticketmain \"시작하기\" → /tickets/login?next=%2Ftickets (FRONT-07)",
+      "status": "pass",
+      "ms": 371
+    },
+    {
+      "id": "m-linkmain",
+      "title": "[mobile] /linkmain: 제목, 기능 둘러보기 없음, FAQ 3개, 시작하기 → /links/login (FRONT-04, FRONT-07)",
+      "status": "pass",
+      "ms": 180
+    },
+    {
+      "id": "m-home-link",
+      "title": "[mobile] 로그인 화면 \"홈으로 돌아가기\": /links/login → /linkmain, /login → /ticketmain (FRONT-07)",
+      "status": "pass",
+      "ms": 354
+    },
+    {
+      "id": "m-walk-link",
+      "title": "[mobile] /linkguide Walkthrough 4단계 → 잠김 → 처음부터 다시 (FRONT-05, FRONT-06)",
+      "status": "pass",
+      "ms": 362
+    },
+    {
+      "id": "m-walk-ticket",
+      "title": "[mobile] /ticketguide Walkthrough 4단계 → 잠김 → 처음부터 다시 (FRONT-05, FRONT-06)",
+      "status": "pass",
+      "ms": 297
+    },
+    {
+      "id": "m-hash",
+      "title": "[mobile] /ticketmain#guide → /ticketguide, #trust → 해시 없는 주소로 바꾸고 그 섹션으로 스크롤 (FRONT-03)",
+      "status": "pass",
+      "ms": 1689
+    },
+    {
+      "id": "m-standalone",
+      "title": "[mobile] /x/<임의>, /s/<임의>는 로고만 있는 헤더, 메뉴·Footer 없음 (FRONT-08, DATA-09)",
+      "status": "pass",
+      "ms": 1152
+    },
+    {
+      "id": "m-unknown",
+      "title": "[mobile] (−) 모르는 경로 /no-such-page 는 404 안내를 보여 줘야 한다 (FRONT-09)",
+      "status": "fail",
+      "ms": 166,
+      "error": "main is empty: no 404 page",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F03-m-unknown.png"
+    },
+    {
+      "id": "m-privacy",
+      "title": "[mobile] (−) /privacy 에 개인정보처리방침이 열려야 한다 (FRONT-09)",
+      "status": "fail",
+      "ms": 151,
+      "error": "no privacy page (Privacy.tsx has no route)",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F03-m-privacy.png"
+    },
+    {
+      "id": "legacy",
+      "title": "옛 주소들이 새 주소로 바뀐다 (로그아웃 상태라 next로 확인) (FRONT-10)",
+      "status": "pass",
+      "ms": 1522
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T00:29:20.340Z",
+  "status": "fail"
+}

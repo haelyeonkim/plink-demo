@@ -1,0 +1,62 @@
+{
+  "id": "F27",
+  "title": "모바일 정책과 인앱 브라우저",
+  "run": "12190031",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T00:31:52.653Z",
+  "steps": [
+    {
+      "id": "setup",
+      "title": "테스트 이벤트와 입장권 4장(메일 없이) 준비 (TIX-11)",
+      "status": "pass",
+      "ms": 1557,
+      "note": {
+        "sessionId": 36
+      }
+    },
+    {
+      "id": "desktop",
+      "title": "데스크톱 브라우저로 열어도 동작(ADVISE), 응답에 `X-Mobile-Advice: desktop` (TIX-28)",
+      "status": "pass",
+      "ms": 380
+    },
+    {
+      "id": "desktop-no-ui",
+      "title": "ADVISE에서는 데스크톱 화면에 별도 안내가 없음(현재 동작 기록) (TIX-28)",
+      "status": "pass",
+      "ms": 396
+    },
+    {
+      "id": "pixel-header",
+      "title": "휴대폰(Pixel 7, `Sec-CH-UA-Mobile: ?1`)으로 열면 `X-Mobile-Advice` 없음 (TIX-28)",
+      "status": "pass",
+      "ms": 5785
+    },
+    {
+      "id": "pixel-plain",
+      "title": "Pixel 7 에뮬레이션만(추가 헤더 없음)으로도 휴대폰으로 판정되는지 기록 (TIX-28)",
+      "status": "pass",
+      "ms": 222,
+      "note": {
+        "secChUaMobile": "?1"
+      }
+    },
+    {
+      "id": "kakao",
+      "title": "KakaoTalk 인앱 UA로 열면 `X-InApp-Browser` 헤더와 `카카오톡 등 앱 안의 브라우저…` 경고 (−, TIX-28)",
+      "status": "pass",
+      "ms": 318
+    },
+    {
+      "id": "usb",
+      "title": "휴대폰이 아닌 인증기(transport usb)로 새 등록 → `인증이 취소되었어요…`, 등록되지 않음 (−, TIX-23, TIX-28)",
+      "status": "fail",
+      "ms": 70997,
+      "error": "locator.waitFor: Timeout 70000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('.error-text[role=alert]') to be visible\u001b[22m | ",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F27-usb.png"
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T00:33:12.712Z",
+  "status": "fail"
+}

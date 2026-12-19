@@ -1,0 +1,132 @@
+{
+  "id": "F14",
+  "title": "초대장 변경 알림과 응답 마감",
+  "run": "12190029",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T00:29:19.382Z",
+  "steps": [
+    {
+      "id": "login",
+      "title": "org 로그인",
+      "status": "pass",
+      "ms": 505
+    },
+    {
+      "id": "setup",
+      "title": "초대장(장소 A, 요금 무료) + 게스트 1명 추가",
+      "status": "pass",
+      "ms": 691,
+      "note": {
+        "id": 5
+      }
+    },
+    {
+      "id": "guest-attend",
+      "title": "게스트가 패스키로 열고 참석",
+      "status": "pass",
+      "ms": 402
+    },
+    {
+      "id": "INV-03-form",
+      "title": "수정 화면: 제목 \"초대장 수정\", 안내 문구, 알림 체크박스(기본 해제)",
+      "status": "pass",
+      "ms": 132
+    },
+    {
+      "id": "INV-03-notify",
+      "title": "제목·장소·일시를 고치고 알림을 체크해 저장 → \"받은 분 1명에게 변경 알림 메일을 보냈어요.\"",
+      "status": "pass",
+      "ms": 240
+    },
+    {
+      "id": "INV-03-mail",
+      "title": "변경 메일: 새 제목으로 된 제목, 바뀐 줄(행사 이름, 일시, 장소), 다시 응답 안내, 개인 주소",
+      "status": "pass",
+      "ms": 0
+    },
+    {
+      "id": "INV-03-guest-sees",
+      "title": "게스트가 다시 열면 바뀐 내용이 보이고 참석 응답은 그대로",
+      "status": "pass",
+      "ms": 109
+    },
+    {
+      "id": "INV-03-nochange",
+      "title": "바뀐 것 없이 알림을 체크해 저장 → \"바뀐 내용이 없어서…\", 메일 없음",
+      "status": "pass",
+      "ms": 4233
+    },
+    {
+      "id": "INV-03-silent",
+      "title": "요금만 바꾸고 알림 없이 저장 → \"따로 알리지 않았어요.\", 메일 없음",
+      "status": "pass",
+      "ms": 4244
+    },
+    {
+      "id": "INV-14-past",
+      "title": "(−) 지난 시각을 응답 마감으로 고르면 화면에서 막힌다",
+      "status": "pass",
+      "ms": 1816
+    },
+    {
+      "id": "INV-14-after-start",
+      "title": "(−) 행사 일시 뒤의 마감도 막힌다",
+      "status": "pass",
+      "ms": 18
+    },
+    {
+      "id": "INV-14-api-past",
+      "title": "(−) API로 지난 마감을 보내도 400 \"응답 마감은 지금 이후로 정해 주세요.\"",
+      "status": "pass",
+      "ms": 20
+    },
+    {
+      "id": "INV-14-set",
+      "title": "응답 마감을 2~3분 뒤로 정해 저장 → 상세에 \"응답 마감\", 게스트 화면에 마감 안내",
+      "status": "pass",
+      "ms": 178,
+      "note": {
+        "secondsLeft": 147
+      }
+    },
+    {
+      "id": "INV-14-wait",
+      "title": "마감 시각까지 기다린다",
+      "status": "pass",
+      "ms": 150499
+    },
+    {
+      "id": "INV-14-guest-closed",
+      "title": "(−) 마감 뒤 게스트 화면: 버튼이 없고 \"응답 마감이 지났어요. 참석으로 알려 드렸어요.\"",
+      "status": "pass",
+      "ms": 122
+    },
+    {
+      "id": "INV-14-api-closed",
+      "title": "(−) 마감 뒤 RSVP API는 409 \"응답 마감이 지났어요.\"",
+      "status": "pass",
+      "ms": 17
+    },
+    {
+      "id": "INV-14-admin-closed",
+      "title": "관리자 상세: \"응답 마감 … · 마감됨\"",
+      "status": "pass",
+      "ms": 173
+    },
+    {
+      "id": "INV-03-after-deadline",
+      "title": "지난 마감은 그대로 두고 저장할 수 있고, 마감 뒤 변경 메일에는 \"다시 응답\" 안내가 없다",
+      "status": "pass",
+      "ms": 378
+    },
+    {
+      "id": "INV-14-reopen",
+      "title": "마감을 다시 미래로 늘리면 게스트가 다시 응답할 수 있다",
+      "status": "pass",
+      "ms": 1266
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T00:32:05.096Z",
+  "status": "pass"
+}

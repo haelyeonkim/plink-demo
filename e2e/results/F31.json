@@ -1,0 +1,201 @@
+{
+  "id": "F31",
+  "title": "부스 관리자: 초대→OTP→패스키→쿠폰→사용→해지",
+  "run": "12190030",
+  "base": "https://passlink-stage.ddak.app",
+  "started": "2026-12-19T00:30:45.451Z",
+  "steps": [
+    {
+      "id": "event",
+      "title": "테스트 이벤트 만들기",
+      "status": "pass",
+      "ms": 192,
+      "note": {
+        "sid": 31
+      }
+    },
+    {
+      "id": "holder",
+      "title": "보유자 입장권 발급·메일·휴대폰 패스키 등록",
+      "status": "pass",
+      "ms": 5751,
+      "note": {
+        "ticket": "7WS5A7NPTWIU"
+      }
+    },
+    {
+      "id": "booth",
+      "title": "콘솔 부스 탭에서 부스 만들기 (BOOTH-01)",
+      "status": "pass",
+      "ms": 213,
+      "note": {
+        "boothId": 14,
+        "terminal": "g-qrljesqp"
+      }
+    },
+    {
+      "id": "invite",
+      "title": "단말 관리자 초대 → 링크 1회 표시 + 초대 메일 (BOOTH-05)",
+      "status": "pass",
+      "ms": 293
+    },
+    {
+      "id": "otp-wrong-email",
+      "title": "(−) 초대받지 않은 이메일로 인증번호 요청 → 거부",
+      "status": "pass",
+      "ms": 232
+    },
+    {
+      "id": "otp-send",
+      "title": "초대받은 이메일로 인증번호 받기 → 메일 도착",
+      "status": "pass",
+      "ms": 216
+    },
+    {
+      "id": "otp-429",
+      "title": "(−) 60초 안에 다시 요청 → 429 잠시 후에",
+      "status": "pass",
+      "ms": 12,
+      "note": {
+        "afterMs": 189
+      }
+    },
+    {
+      "id": "otp-wrong",
+      "title": "(−) 틀린 인증번호 → 인증번호가 일치하지 않아요",
+      "status": "pass",
+      "ms": 68
+    },
+    {
+      "id": "otp-ok",
+      "title": "맞는 인증번호 → 패스키 단계",
+      "status": "pass",
+      "ms": 69
+    },
+    {
+      "id": "passkey",
+      "title": "패스키 등록 → 부스 콘솔(현황) 열림 (BOOTH-06, BOOTH-08)",
+      "status": "pass",
+      "ms": 122,
+      "note": {
+        "kpi": "입장권1지금 장내0지급한 쿠폰0사용된 쿠폰0"
+      }
+    },
+    {
+      "id": "offer",
+      "title": "쿠폰 종류 탭에서 쿠폰 만들기 (BOOTH-10)",
+      "status": "pass",
+      "ms": 161
+    },
+    {
+      "id": "issue",
+      "title": "발급 탭에서 전체 입장권에 1장 발급 (BOOTH-11)",
+      "status": "pass",
+      "ms": 148
+    },
+    {
+      "id": "wallet",
+      "title": "보유자 ?view=coupons 지갑에 쿠폰이 보이고 QR이 열림 (COUPON-07)",
+      "status": "pass",
+      "ms": 472
+    },
+    {
+      "id": "scan-redeem",
+      "title": "관리자 스캔 탭(가짜 카메라)으로 사용 처리 → 판정에 쿠폰 이름 (BOOTH-12)",
+      "status": "pass",
+      "ms": 530,
+      "note": {
+        "verdict": "[E2E] 웰컴 커피이 부스 쿠폰은 이게 마지막7WS5A7NPTWIU · [E2E] 웰컴 커피 사용 처리했어요.사용"
+      }
+    },
+    {
+      "id": "holder-used",
+      "title": "보유자 화면에 `쿠폰을 사용했어요` (WS COUPON)",
+      "status": "pass",
+      "ms": 1
+    },
+    {
+      "id": "rescan",
+      "title": "(−) 같은 쿠폰 QR을 다시 스캔 → 거부",
+      "status": "pass",
+      "ms": 3699,
+      "note": {
+        "verdict": "사용 못 함이미 사용한 코드예요."
+      }
+    },
+    {
+      "id": "mgr-list",
+      "title": "관리자 쿠폰 목록 탭에 사용함 1 (BOOTH-13)",
+      "status": "pass",
+      "ms": 78,
+      "note": {
+        "tabs": "전체 1미사용 0사용함 1무효 0"
+      }
+    },
+    {
+      "id": "console-list",
+      "title": "콘솔 쿠폰 발급 내역에 사용함 (COUPON-04)",
+      "status": "pass",
+      "ms": 143,
+      "note": {
+        "row": "[E2E] 웰컴 커피[E2E] F31 12190030 커피7WS5A7NPTWIUtaijun+f31-12190030-holder@localhost.localdomain12. 19. 오전 09:30사용함12. 19. 오"
+      }
+    },
+    {
+      "id": "reissue",
+      "title": "콘솔 `링크 다시 보내기` → 새 링크 메일 (항상 메일)",
+      "status": "pass",
+      "ms": 1176
+    },
+    {
+      "id": "old-link",
+      "title": "(−) 예전 링크 → 링크를 열 수 없어요 (404)",
+      "status": "pass",
+      "ms": 75
+    },
+    {
+      "id": "signin-promise",
+      "title": "새 링크는 콘솔 안내대로 패스키로 바로 로그인 (`패스키는 그대로라 새 링크에서 바로 로그인`)",
+      "status": "fail",
+      "ms": 131,
+      "error": "새 링크가 다시 메일 인증번호부터 요구함 (콘솔 확인창 문구와 다름)",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F31-signin-promise.png"
+    },
+    {
+      "id": "signin",
+      "title": "새 링크에서 다시 로그인 → 콘솔 (BOOTH-07, 기존 패스키 사용)",
+      "status": "pass",
+      "ms": 55203
+    },
+    {
+      "id": "revoke",
+      "title": "콘솔에서 관리자 해지 → 관리자 화면 `관리자 권한이 해지됐어요` (410)",
+      "status": "pass",
+      "ms": 313
+    },
+    {
+      "id": "revoke-open",
+      "title": "해지 확인창 문구대로 열려 있던 관리자 화면이 바로 닫힘 (조작 없이 8초 대기)",
+      "status": "fail",
+      "ms": 8166,
+      "error": "열린 현황 화면이 그대로 남음 — 다음 서버 요청 때에야 닫힘",
+      "shot": "/home/taijun/plink-demo/e2e/.shots/F31-revoke-open.png"
+    },
+    {
+      "id": "revoke-next",
+      "title": "(−) 해지 뒤 다음 조작(쿠폰 목록) → `관리자 권한이 해지됐어요`, 링크 410",
+      "status": "pass",
+      "ms": 94
+    },
+    {
+      "id": "cleanup",
+      "title": "정리: 단말 토큰 폐기, 부스 삭제",
+      "status": "pass",
+      "ms": 108,
+      "note": "terminal token 200, booth delete 200"
+    }
+  ],
+  "problems": [],
+  "finished": "2026-12-19T00:32:04.043Z",
+  "status": "fail"
+}
