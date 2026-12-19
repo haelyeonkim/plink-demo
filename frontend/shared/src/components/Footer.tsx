@@ -18,6 +18,7 @@ export default function Footer() {
         <img src={brand.logo} alt={brand.name} height="22" />
       </Link>
       <p>{brand.key === 'ticket' ? '입장권은 받은 사람의 기기에만 묶여요.' : 'Private by design. Priority by choice.'}</p>
+      <Link className="footer-link" to="/privacy">개인정보처리방침</Link>
       <small>&copy; 2026 Passlink. All rights reserved.</small>
     </footer>
   );
