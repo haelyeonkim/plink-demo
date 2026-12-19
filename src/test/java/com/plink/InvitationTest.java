@@ -659,6 +659,50 @@ class InvitationTest {
         assertEquals("off@example.com", mailbox.sent.get(0)[0]);
     }
 
+    /**
+     * One guest per email, as one ticket per address per event: the same email, whatever its
+     * case or spacing, is refused alone and skipped in a list. One switched off still counts
+     * - it is switched back on instead - and one deleted does not.
+     */
+    @Test void anEmailIsInvitedOnce() throws Exception {
+        long id = invitation("");
+        String code = codeOf(addGuest(id, "once@example.com"));
+        mailbox.clear();
+        mvc.perform(post("/api/links/invitations/" + id + "/guests").session(session).with(csrf())
+                .contentType("application/json").content("{\"email\":\" Once@EXAMPLE.com \"}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error").value("이미 받는 분으로 등록된 이메일이에요."));
+        assertTrue(mailbox.sent.isEmpty(), "거절한 추가는 메일을 보내지 않습니다");
+
+        mvc.perform(post("/api/links/invitations/" + id + "/guests/bulk").session(session).with(csrf())
+                .contentType("application/json")
+                .content("{\"notify\":false,\"rows\":[{\"email\":\"new@example.com\"},{\"email\":\"ONCE@example.com\"},"
+                    + "{\"email\":\"New@example.com\"}]}"))
+            .andExpect(jsonPath("$.issued").value(1))
+            .andExpect(jsonPath("$.failed").value(2))
+            .andExpect(jsonPath("$.results[0].ok").value(true))
+            .andExpect(jsonPath("$.results[1].row").value(2))
+            .andExpect(jsonPath("$.results[1].ok").value(false))
+            .andExpect(jsonPath("$.results[1].error").value("이미 받는 분으로 등록된 이메일이에요."))
+            .andExpect(jsonPath("$.results[2].row").value(3))
+            .andExpect(jsonPath("$.results[2].error").value("이미 받는 분으로 등록된 이메일이에요."));
+
+        setRevoked(id, code, true).andExpect(status().isOk());
+        mvc.perform(post("/api/links/invitations/" + id + "/guests").session(session).with(csrf())
+                .contentType("application/json").content("{\"email\":\"once@example.com\"}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("다시 사용")));
+
+        long guestId = guests.findByCode(code).orElseThrow().id;
+        mvc.perform(delete("/api/links/invitations/" + id + "/guests/" + guestId).session(session).with(csrf()))
+            .andExpect(status().isNoContent());
+        addGuest(id, "once@example.com");
+        assertEquals(2, guests.findByInvitation(id).size());
+
+        // Another invitation is another guest list.
+        addGuest(invitation(""), "once@example.com");
+    }
+
     @Test void anAddressWithAnotherAccountsSlugIsRefusedForAnswersAndPasskeysToo() throws Exception {
         String email = "slugged-" + System.nanoTime() + "@example.com";
         accounts.create(email, PASSWORD, null);

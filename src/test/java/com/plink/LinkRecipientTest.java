@@ -435,6 +435,54 @@ class LinkRecipientTest {
         issue(linkId, "tester@localhost.localdomain", "로컬");
     }
 
+    /**
+     * One address per person per link, as one ticket per address per event: the same email,
+     * whatever its case or spacing, is refused alone and skipped in a list. One switched off
+     * still counts - it is switched back on instead - and one deleted does not.
+     */
+    @Test void anEmailHasOneAddressPerLink() throws Exception {
+        long linkId = createLink();
+        JsonNode first = issue(linkId, "dup@example.com", "처음");
+        mvc.perform(post("/api/links/" + linkId + "/recipients").session(session).with(csrf())
+                .contentType("application/json").content("{\"email\":\"  DUP@Example.com \",\"notify\":false}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error").value("이미 수신자로 등록된 이메일이에요."));
+
+        // In a list, only that row is skipped and reported; a repeat inside the list too.
+        mvc.perform(post("/api/links/" + linkId + "/recipients/bulk").session(session).with(csrf())
+                .contentType("application/json")
+                .content("{\"notify\":false,\"rows\":[{\"email\":\"Dup@example.com\"},{\"email\":\"fresh@example.com\"},"
+                    + "{\"email\":\"FRESH@example.com\"}]}"))
+            .andExpect(jsonPath("$.issued").value(1))
+            .andExpect(jsonPath("$.failed").value(2))
+            .andExpect(jsonPath("$.results[0].row").value(1))
+            .andExpect(jsonPath("$.results[0].ok").value(false))
+            .andExpect(jsonPath("$.results[0].error").value("이미 수신자로 등록된 이메일이에요."))
+            .andExpect(jsonPath("$.results[1].ok").value(true))
+            .andExpect(jsonPath("$.results[2].row").value(3))
+            .andExpect(jsonPath("$.results[2].error").value("이미 수신자로 등록된 이메일이에요."));
+
+        // Switched off, it still holds the email; the reason says to switch it back on.
+        mvc.perform(post("/api/links/" + linkId + "/recipients/" + first.get("id").asLong() + "/status")
+                .session(session).with(csrf()).contentType("application/json").content("{\"revoked\":true}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/links/" + linkId + "/recipients").session(session).with(csrf())
+                .contentType("application/json").content("{\"email\":\"dup@example.com\",\"notify\":false}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("다시 사용")));
+
+        // Deleted, it does not.
+        mvc.perform(delete("/api/links/" + linkId + "/recipients/" + first.get("id").asLong())
+                .session(session).with(csrf()))
+            .andExpect(status().is2xxSuccessful());
+        issue(linkId, "dup@example.com", "다시");
+
+        // Another link is another set of addresses.
+        issue(createLink(), "dup@example.com", "다른 링크");
+        mvc.perform(get("/api/links/" + linkId).session(session))
+            .andExpect(jsonPath("$.recipients.length()").value(2));
+    }
+
     @Test void anArtworkSelectionLinkKeepsItsSnapshotWhileItsSettingsChange() throws Exception {
         mvc.perform(post("/api/contents").session(session).with(csrf())
                 .contentType("application/json")

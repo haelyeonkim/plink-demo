@@ -52,6 +52,15 @@ public class LinkRecipientRepository {
         return jdbc.query(SELECT + "WHERE r.id = ?", MAPPER, id).stream().findFirst();
     }
 
+    /**
+     * The addresses already issued on this link to this email, whether on or switched off:
+     * compared trimmed and without case, the way an address is stored.
+     */
+    public List<LinkRecipient> findByLinkAndEmail(long linkId, String email) {
+        return jdbc.query(SELECT + "WHERE r.link_id = ? AND LOWER(TRIM(r.email)) = ? ORDER BY r.id",
+            MAPPER, linkId, email.trim().toLowerCase(java.util.Locale.ROOT));
+    }
+
     public long insert(long linkId, String shortCode, String email, String label) {
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {

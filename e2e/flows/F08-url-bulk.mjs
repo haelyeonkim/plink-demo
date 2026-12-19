@@ -108,19 +108,22 @@ await flow(F, '외부 URL 링크, 붙여넣기·CSV 일괄 발급', async ({ ste
     expect(!(await page.locator('.issue-bulk label.field-inline input').isChecked()), 'bulk notify should default OFF');
   });
 
-  await step('link08-submit', 'CSV 3건 발급 → 성공 2·실패 1(서버 형식 검사), 같은 이메일 재발급은 허용', async () => {
+  // Decision 2026-12-19: one address per email per link. The CSV's row for a, who already
+  // has an address on this link, is skipped and reported like any other failed row.
+  await step('link08-submit', 'CSV 3건 발급 → 성공 1·실패 2(서버 형식 검사 + 이미 받은 이메일은 건너뜀)', async () => {
     await page.getByRole('button', { name: '3건 발급하기' }).click();
     const res = page.locator('.bulk-result');
-    await waitText(res, /성공 2건 · 실패 1건/);
+    await waitText(res, /성공 1건 · 실패 2건/);
     const err = await page.locator('ul.bulk-errors li').allInnerTexts();
     // B-7 fix (#80): a malformed address has its own reason, not the empty-field one.
-    expect(err.length === 1 && /not-an-email/.test(err[0]) && /수신자 이메일 형식을 확인해 주세요/.test(err[0]), err.join(' | '));
-    await notice(page, /2건 발급했어요 · 1건 실패\./);
+    expect(err.length === 2 && /not-an-email/.test(err[0]) && /수신자 이메일 형식을 확인해 주세요/.test(err[0]), err.join(' | '));
+    expect(err[1].includes(a) && /이미 수신자로 등록된 이메일이에요/.test(err[1]), err.join(' | '));
+    await notice(page, /1건 발급했어요 · 2건 실패\./);
   });
 
-  await step('link08-rownum', '(−) 실패 행 번호가 미리보기의 # (3행)과 같아야 함', async () => {
-    const err = await page.locator('ul.bulk-errors li').first().innerText();
-    expect(/^3행/.test(err), `shown: ${err} (preview showed it as #3)`);
+  await step('link08-rownum', '(−) 실패 행 번호가 미리보기의 # (3행, 4행)과 같아야 함', async () => {
+    const err = await page.locator('ul.bulk-errors li').allInnerTexts();
+    expect(/^3행/.test(err[0]) && /^4행/.test(err[1]), `shown: ${err.join(' | ')} (preview showed them as #3, #4)`);
   }, { soft: true });
 
   await step('link08-tab', '시트에서 복사한 탭 구분 표도 열을 맞춰 읽는다(미리보기만)', async () => {
@@ -149,27 +152,52 @@ await flow(F, '외부 URL 링크, 붙여넣기·CSV 일괄 발급', async ({ ste
     expect(/\/s\/e2e-org\/[A-Za-z0-9]{24}$/.test(clip) && (await row.innerText()).includes(pathOf(clip)), clip);
   });
 
-  let dupUrl;
-  await step('link09-dup', '같은 이메일이 두 줄(서로 다른 주소)로 있다 — 현재 허용', async () => {
+  await step('link09-dup', '같은 이메일은 한 링크에 한 주소뿐: a는 한 줄, 전체 4명(a, b, c, d)', async () => {
     const d1 = await call(page, 'GET', `/api/links/${linkId}`);
     const rows = d1.recipients.filter(r => r.email === a);
-    expect(rows.length === 2 && rows[0].url !== rows[1].url, `rows for a: ${rows.length}`);
-    expect(d1.recipients.length === 5, `total ${d1.recipients.length}`);
-    dupUrl = rows.find(r => r.url !== aUrl).url;
+    expect(rows.length === 1 && rows[0].url === aUrl, `rows for a: ${rows.length}`);
+    expect(d1.recipients.length === 4, `total ${d1.recipients.length}`);
   });
 
+  await step('link07-dup-one', '(−) 한 명 발급에 이미 받은 이메일(대소문자·공백 달라도) → 409 "이미 수신자로 등록된 이메일이에요."', async () => {
+    await page.goto(`/links/${linkId}?tab=issue`);
+    await page.fill('#recipient-email', a.toUpperCase());
+    await page.locator('form.console-card label.field-inline input').uncheck();
+    await page.getByRole('button', { name: '링크 발급', exact: true }).click();
+    await page.locator('.error-text[role=alert]', { hasText: '이미 수신자로 등록된 이메일이에요.' }).waitFor();
+    const r = await call(page, 'POST', `/api/links/${linkId}/recipients`, { email: `  ${a.toUpperCase()} `, notify: false }, 409);
+    expect(r.error === '이미 수신자로 등록된 이메일이에요.', r.error);
+    expect((await call(page, 'GET', `/api/links/${linkId}`)).recipients.length === 4, 'a second address was issued');
+  });
+
+  await step('link07-dup-revoked', '(−) 비활성화한 수신자의 이메일도 중복: 409, "다시 사용" 안내', async () => {
+    const bRow = (await call(page, 'GET', `/api/links/${linkId}`)).recipients.find(r => r.email === b);
+    await call(page, 'POST', `/api/links/${linkId}/recipients/${bRow.id}/status`, { revoked: true });
+    const r = await call(page, 'POST', `/api/links/${linkId}/recipients`, { email: b, notify: false }, 409);
+    expect(/다시 사용/.test(r.error), r.error);
+    await call(page, 'POST', `/api/links/${linkId}/recipients/${bRow.id}/status`, { revoked: false });
+  });
+
+  let dUrl;
   await step('link09-delete', '수신자 삭제: 확인 대화상자 → 영구 삭제 → 그 주소는 404', async () => {
-    const row = page.locator('table.recipient-table tbody tr', { hasText: pathOf(dupUrl) });
+    await page.goto(`/links/${linkId}?tab=links`);
+    dUrl = (await call(page, 'GET', `/api/links/${linkId}`)).recipients.find(r => r.email === d).url;
+    const row = page.locator('table.recipient-table tbody tr', { hasText: pathOf(dUrl) });
     await row.getByRole('button', { name: '삭제' }).click();
     const dlg = page.locator('div.modal[role=alertdialog]');
     await dlg.waitFor();
     expect(await dlg.locator('h3').innerText() === '발급한 링크를 지울까요?', 'title');
-    expect((await dlg.innerText()).includes(pathOf(dupUrl)), 'details');
+    expect((await dlg.innerText()).includes(pathOf(dUrl)), 'details');
     await dlg.getByRole('button', { name: '영구 삭제' }).click();
     await notice(page, /발급한 링크를 지웠어요/);
-    expect(await page.locator('table.recipient-table tbody tr').count() === 4, 'rows after delete');
-    const r = await page.request.get(pathOf(dupUrl).replace(/^\/s\//, '/api/links/s/'));
+    expect(await page.locator('table.recipient-table tbody tr').count() === 3, 'rows after delete');
+    const r = await page.request.get(pathOf(dUrl).replace(/^\/s\//, '/api/links/s/'));
     expect(r.status() === 404, `deleted address ${r.status()}`);
+  });
+
+  await step('link07-after-delete', '지운 수신자의 이메일은 다시 발급할 수 있다(새 주소)', async () => {
+    const r = await call(page, 'POST', `/api/links/${linkId}/recipients`, { email: d, notify: false }, 201);
+    expect(r.email === d && r.url !== dUrl, JSON.stringify(r).slice(0, 200));
   });
 
   const R = await phone('a');
