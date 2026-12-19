@@ -230,7 +230,7 @@ export function useBoothManagers({ booths, terminals, enabled, busy, act, onNoti
           ? `${confirm.row.email} 의 관리자 권한을 해지할까요?`
           : `${confirm?.row.email} 에게 새 링크를 보낼까요?`}
         message={confirm?.action === 'revoke'
-          ? `이 순간부터 '${boothName(confirm.boothId)}' 부스를 관리할 수 없어요. 열려 있던 화면도 바로 닫혀요. 이미 준 쿠폰은 그대로예요.`
+          ? `이 순간부터 '${boothName(confirm.boothId)}' 부스를 관리할 수 없어요. 열려 있던 화면은 다음에 무언가를 누르거나 다시 열 때 닫혀요. 이미 준 쿠폰은 그대로예요.`
           : '새 링크를 메일로 보내요. 지금까지 쓰던 링크는 더 이상 열리지 않아요. 패스키는 그대로라 새 링크에서 바로 로그인할 수 있어요.'}
         confirmLabel={confirm?.action === 'revoke' ? '해지' : '새 링크 보내기'}
         busy={busy}
