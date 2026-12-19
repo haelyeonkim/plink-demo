@@ -147,7 +147,7 @@ export default function ScheduleSettings({ sessionId, startsAt, gateOpensAt, sch
               onDelete={() => void send(`${base}/passes/${pass.id}`, 'DELETE', undefined, `'${pass.name}'을(를) 지웠어요.`)} />
           ))}
           <button className="btn-secondary" type="button" disabled={busy}
-            onClick={() => void send(`${base}/passes`, 'POST', { name: `종류 ${(schedule?.passes.length ?? 0) + 1}`, days: [] })}>종류 추가</button>
+            onClick={() => void send(`${base}/passes`, 'POST', { name: `종류 ${(schedule?.passes.length ?? 0) + 1}`, days: null })}>종류 추가</button>
         </section>
       )}
     </div>
@@ -162,6 +162,8 @@ function PassEditor({ pass, days, busy, onSave, onDelete }: {
   const [chosen, setChosen] = useState<string[] | null>(pass.days);
   useEffect(() => { setName(pass.name); setChosen(pass.days); }, [pass]);
   const dirty = name !== pass.name || JSON.stringify(chosen) !== JSON.stringify(pass.days);
+  // No day at all would admit nobody; the server refuses it, so the screen says so first.
+  const empty = chosen !== null && chosen.length === 0;
   const open = days.filter(d => !d.closed);
   const toggle = (date: string) => {
     const current = chosen ?? open.map(d => d.date);
@@ -183,13 +185,15 @@ function PassEditor({ pass, days, busy, onSave, onDelete }: {
       </div>
       <span className="muted pass-issued">{pass.issued ? `${pass.issued.toLocaleString()}장 발급` : '발급 없음'}</span>
       <span className="row-actions">
-        <button className="btn-tiny btn-tiny-primary" type="button" disabled={busy || !dirty}
+        <button className="btn-tiny btn-tiny-primary" type="button" disabled={busy || !dirty || empty}
+          title={empty ? '입장 가능한 날을 하루 이상 고르거나 전 일정으로 두세요.' : undefined}
           onClick={() => void onSave(name, chosen)}>저장</button>
         <button className="btn-tiny btn-tiny-danger" type="button" disabled={busy || pass.issued > 0}
           title={pass.issued > 0 ? '발급된 입장권이 있는 종류는 지울 수 없어요.' : undefined}
           onClick={onDelete}>삭제</button>
       </span>
-      <small className="pass-summary">입장 가능: {passDays({ ...pass, days: chosen }, days)}</small>
+      <small className="pass-summary">입장 가능: {passDays({ ...pass, days: chosen }, days)}
+        {empty && ' · 하루 이상 고르거나 전 일정으로 두어야 저장할 수 있어요.'}</small>
     </div>
   );
 }
