@@ -121,6 +121,9 @@ public class FaceService {
     @Transactional
     public Map<String, Object> enrol(Ticket ticket, List<byte[]> frames) {
         requireEnabled(ticket.sessionId);
+        if (ticket.revoked()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "사용할 수 없는 입장권이에요.");
+        }
         if (!ticket.bound()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "패스키 등록을 먼저 마쳐 주세요.");
