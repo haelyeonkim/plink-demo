@@ -6,7 +6,9 @@ import com.plink.ticket.model.EventSession;
  * Coarse location binding for presentation grants. It exists to kill the "open the QR at
  * home and send it over" path, not to prove anyone's position: indoor GPS is far too
  * noisy for that, which is why a poor fix counts as unknown rather than as a failure and
- * why the default mode records instead of refusing.
+ * why the default mode records instead of refusing. Under ENFORCE, though, unknown is not
+ * let through: a holder who only had to refuse the location prompt to open the code at
+ * home would make the mode pointless, so there no usable position means no code.
  */
 public final class GeoCheck {
     /** Beyond this accuracy the reading says nothing useful about a 300 m radius. */
@@ -29,6 +31,25 @@ public final class GeoCheck {
     public static boolean active(EventSession session) {
         return session.geoMode != null && !"OFF".equals(session.geoMode)
             && session.venueLat != null && session.venueLon != null;
+    }
+
+    /** The refusal for a holder too far from the venue. */
+    public static final String TOO_FAR = "공연장 근처에서만 입장 코드를 열 수 있어요.";
+    /** The refusal for a holder whose phone gave no position, or one too rough to judge. */
+    public static final String NO_POSITION =
+        "위치를 확인하지 못해 입장 코드를 열 수 없어요. 브라우저의 위치 권한을 켜고 공연장 근처에서 다시 시도해 주세요.";
+
+    /**
+     * Refuses to open a code where the event enforces its venue and the reading does not
+     * place the holder within it: too far, or no usable position at all (denied, timed out,
+     * or accurate to worse than {@link #USELESS_ACCURACY_METERS}). ADVISE and OFF only
+     * record; an ENFORCE event with no venue to measure from checks nothing.
+     */
+    public static void enforce(EventSession session, Result geo) {
+        if (!"ENFORCE".equals(session.geoMode) || !active(session)) return;
+        if (Boolean.TRUE.equals(geo.ok)) return;
+        throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.FORBIDDEN, geo.ok == null ? NO_POSITION : TOO_FAR);
     }
 
     public static Result evaluate(EventSession session, Double lat, Double lon, Double accuracy) {

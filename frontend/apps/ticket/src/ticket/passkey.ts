@@ -60,17 +60,22 @@ export function positionRefused(): void {
 }
 
 /**
- * Best-effort coarse position, used only to bind a presentation to the venue. It never
- * blocks: a refusal or a slow fix simply leaves the reading out, and the server treats
- * an absent reading as unknown rather than as a failure.
+ * Coarse position, used only to bind a presentation to the venue. It never blocks: a
+ * refusal or a slow fix simply leaves the reading out. What the server makes of that
+ * depends on the event: ADVISE records it as unknown, ENFORCE opens no code without a
+ * usable position and says to turn location on and try again near the venue.
  */
 export async function coarsePosition(): Promise<Record<string, string>> {
   if (!navigator.geolocation) return {};
   const maximumAge = freshFixNext ? 0 : 60_000;
   freshFixNext = false;
+  // The browser has not asked yet: its prompt is on screen while this waits, and a
+  // holder who takes more than a few seconds to answer it should not be refused for that.
+  const asking = await navigator.permissions?.query({ name: 'geolocation' })
+    .then(status => status.state === 'prompt').catch(() => false);
   return new Promise(resolve => {
     const done = (value: Record<string, string>) => resolve(value);
-    const timer = window.setTimeout(() => done({}), 4000);
+    const timer = window.setTimeout(() => done({}), asking ? 20_000 : 4000);
     navigator.geolocation.getCurrentPosition(
       position => {
         window.clearTimeout(timer);
@@ -127,7 +132,8 @@ export async function runCeremony(
   try {
     ceremony = await passkeyCeremony(base, { ...sent, ...position }, stage);
   } catch (err) {
-    if ('lat' in position && statusOf(err) === 403) positionRefused();
+    // Turned away where it was, or for want of a position: the retry reads afresh.
+    if (options_.geoCheck && opensCode && statusOf(err) === 403) positionRefused();
     throw err;
   }
   const { mode, intent, result } = ceremony;

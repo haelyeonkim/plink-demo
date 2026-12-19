@@ -1865,9 +1865,9 @@
 
 #### TIX-08 위치 바인딩 (geoMode OFF/ADVISE/ENFORCE) — **UI 없음, API 전용**
 - 프런트 전체에 `geoMode`/`venueLat` 입력이 없다(검색 결과 0건). 설정은 PUT `/api/admin/sessions/{id}/policy` body `{geoMode:'ENFORCE', venueLat, venueLon, geoRadiusMeters}`로만 가능. 검증: 모드 enum(`위치 정책은 OFF, ADVISE, ENFORCE 중 하나여야 해요.`), 위경도 범위, 반경 0~100000 (`SessionPolicyService.java:132-146`).
-- 동작: `GeoCheck.active` = 모드≠OFF && 좌표 있음(`BE/ticket/service/GeoCheck.java:29-32`). 보유자 화면 `event.geoCheck`(`TicketService.java:787`)가 true일 때만 QR 열기 전에 위치 요청. 판정: 위치 없음 → `ok=null` note `위치 정보 없음`; accuracy>500m → `위치 정확도 부족`; 거리>반경 → `ok=false` `공연장 반경 밖` (`GeoCheck.java:34-47`). **ENFORCE + ok=false만 403** `공연장 근처에서만 입장 코드를 열 수 있어요.` (`TicketPasskeyService.java:191-194,228-230`). 위치 미제공/부정확은 ENFORCE여도 통과(기록만). ADVISE는 그랜트에 geoOk/거리만 기록, 응답 `locationNote`.
+- 동작: `GeoCheck.active` = 모드≠OFF && 좌표 있음(`BE/ticket/service/GeoCheck.java:29-32`). 보유자 화면 `event.geoCheck`(`TicketService.java:787`)가 true일 때만 QR 열기 전에 위치 요청. 판정: 위치 없음 → `ok=null` note `위치 정보 없음`; accuracy>500m → `위치 정확도 부족`; 거리>반경 → `ok=false` `공연장 반경 밖` (`GeoCheck.java:34-47`). ENFORCE에서 ok=false는 403 `공연장 근처에서만 입장 코드를 열 수 있어요.`, **위치 없음·정확도 부족(권한 거부, 4초 시간 초과 포함)도 403** `위치를 확인하지 못해 입장 코드를 열 수 없어요. 브라우저의 위치 권한을 켜고 공연장 근처에서 다시 시도해 주세요.` (`GeoCheck.enforce`, 2026-12-19 결정). 거부된 뒤 다시 누르면 캐시 없이 새 위치를 읽는다. ADVISE·OFF는 그대로: 그랜트에 geoOk/거리만 기록, 응답 `locationNote`. 콘솔 `입장 처리`는 위치와 무관.
 - 등록(claim)·VIEW에는 위치를 묻지 않음(`T/ticket/passkey.ts:89-95`).
-- 테스트: API로 ENFORCE 설정 → `context.setGeolocation` 먼 좌표 + accuracy 50 → `입장하기` 시 에러 문구; 가까운 좌표 → QR. 권한 거부 시 통과되는 것도 확인 포인트.
+- 테스트: API로 ENFORCE 설정 → `context.setGeolocation` 먼 좌표 + accuracy 50 → `입장하기` 시 에러 문구; 가까운 좌표 → QR. 권한 거부·정확도 부족은 ENFORCE에서 거부되는지 확인.
 
 #### TIX-09 혼잡도 기준 · 장소별 수용 인원(capacity)
 - 이벤트 단위 총 정원 개념은 없다. "수용 인원"은 게이트 `zone`(장소)별 정원.
