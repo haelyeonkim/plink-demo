@@ -572,6 +572,7 @@ class InviteTest {
 
         // A ticket of another event is not changed through that event.
         long otherSession = newSession(Map.of());
+        organiserOf(otherSession, "override-organiser@example.com");
         mvc.perform(post(bulkQuotaUrl(otherSession)).session(organiser).with(csrf())
                 .contentType("application/json").content("{\"ticketIds\":[" + holder.ticketId() + "],\"quota\":5}"))
             .andExpect(status().isOk())
