@@ -589,4 +589,23 @@ class InvitationTest {
         setRevoked(id, bCode, false).andExpect(status().isOk());
         assertEquals(before, guests.findByCode(bCode).orElseThrow().rsvpAt);
     }
+
+    @Test void aSwitchedOffGuestIsNotMailedAgain() throws Exception {
+        long id = invitation("");
+        String code = codeOf(addGuest(id, "off@example.com"));
+        long guestId = guests.findByCode(code).orElseThrow().id;
+        String resend = "/api/links/invitations/" + id + "/guests/" + guestId + "/resend";
+        setRevoked(id, code, true).andExpect(status().isOk());
+        mailbox.clear();
+        JsonNode refused = json(mvc.perform(post(resend).session(session).with(csrf())).andExpect(status().isConflict()));
+        assertTrue(refused.toString().contains("비활성화된 받는 분에게는 보낼 수 없어요"), refused.toString());
+        assertTrue(mailbox.sent.isEmpty());
+
+        // Back on, the mail goes again.
+        setRevoked(id, code, false).andExpect(status().isOk());
+        assertTrue(json(mvc.perform(post(resend).session(session).with(csrf())).andExpect(status().isOk()))
+            .get("delivered").asBoolean());
+        assertEquals(1, mailbox.sent.size());
+        assertEquals("off@example.com", mailbox.sent.get(0)[0]);
+    }
 }

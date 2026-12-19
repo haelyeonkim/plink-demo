@@ -379,9 +379,13 @@ public class InvitationService {
         syncTickets(invitation);
     }
 
-    /** Mails the invitation to this guest again. */
+    /** Mails the invitation to this guest again - never to one whose address is switched off. */
     public boolean resend(Invitation invitation, long guestId) {
-        return sendInvitation(invitation, guest(invitation, guestId));
+        InvitationGuest guest = guest(invitation, guestId);
+        if (guest.revoked()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "비활성화된 받는 분에게는 보낼 수 없어요. 다시 사용으로 바꾼 뒤 보내 주세요.");
+        }
+        return sendInvitation(invitation, guest);
     }
 
     /** The invitation as its owner edits it, with the material it carries. */
