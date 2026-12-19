@@ -1,5 +1,5 @@
 // F04 콘텐츠 링크: 콘텐츠 작성(이미지) → 링크 → 한 명 발급(메일) → 휴대폰 패스키 → 열람 → 기록.
-import { flow, launch, context, api, expect, BASE } from '../lib.mjs';
+import { flow, launch, context, api, expect, BASE, pickerValue } from '../lib.mjs';
 import { admin, phone, e2eName, addr, keep, claim, reopen, notice, waitText, image, codeOf, pathOf, mailTo, squash } from '../lib-b.mjs';
 
 const F = 'F04';
@@ -60,7 +60,7 @@ await flow(F, '콘텐츠 링크: 발급→메일→패스키→열람→기록',
     await page.selectOption('#link-target', 'content');
     await page.selectOption('#link-content', String(contentId));
     await page.fill('#title', linkTitle);
-    expect(await page.inputValue('#expiresAt'), 'default expiry empty');
+    expect(await pickerValue(page, '#expiresAt'), 'default expiry empty');
     await page.getByRole('button', { name: '링크 만들기' }).click();
     await page.waitForURL(/\/links\/\d+\?tab=issue/);
     linkId = Number(page.url().match(/links\/(\d+)/)[1]);

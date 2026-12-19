@@ -1,7 +1,7 @@
 // F08 외부 URL 링크: 만들며 붙여넣기 발급, 콘솔 CSV 일괄 발급, 한 명 발급(메일 끔), 삭제, 복사, 수신자 열람.
 import { readFileSync } from 'node:fs';
-import { flow, launch, expect } from '../lib.mjs';
-import { admin, phone, e2eName, addr, keep, claim, notice, waitText, call, mailTo, mailsTo, squash, textFile,
+import { flow, launch, expect, pickerValue } from '../lib.mjs';
+import { admin, phone, e2eName, addr, keep, claim, notice, waitText, call, mailTo, mailsTo, squash, textFile, pickedMs,
   pathOf, pause, BRUN } from '../lib-b.mjs';
 
 const F = 'F08';
@@ -18,20 +18,36 @@ await flow(F, '외부 URL 링크, 붙여넣기·CSV 일괄 발급', async ({ ste
     await page.goto('/links/new');
     expect(await page.inputValue('#link-target') === 'url', 'default target');
     expect(/원래 주소도 볼 수 있습니다/.test(await page.locator('#original-url-notice').innerText()), 'notice');
-    const exp = new Date(await page.inputValue('#expiresAt') + ':00+09:00').getTime();
+    const shown = await pickerValue(page, '#expiresAt');
+    const exp = pickedMs(shown);
+    expect(!Number.isNaN(exp), `expiry shown as ${shown}`);
     const hours = (exp - Date.now()) / 3600e3;
     expect(hours > 71.9 && hours <= 72, `default expiry ${hours}h`);
   });
 
-  await step('link02-title51', '(−) 51자 제목 → 서버 사유(링크 제목은 50자 이내로 입력해 주세요.)가 보여야 함', async () => {
+  // B-1 fix (#80): the title box stops at 50 characters, and a server refusal shows the
+  // server's own reason. A 51st character can no longer be typed, so the server's title
+  // rule is checked through the API and the shown reason with an ftp:// address (the
+  // browser's url check lets it through, the server refuses it).
+  await step('link02-title51', '(−) 제목 칸은 50자에서 멈추고, 서버는 51자 제목을 "링크 제목은 50자 이내로…"로 거절한다', async () => {
     await page.fill('#originalUrl', target);
     await page.fill('#title', (title + ' ').padEnd(51, 'x'));
+    const typed = await page.inputValue('#title');
+    expect(typed.length === 50, `title box holds ${typed.length} characters`);
+    const r = await call(page, 'POST', '/api/links', { originalUrl: target, title: (title + ' ').padEnd(51, 'x') }, 400);
+    expect(r.error === '링크 제목은 50자 이내로 입력해 주세요.', `server: ${r.error}`);
+  });
+
+  await step('link02-server-reason', '(−) 서버가 거절한 주소(ftp://)는 서버 사유가 그대로 보인다', async () => {
+    await page.fill('#originalUrl', `ftp://example.com/e2e-${F}-${BRUN}`);
+    await page.fill('#title', title);
     await page.getByRole('button', { name: '링크 만들기' }).click();
     const err = page.locator('form .error-text[role=alert]');
     await err.waitFor();
     const text = await err.innerText();
-    expect(text === '링크 제목은 50자 이내로 입력해 주세요.', `shown: ${text}`);
-  }, { soft: true });
+    expect(text === 'http 또는 https로 시작하는 웹 주소를 입력해 주세요.', `shown: ${text}`);
+    expect(new URL(page.url()).pathname === '/links/new', 'left the form');
+  });
 
   await step('link05-validate', '(−) 붙여넣기 검증: 잘못된 형식·같은 줄 중복 → 줄별 오류, 제출 비활성', async () => {
     await page.goto('/links/new');
@@ -97,7 +113,8 @@ await flow(F, '외부 URL 링크, 붙여넣기·CSV 일괄 발급', async ({ ste
     const res = page.locator('.bulk-result');
     await waitText(res, /성공 2건 · 실패 1건/);
     const err = await page.locator('ul.bulk-errors li').allInnerTexts();
-    expect(err.length === 1 && /not-an-email/.test(err[0]) && /수신자 이메일을 입력해 주세요/.test(err[0]), err.join(' | '));
+    // B-7 fix (#80): a malformed address has its own reason, not the empty-field one.
+    expect(err.length === 1 && /not-an-email/.test(err[0]) && /수신자 이메일 형식을 확인해 주세요/.test(err[0]), err.join(' | '));
     await notice(page, /2건 발급했어요 · 1건 실패\./);
   });
 

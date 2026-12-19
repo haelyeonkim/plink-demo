@@ -1,11 +1,9 @@
 // F06 링크 한도·만료·비활성화: 최대 열람, 수신자 비활성화/다시 사용, 과거 만료와 연장.
-import { flow, launch, context, expect } from '../lib.mjs';
+import { flow, launch, context, expect, setMoment, pickerValue, kstMoment } from '../lib.mjs';
 import { admin, phone, e2eName, addr, keep, claim, reopen, outcome, notice, waitText, makeLink, issue, call,
   options, pathOf, BRUN } from '../lib-b.mjs';
 
 const F = 'F06';
-/** "yyyy-MM-ddTHH:mm" in KST, what the console's datetime-local input speaks (context is Asia/Seoul). */
-const kst = ms => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16);
 
 await flow(F, '링크 한도·만료·비활성화', async ({ step, setPage }) => {
   await launch();
@@ -115,7 +113,14 @@ await flow(F, '링크 한도·만료·비활성화', async ({ step, setPage }) =
   }, { soft: true });
 
   await step('link11-past', '만료 일시를 과거로 저장 → 개요 "만료된 링크예요", 목록 만료 필터', async () => {
-    await settings(() => page.fill('#settings-expires', kst(Date.now() - 3600e3)));
+    // The settings calendar has no lower bound (LinkAdmin: DateTimeField without min), so a
+    // person can pick a past half hour; two hours back stays past after rounding up to a slot.
+    let picked;
+    await settings(async () => {
+      picked = await setMoment(page, '#settings-expires', kstMoment(Date.now() - 2 * 3600e3));
+      expect((await pickerValue(page, '#settings-expires')) === picked, 'picked value not in the form');
+      expect(Date.parse(picked + ':00+09:00') < Date.now(), `picked ${picked} is not past`);
+    });
     await page.goto(`/links/${link.id}?tab=overview`);
     await page.locator('li.todo', { hasText: '만료된 링크예요' }).waitFor();
     await page.goto('/links');
@@ -143,7 +148,7 @@ await flow(F, '링크 한도·만료·비활성화', async ({ step, setPage }) =
 
   await step('link11-extend', '만료를 미래로 늘리면 다시 열린다', async () => {
     setPage(page);
-    await settings(() => page.fill('#settings-expires', kst(Date.now() + 7 * 86400e3)));
+    await settings(() => setMoment(page, '#settings-expires', kstMoment(Date.now() + 7 * 86400e3)));
     setPage(R.page);
     await reload();
     expect((await reopen(R.page)) === 'url', 'reopen after extend');

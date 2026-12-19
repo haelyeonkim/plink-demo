@@ -1,4 +1,4 @@
-// F39. Admin data: overview → logs → saved view → export → recipient /x/ → used up / closed.
+// F39. Admin data: overview → (log is developer-only) → export → recipient /x/ → used up / closed.
 // Everything is on an [E2E] test event this flow makes itself; recipients are local mail.
 import { flow, launch, context, signIn, api, expect, remember, state, waitMail, mailCount, pause, RUN, BASE } from '../lib.mjs';
 import { addr, waitText } from '../lib-a.mjs';
@@ -24,7 +24,7 @@ async function closeLeftovers(page) {
   }
 }
 
-await flow('F39', '관리자 데이터: 개요 → 로그 → 저장한 보기 → 내보내기 → /x/ → 닫기', async ({ step, setPage }) => {
+await flow('F39', '관리자 데이터: 개요 → 로그(개발자 전용) → 내보내기 → /x/ → 닫기', async ({ step, setPage }) => {
   await launch();
   const ownerCtx = await context('owner');
   const owner = await ownerCtx.newPage(); setPage(owner);
@@ -67,7 +67,9 @@ await flow('F39', '관리자 데이터: 개요 → 로그 → 저장한 보기 �
   });
   await orgCtx.close();
 
-  await step('layout', '데이터 화면: 관리 메뉴 탭과 개요/로그/내보내기 전환 (DATA-01)', async () => {
+  // Since 2311b94 the raw log (로그 살펴보기) is for developers only; the test owner is an
+  // owner but not a developer, so the data screen offers 개요 and 내보내기.
+  await step('layout', '데이터 화면: 관리 메뉴 탭과 개요/내보내기 전환, 로그 탭은 개발자가 아니라 없다 (DATA-01)', async () => {
     setPage(owner);
     await owner.goto('/admin/data');
     await owner.locator('nav.data-switch a').first().waitFor();
@@ -75,10 +77,10 @@ await flow('F39', '관리자 데이터: 개요 → 로그 → 저장한 보기 �
     expect(tabs.join('|') === '계정|메일 발송|데이터', `tabs ${tabs}`);
     expect((await owner.locator('nav.tabs a.active').textContent()) === '데이터', 'active tab');
     const sw = await owner.locator('nav.data-switch a').allTextContents();
-    expect(sw.join('|') === '개요|로그 살펴보기|내보내기', `switch ${sw}`);
-    await owner.locator('nav.data-switch a', { hasText: '로그 살펴보기' }).click();
-    await owner.waitForURL(u => u.pathname === '/admin/data/logs');
-    await owner.locator('nav.data-switch a[aria-current=page]', { hasText: '로그 살펴보기' }).waitFor({ timeout: 5000 });
+    expect(sw.join('|') === '개요|내보내기', `switch ${sw}`);
+    await owner.locator('nav.data-switch a', { hasText: '내보내기' }).click();
+    await owner.waitForURL(u => u.pathname === '/admin/data/exports');
+    await owner.locator('nav.data-switch a[aria-current=page]', { hasText: '내보내기' }).waitFor({ timeout: 5000 });
     expect(await owner.locator('nav.data-switch a[aria-current=page]').count() === 1, 'more than one current screen');
   });
 
@@ -103,102 +105,45 @@ await flow('F39', '관리자 데이터: 개요 → 로그 → 저장한 보기 �
     await waitText(owner, '#overview-funnel', /이 기간의 발급 · 등록 · 입장/);
   }, { soft: true });
 
-  await step('logs-filter', '로그: 이 이벤트 + 입장 · 퇴장 필터, 칩과 건수 (DATA-03)', async () => {
+  await step('logs-dev-only', '(−) 로그 화면 주소를 직접 열면 개발자 전용 안내, 개요에 로그 링크 없음, 로그·저장한 보기 API 403 (DATA-03, DATA-05)', async () => {
+    const me = (await api(owner, 'GET', '/api/auth/session')).body.user;
+    expect(me?.canAccounts === true && !me?.canDevelop, `canDevelop=${me?.canDevelop}`);
     await owner.goto(`/admin/data/logs?sessionId=${sid}&categories=ADMISSION`);
-    await owner.locator('tr.log-row').first().waitFor();
-    const chips = await owner.locator('div.filter-chips').textContent();
-    expect(chips.includes(EVENT) && chips.includes('입장 · 퇴장') && /\d+건/.test(chips), chips);
-    expect(await owner.locator('fieldset.explore-categories input:checked').count() === 1, 'one category checked');
-    expect(await owner.locator('fieldset.explore-categories button', { hasText: '모두 보기' }).count() === 1, 'no 모두 보기');
-    expect((await owner.locator('#explore-event').inputValue()) === String(sid), 'event select');
+    await owner.getByText('로그 원본은 개발자 권한이 있는 계정만 볼 수 있어요.', { exact: false }).waitFor({ timeout: 10000 });
+    expect(await owner.locator('table.log-table').count() === 0, 'log table shown');
+    await owner.goto(`/admin/data?sessionId=${sid}`);
+    await owner.waitForFunction(() => !document.querySelector('.data-overview.is-loading') && document.querySelector('section.kpi-grid'));
+    expect(await owner.locator('a[href^="/admin/data/logs"]').count() === 0, 'a link into the log on the overview');
+    const out = {
+      logs: (await api(owner, 'GET', `/api/admin/data/logs?sessionId=${sid}`)).status,
+      categories: (await api(owner, 'GET', '/api/admin/data/categories')).status,
+      views: (await api(owner, 'GET', '/api/admin/data/views')).status,
+      viewSave: (await api(owner, 'POST', '/api/admin/data/views', { name: `[E2E] F39 ${RUN}`, filters: {} })).status,
+    };
+    expect(Object.values(out).every(x => x === 403), JSON.stringify(out));
+    return out;
   });
 
-  await step('logs-raw', '로그 행을 누르면 원본(JSON)이 펼쳐지고 Enter로 접힌다 (DATA-04)', async () => {
-    const row = owner.locator('tr.log-row').first();
-    await row.click();
-    const pre = await owner.locator('tr.log-raw pre').textContent();
-    expect(pre.includes('"category": "ADMISSION"') && pre.includes(`"sessionId": ${sid}`), pre.slice(0, 200));
-    await row.focus();
-    await owner.keyboard.press('Enter');
-    await owner.locator('tr.log-raw').waitFor({ state: 'detached' });
-  });
-
-  await step('logs-search', '검색어 입력 후 Enter → URL q와 칩 (DATA-03)', async () => {
-    await owner.fill('#explore-q', HOLDER);
-    await owner.press('#explore-q', 'Enter');
-    await owner.waitForURL(u => u.searchParams.get('q') === HOLDER);
-    await waitText(owner, 'div.filter-chips', new RegExp(HOLDER.replace(/[+.]/g, '\\$&')));
-    await owner.locator('tr.log-row').first().waitFor();
-  });
-
-  await step('columns', '열 메뉴: 보일 열 7/14 → "요청 ID" 켜기 → 새로고침해도 유지 → 처음대로 (DATA-04)', async () => {
-    const btn = owner.locator('button.data-tool[aria-controls=column-menu-list]');
-    expect(/보일 열 7\/14/.test(await btn.textContent()), await btn.textContent());
-    await btn.click();
-    await owner.locator('#column-menu-list label', { hasText: '요청 ID' }).locator('input').check();
-    expect(/보일 열 8\/14/.test(await btn.textContent()), 'count after toggle');
-    expect((await owner.locator('table.log-table thead th').allTextContents()).includes('요청 ID'), 'column header');
-    await owner.reload();
-    await owner.locator('table.log-table thead th').first().waitFor();
-    expect((await owner.locator('table.log-table thead th').allTextContents()).includes('요청 ID'), 'not kept after reload');
-    await owner.locator('button.data-tool[aria-controls=column-menu-list]').click();
-    await owner.locator('#column-menu-list button', { hasText: '처음대로' }).click();
-    expect(/보일 열 7\/14/.test(await owner.locator('button.data-tool[aria-controls=column-menu-list]').textContent()), 'reset');
-    await owner.keyboard.press('Escape');
-  });
-
-  await step('pager', '페이지 이동: 1–50 / N → 다음 → 51–100, 이전 (DATA-04)', async () => {
-    // The test accounts' own requests: plenty of rows, none of them anyone else's.
-    await owner.goto('/admin/data/logs?categories=REQUEST&q=taijun%2Be2e-owner');
-    const pager = owner.locator('nav.data-pager');
-    await waitText(owner, 'nav.data-pager span', /^1–50 \/ /);
-    expect(await pager.locator('button', { hasText: '이전' }).isDisabled(), 'prev enabled on page 1');
-    await pager.locator('button', { hasText: '다음' }).click();
-    await owner.waitForURL(u => u.searchParams.get('page') === '1');
-    await waitText(owner, 'nav.data-pager span', /^51–/);
-    await pager.locator('button', { hasText: '이전' }).click();
-    await owner.waitForURL(u => u.searchParams.get('page') === '0');
-  });
-
-  const VIEW = `[E2E] F39 ${RUN}`;
-  await step('view-bad', '(−) 저장한 보기 이름이 비었거나 61자면 400 (DATA-05)', async () => {
-    const a = await api(owner, 'POST', '/api/admin/data/views', { name: '  ', filters: {} });
-    const b = await api(owner, 'POST', '/api/admin/data/views', { name: '[E2E]' + 'x'.repeat(56), filters: {} });
-    expect(a.status === 400 && b.status === 400 && /1~60자/.test(a.body.error), `${a.status} ${b.status}`);
-  });
-
-  await step('view-save', '"이 보기 저장" → 이름 → 저장 → 안내와 보기 단추 (DATA-05)', async () => {
-    await owner.goto(`/admin/data/logs?sessionId=${sid}&categories=ADMISSION`);
-    await owner.locator('button.data-tool', { hasText: '이 보기 저장' }).click();
-    await owner.fill('#view-name', VIEW);
-    await owner.locator('form.view-save button[type=submit]').click();
-    await waitText(owner, 'p.notice-text', new RegExp(`“\\[E2E\\] F39 ${RUN}” 보기를 저장했어요`));
-    await owner.locator('span.view-pill', { hasText: VIEW }).waitFor();
-    const v = (await api(owner, 'GET', '/api/admin/data/views')).body.find(x => x.name === VIEW);
-    remember('f39.viewId', v.id, 'a');
-  });
-
-  await step('view-apply', '보기 단추를 누르면 그 필터가 적용된다 (DATA-05)', async () => {
-    await owner.goto('/admin/data/logs');
-    await owner.locator('span.view-pill button', { hasText: VIEW }).click();
-    await owner.waitForURL(u => u.searchParams.get('sessionId') === String(sid) && u.searchParams.get('categories') === 'ADMISSION');
-  });
-
-  await step('view-delete', '보기 삭제(×) → 확인 → 지우기 → 목록에서 사라짐 (DATA-05)', async () => {
-    await owner.locator('span.view-pill', { hasText: VIEW }).locator('button.view-pill-remove').click();
-    const dlg = owner.locator('div.modal[role=alertdialog]');
-    expect((await dlg.locator('#confirm-title').textContent()) === '이 보기를 지울까요?', 'dialog title');
-    await dlg.locator('button.btn-danger', { hasText: '지우기' }).click();
-    await waitText(owner, 'p.notice-text', /보기를 지웠어요/);
-    await owner.locator('span.view-pill', { hasText: VIEW }).waitFor({ state: 'detached' });
-    expect(!(await api(owner, 'GET', '/api/admin/data/views')).body.some(x => x.name === VIEW), 'still listed');
-    remember('f39.viewId', null, 'a');
-  });
-
-  await step('to-export', '"이 조건으로 내보내기" → 새 내보내기 화면에 이벤트와 dataset이 미리 골라져 있다 (DATA-06)', async () => {
-    await owner.locator('a.data-tool-primary', { hasText: '이 조건으로 내보내기' }).click();
-    await owner.waitForURL(u => u.pathname === '/admin/data/exports/new' && u.searchParams.get('sessionId') === String(sid) && u.searchParams.get('categories') === 'ADMISSION');
+  await step('to-export', '내보내기 "새로 만들기" → 이 이벤트를 고르고 통계 요약 + 입장 · 퇴장 기록만 담는다 (DATA-06)', async () => {
+    await owner.goto('/admin/data/exports');
+    await owner.locator('a.data-tool-primary', { hasText: '새로 만들기' }).click();
+    await owner.waitForURL(u => u.pathname === '/admin/data/exports/new');
     await owner.locator('div.dataset').first().waitFor();
+    if ((await owner.locator('#export-event').inputValue()) !== String(sid)) {
+      await Promise.all([
+        owner.waitForResponse(res => res.url().includes(`/api/admin/data/datasets?sessionId=${sid}`)),
+        owner.locator('#export-event').selectOption(String(sid)),
+      ]);
+      await owner.waitForFunction(() => document.querySelectorAll('div.dataset').length > 0);
+    }
+    const want = ['통계 요약', '입장 · 퇴장 기록'];
+    const heads = owner.locator('div.dataset label.dataset-head');
+    for (let i = 0; i < await heads.count(); i++) {
+      const head = heads.nth(i);
+      const box = head.locator('input');
+      if (await box.isDisabled()) continue;
+      await box.setChecked(want.includes((await head.locator('b').textContent()).trim()));
+    }
     const checked = await owner.locator('div.dataset label.dataset-head:has(input:checked) b').allTextContents();
     expect(checked.includes('통계 요약') && checked.includes('입장 · 퇴장 기록') && checked.length === 2, `checked ${checked}`);
     expect((await owner.locator('#export-event').inputValue()) === String(sid), 'event');
@@ -262,6 +207,22 @@ await flow('F39', '관리자 데이터: 개요 → 로그 → 저장한 보기 �
 
   // The recipient: no account, a phone, the link from the mail.
   const rCtx = await context('recipient', { mobile: true });
+  // What the recipient's browser sends to the client log (the log itself is developer-only).
+  const beacons = [];
+  // sendBeacon's Blob body is not visible on the request, so the page hands each body over too.
+  await rCtx.exposeFunction('__e2eBeacon', body => beacons.push(String(body)));
+  await rCtx.addInitScript(() => {
+    const send = navigator.sendBeacon?.bind(navigator);
+    if (send) navigator.sendBeacon = (url, data) => {
+      if (String(url).endsWith('/api/log/client')) (data instanceof Blob ? data.text() : Promise.resolve(String(data ?? ''))).then(t => window.__e2eBeacon(t));
+      return send(url, data);
+    };
+    const get = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (String(input).endsWith('/api/log/client') && init?.body) window.__e2eBeacon(String(init.body));
+      return get(input, init);
+    };
+  });
   const r = await rCtx.newPage();
 
   await step('x-locked', '받는 사람: 잠긴 화면(받는 곳, 이벤트 이름, 가린 이메일), 로고만 있는 헤더 (DATA-09)', async () => {
@@ -406,13 +367,15 @@ await flow('F39', '관리자 데이터: 개요 → 로그 → 저장한 보기 �
     expect(st.every(s => s === 404) && msgs.size === 1 && [...msgs][0].startsWith('이 링크는 열 수 없어요'), `${st} ${[...msgs]}`);
   });
 
-  await step('tracker', '클라이언트 로그에 /x/ 토큰 원문이 남지 않는다 (DATA-10)', async () => {
-    setPage(owner);
+  await step('tracker', '받는 사람 화면이 클라이언트 로그로 보내는 내용에 /x/ 토큰 원문이 없다 (DATA-10)', async () => {
+    setPage(r);
     await pause(1500);
-    const hits = (await api(owner, 'GET', `/api/admin/data/logs?q=${token}&size=5`)).body.total;
-    const views = (await api(owner, 'GET', `/api/admin/data/logs?categories=CLIENT&q=${encodeURIComponent('/x/:token')}&size=5`)).body;
-    expect(hits === 0, `token found in ${hits} log rows`);
-    expect(views.total > 0, 'no CLIENT view row with /x/:token');
+    const leaked = beacons.filter(b => b.includes(token) || b.includes(token2));
+    expect(beacons.length > 0, 'no client log beacon from the recipient page');
+    expect(beacons.some(b => b.includes('/x/:token')), `no /x/:token view in ${beacons.slice(0, 3)}`);
+    expect(!leaked.length, `token in ${leaked.length} beacon(s)`);
+    setPage(owner);
+    return { beacons: beacons.length };
   });
 
   await step('mail-tab', '메일 발송 탭: 발송 준비됨, 테스트 메일 → 안내 문구와 받은 메일 (ACC-27)', async () => {

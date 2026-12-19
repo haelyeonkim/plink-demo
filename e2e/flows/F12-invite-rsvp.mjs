@@ -1,7 +1,8 @@
 // F12. 초대장 만들기 → 초대 메일 → 게스트 패스키 → RSVP (INV-01, 02, 05, 06, 08, 11, 12)
-import { flow, launch, context, signIn, api, expect, remember, RUN, account, pause } from '../lib.mjs';
+import { flow, launch, context, signIn, api, expect, remember, RUN, account, pause, pickerValue, clearPicker } from '../lib.mjs';
+import { pickedMs } from '../lib-b.mjs';
 import { addr, daysAhead, kst, squash, createInvitation, fillInvitation, openInvite, inviteRow, addGuestUI, guestRow,
-  inviteSummary, phone, claimInvite, rsvp, status, guestApi, linkIn, mark, waitMail } from '../lib-c.mjs';
+  inviteSummary, phone, claimInvite, rsvp, status, guestApi, linkIn, mark, waitMail, pickerRefuses } from '../lib-c.mjs';
 import { CRUN } from '../lib-c.mjs';
 
 const TITLE = `[E2E] F12 ${CRUN} 초대`;
@@ -39,10 +40,18 @@ await flow('F12', '초대장 만들기 → 초대 메일 → 게스트 패스키
     const v = await page.inputValue('#invite-contact');
     expect(v === account('org').email, `contact=${v}`);
   }, { soft: true });
-  await step('INV-02-past-start', '(−) 지난 일시는 화면에서 막힌다', async () => {
+  // The calendar (InviteEdit: DateTimeField min=now) does not offer a past day or a past
+  // half hour, so a past start can no longer be entered at all.
+  await step('INV-02-past-start', '(−) 지난 일시는 화면에서 막힌다: 어제 날짜와 오늘 지난 시간은 고를 수 없다', async () => {
     await page.fill('#invite-title', TITLE);
-    await page.fill('#invite-starts', kst(new Date(Date.now() - 3600e3)));
-    await page.locator('#invite-starts-error', { hasText: '행사 일시는 지금 이후로 골라 주세요.' }).waitFor();
+    const day = await pickerRefuses(page, '#invite-starts', new Date(Date.now() - 2 * 86400e3));
+    const time = await pickerRefuses(page, '#invite-starts', new Date(Date.now() - 3600e3));
+    // Tapping today already fills today's first allowed time, never a past one.
+    const shown = await pickerValue(page, '#invite-starts');
+    expect(!shown || pickedMs(shown) >= Date.now() - 60e3, `a past start was kept: ${shown}`);
+    expect(await page.locator('#invite-starts-error').isHidden(), 'error shown for an allowed value');
+    await clearPicker(page, '#invite-starts');
+    return { day, time, shown };
   }, { soft: true });
 
   let inv;

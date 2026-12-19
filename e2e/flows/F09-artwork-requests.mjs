@@ -1,9 +1,8 @@
 // F09 작품 선택 링크 → 수신자 작품 요청(홀딩·구매 의사) → 인박스 처리(담당/메모, 승인, 판매 확정, 이력) → 수신자 화면 반영.
-import { flow, launch, expect } from '../lib.mjs';
+import { flow, launch, expect, pickDay, pickerValue, setMoment, kstMoment } from '../lib.mjs';
 import { admin, phone, e2eName, addr, keep, claim, notice, waitText, call, issue, pathOf, pause } from '../lib-b.mjs';
 
 const F = 'F09';
-const kst = ms => new Date(ms + 9 * 3600e3).toISOString().slice(0, 16);
 
 await flow(F, '작품 선택 링크→작품 요청→인박스', async ({ step, setPage }) => {
   await launch();
@@ -23,7 +22,8 @@ await flow(F, '작품 선택 링크→작품 요청→인박스', async ({ step,
     await page.selectOption('#art-price-0-mode', 'amount');
     await page.fill('#art-price-0-amount', '5000');
     await page.fill('#art-price-0-rate', '1400');
-    await page.fill('#art-price-0-date', '2026-12-01');
+    await pickDay(page, '#art-price-0-date', '2026-12-01');
+    expect((await pickerValue(page, '#art-price-0-date')) === '2026-12-01', 'rate date not picked');
     const price = page.locator('.content-preview article').first().locator('.artwork-price');
     await waitText(price, /USD 5,000/);
     expect(/약 ₩7,000,000 · 2026-12-01 기준/.test(await price.innerText()), await price.innerText());
@@ -159,7 +159,7 @@ await flow(F, '작품 선택 링크→작품 요청→인박스', async ({ step,
 
   await step('art03-approve', 'B 홀딩 승인(종료 시각 2일 뒤) → B 홀딩 확정, A 요청 종료', async () => {
     await rowOf(emailB).getByRole('button', { name: '승인' }).click();
-    await panel.locator('input[type=datetime-local]').fill(kst(Date.now() + 2 * 86400e3));
+    await setMoment(page, '#request-until', kstMoment(Date.now() + 2 * 86400e3));
     await panel.getByRole('button', { name: '처리 확인' }).click();
     await waitText(rowOf(emailB), /홀딩 확정/);
     await waitText(rowOf(emailA), /요청 종료/);

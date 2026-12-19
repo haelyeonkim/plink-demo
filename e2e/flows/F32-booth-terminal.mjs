@@ -73,7 +73,8 @@ await flow(F, '부스 단말과 입장 시 자동 지급', async ({ step, setPag
       gt = await tablet('F32-gate');
       await connect(gt.page, gate.setupUrl, gate.setupCode);
       const t1 = (await gatesOf(con, F, sid)).find(x => x.gateId === booth.gateId);
-      bt = await tablet('F32-booth');
+      // booth-offline answers the terminal's scans with 502 itself (page.route): that outage is the test's own.
+      bt = await tablet('F32-booth', { allow: [/^502 POST \/api\/gates\/[^/]+\/scan$/] });
       await bt.page.goto(t1.setupUrl);
       expect(await text(bt.page.locator('dl.ticket-meta')).then(t => t.includes('부스 단말 · 쿠폰 확인')), 'role row');
       await connect(bt.page, t1.setupUrl, t1.setupCode);

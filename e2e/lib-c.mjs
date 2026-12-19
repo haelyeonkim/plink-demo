@@ -1,5 +1,5 @@
 // Group C (invitations) helpers. See e2e/README.md and e2e/lib.mjs.
-import { context, authenticator, api, mails, expect, mailFor, RUN, pause, fakeCamera, setMoment } from './lib.mjs';
+import { context, authenticator, api, mails, expect, mailFor, RUN, pause, fakeCamera, setMoment, pickMoment } from './lib.mjs';
 
 /** RUN to the second: two runs of a flow in the same minute must not share titles or addresses. */
 export const CRUN = process.env.E2E_RUN || new Date().toISOString().slice(5, 19).replace(/[-T:]/g, '');
@@ -9,6 +9,20 @@ export const addr = (flow, role) => mailFor(`${flow.toLowerCase()}-${CRUN}-${rol
 /** A Date as a datetime-local value on the Seoul clock (contexts run in Asia/Seoul). */
 export function kst(date) {
   return new Date(date.getTime() + 9 * 3600e3).toISOString().slice(0, 16);
+}
+/**
+ * Asserts the date picker refuses a moment (its day or its time slot is disabled), the way
+ * a person would find out: by trying to pick it. Closes the calendar again either way.
+ */
+export async function pickerRefuses(page, sel, date) {
+  let refused = '';
+  try { await pickMoment(page, sel, kst(date)); }
+  catch (e) { if (/is not selectable/.test(e.message)) refused = e.message; else throw e; }
+  const open = async () => (await page.locator(sel).getAttribute('aria-expanded')) === 'true';
+  if (await open()) await page.keyboard.press('Escape');
+  if (await open()) await page.locator(sel).click();
+  expect(refused, `the calendar let ${kst(date)} be picked`);
+  return refused.replace('date picker: ', '');
 }
 /** n minutes from now, as a Date. */
 export const inMinutes = n => new Date(Date.now() + n * 60e3);
@@ -61,6 +75,23 @@ export async function fillInvitation(page, f) {
   if (f.replyBy !== undefined) await setMoment(page, '#invite-reply-by', f.replyBy ? kst(f.replyBy) : '');
   if (f.linkId !== undefined) await page.selectOption('#invite-material', f.linkId ? String(f.linkId) : '');
   if (f.contact !== undefined) await page.fill('#invite-contact', f.contact);
+}
+
+/**
+ * Saves the flow's own invitation the way the edit form does (PUT /api/links/invitations/{id}
+ * with every field), changing only what patch gives: for exact times the calendar's
+ * 30-minute slots cannot hold. Returns the PUT response.
+ */
+export async function saveInvitationApi(page, id, patch) {
+  const got = await api(page, 'GET', `/api/links/invitations/${id}`);
+  expect(got.status === 200, `GET invitation ${got.status}`);
+  const d = got.body.invitation;
+  const body = { eventTitle: d.eventTitle, place: d.place, message: d.message, startsAt: d.startsAt, replyBy: d.replyBy,
+    duration: d.duration, fee: d.fee, contact: d.contact, admission: d.admission, capacity: d.capacity, notices: d.notices,
+    linkId: d.linkId, notifyGuests: false, ...patch };
+  const r = await api(page, 'PUT', `/api/links/invitations/${id}`, body);
+  expect(r.status === 200, `PUT invitation ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+  return r.body;
 }
 
 /** Opens the invitation's detail panel on /links/invites and waits for it to load. */

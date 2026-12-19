@@ -67,8 +67,8 @@ export async function consoleCtx(tag = 'console', who = 'org') {
 }
 
 /** A phone context with its own virtual authenticator (and a fake camera when asked). */
-export async function phone(tag, { camera = false } = {}) {
-  const ctx = await context(tag, { mobile: true });
+export async function phone(tag, { camera = false, allow = [] } = {}) {
+  const ctx = await context(tag, { mobile: true, allow });
   if (camera) await fakeCamera(ctx);
   const page = await ctx.newPage();
   recordFrames(page);
@@ -78,8 +78,8 @@ export async function phone(tag, { camera = false } = {}) {
 }
 
 /** A tablet-size terminal context with a fake camera; the face lane starts off. */
-export async function tablet(tag, { face = 'off' } = {}) {
-  const ctx = await context(tag);
+export async function tablet(tag, { face = 'off', allow = [] } = {}) {
+  const ctx = await context(tag, { allow });
   await fakeCamera(ctx);
   if (face === 'off') await ctx.addInitScript(() => { try { localStorage.setItem('plink.gate.face', 'off'); } catch {} });
   const page = await ctx.newPage();
@@ -157,7 +157,7 @@ export async function holder(cpage, flow, sid, role, opts = {}) {
   const ticket = await issue(cpage, flow, sid, email, opts.issue);
   keep(flow, `ticket.${role}`, ticket.ticketId);
   const { link } = await ticketLinkFromMail(email, { since });
-  const h = await phone(`${flow}-${role}`, { camera: opts.camera });
+  const h = await phone(`${flow}-${role}`, { camera: opts.camera, allow: opts.allow });
   await claim(h.page, link);
   return { ...h, ticket, link, email };
 }

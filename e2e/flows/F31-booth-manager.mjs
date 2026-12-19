@@ -193,6 +193,9 @@ await flow(F, '부스 관리자: 초대→OTP→패스키→쿠폰→사용→�
       const before = Date.now();
       await con.getByRole('button', { name: `${mgrEmail} 관리` }).first().click();
       await con.getByRole('menuitem', { name: '링크 다시 보내기' }).click();
+      // F-1 fix (#82): the dialog says the new link starts again at the mail code.
+      const said = (await text(con.locator('[role=alertdialog]'))).replace(/\s+/g, ' ');
+      expect(said.includes('새 링크를 메일로 보내요. 지금까지 쓰던 링크는 더 이상 열리지 않아요. 새 링크에서는 메일 인증번호를 한 번 더 받은 뒤, 쓰던 패스키로 확인하거나 새 휴대폰이면 패스키를 새로 등록해요.'), `dialog: ${said.slice(0, 200)}`);
       await con.locator('[role=alertdialog]').getByRole('button', { name: '새 링크 보내기' }).click();
       const mail = await mailTo(mgrEmail, { since: before, subject: /부스 관리자 링크/ });
       newLink = mail.links.find(l => /\/tickets\/booth\//.test(l));
@@ -206,12 +209,12 @@ await flow(F, '부스 관리자: 초대→OTP→패스키→쿠폰→사용→�
       await m.page.getByRole('heading', { name: '링크를 열 수 없어요' }).waitFor();
     }, { soft: true });
 
-    await step('signin-promise', '새 링크는 콘솔 안내대로 패스키로 바로 로그인 (`패스키는 그대로라 새 링크에서 바로 로그인`)', async () => {
+    await step('signin-promise', '새 링크는 콘솔 안내대로 메일 인증번호부터 다시 받는다 (F-1 수정 확인)', async () => {
       await m.page.goto(newLink);
       const login = m.page.getByRole('button', { name: '패스키로 로그인' });
       const email = m.page.locator('#bm-email');
       await login.or(email).first().waitFor();
-      expect(await login.isVisible(), '새 링크가 다시 메일 인증번호부터 요구함 (콘솔 확인창 문구와 다름)');
+      expect(await email.isVisible() && !(await login.isVisible()), '새 링크가 메일 인증번호 없이 패스키 로그인을 보여 줌 (콘솔 확인창 문구와 다름)');
     }, { soft: true });
 
     await step('signin', '새 링크에서 다시 로그인 → 콘솔 (BOOTH-07, 기존 패스키 사용)', async () => {
@@ -238,17 +241,27 @@ await flow(F, '부스 관리자: 초대→OTP→패스키→쿠폰→사용→�
       await con.goto(`/tickets/admin/${own(F)}?tab=booths`);
       await con.getByRole('button', { name: `${mgrEmail} 관리` }).first().click();
       await con.getByRole('menuitem', { name: '해지' }).click();
+      // F-2 fix (#82): the open screen closes on the manager's next tap or return, not at once.
+      const said = (await text(con.locator('[role=alertdialog]'))).replace(/\s+/g, ' ');
+      expect(said.includes('열려 있던 화면은 다음에 무언가를 누르거나 다시 열 때 닫혀요.'), `dialog: ${said.slice(0, 200)}`);
       await con.locator('[role=alertdialog]').getByRole('button', { name: '해지' }).click();
       await seen(con, `${mgrEmail} 의 관리자 권한을 해지했어요.`);
     });
 
-    await step('revoke-open', '해지 확인창 문구대로 열려 있던 관리자 화면이 바로 닫힘 (조작 없이 8초 대기)', async () => {
+    await step('revoke-open', '해지 확인창 문구대로 열린 관리자 화면은 다음 탭 이동 때 닫힌다 (BoothConsole: 탭을 바꾸면 부스를 다시 확인)', async () => {
       setPage(m.page);
-      await m.page.getByRole('heading', { name: '관리자 권한이 해지됐어요' }).waitFor({ timeout: 8000 })
-        .catch(() => { throw new Error('열린 현황 화면이 그대로 남음 — 다음 서버 요청 때에야 닫힘'); });
+      const gone = m.page.getByRole('heading', { name: '관리자 권한이 해지됐어요' });
+      const tabs = m.page.locator('nav.booth-tabs');
+      await tabs.waitFor({ timeout: 10000 });
+      // Any tab other than the one in view: a tap on the current one changes nothing.
+      const other = tabs.locator('button:not([aria-current=page])').first();
+      const label = (await other.innerText()).trim();
+      await other.click();
+      await gone.waitFor({ timeout: 10000 });
+      return { tapped: label };
     }, { soft: true });
 
-    await step('revoke-next', '(−) 해지 뒤 다음 조작(쿠폰 목록) → `관리자 권한이 해지됐어요`, 링크 410', async () => {
+    await step('revoke-next', '(−) 해지 뒤 `관리자 권한이 해지됐어요`, 링크 410', async () => {
       if (!await m.page.getByRole('heading', { name: '관리자 권한이 해지됐어요' }).isVisible()) {
         await m.page.locator('nav.booth-tabs').getByRole('button', { name: '쿠폰 목록' }).click();
       }

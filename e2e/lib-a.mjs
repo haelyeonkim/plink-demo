@@ -63,7 +63,8 @@ export { RUN };
 
 // ---------- throwaway accounts (made and deleted by a flow, as the owner test account) ----------
 import { state, remember } from './lib.mjs';
-const OWN = flowKey => new RegExp(`^taijun\\+${flowKey.toLowerCase()}-[0-9]+-[a-z]+@localhost\\.localdomain$`);
+// RUN is digits (month-day-hour-minute[-second]) plus up to two random base-36 characters.
+const OWN = flowKey => new RegExp(`^taijun\\+${flowKey.toLowerCase()}-[0-9]+[0-9a-z]*-[a-z]+@localhost\\.localdomain$`);
 
 /** Creates a throwaway account (owner page) and records it so it is deleted even after a crash. */
 export async function makeAccount(ownerPage, flowKey, role, perms = { canLinks: true, canTickets: false }) {

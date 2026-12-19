@@ -158,12 +158,19 @@ await flow(F, '게이트 단말 관리', async ({ step, setPage }) => {
       expect(!scanner && bound === null, `released tablet is back: scanner=${scanner > 0}, boundDevice=${bound}`);
     }, { soft: true });
 
-    await step('handover', '해제 후 태블릿 2가 연결하고, 태블릿 1은 다른 단말에서 사용 중 안내', async () => {
+    // E-3 fix (#83): releasing swaps the gate's token, so the released tablet is cut off
+    // (단말 인증에 실패했어요) and only the setup link + code binds a tablet again.
+    await step('handover', '해제 후 태블릿 2가 설정 링크와 인증번호로 연결하고, 태블릿 1은 단말 인증에 실패했어요', async () => {
       if ((await row()).boundDevice) await call(admin, 'POST', `/api/admin/gates/${c.id}/release`);
       await connectGate(t2(), c.url, c.code);
+      const bound = (await row()).boundDevice;
+      expect(bound, 'tablet 2 not bound');
       await t1().reload();
       const msg = await gateError(t1());
-      expect(msg === '이 게이트는 다른 단말에서 사용 중이에요. 관리 화면에서 연결을 해제한 뒤 다시 시도해 주세요.', msg);
+      expect(msg === '단말 인증에 실패했어요.', msg);
+      expect(await t1().locator('footer.gate-controls').count() === 0, 'tablet 1 still shows the scanner');
+      expect((await row()).boundDevice === bound, 'tablet 1 took the gate back');
+      return { boundDevice: bound };
     });
 
     await step('rotate', '(−) 토큰 폐기 → 태블릿 2는 단말 인증에 실패했어요, 다시 확인도 같음', async () => {

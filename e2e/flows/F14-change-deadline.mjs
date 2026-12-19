@@ -1,7 +1,7 @@
 // F14. 초대장 변경 알림과 응답 마감 (INV-03, 14, 12, 11)
-import { flow, launch, context, signIn, api, expect, remember, RUN, pause } from '../lib.mjs';
+import { flow, launch, context, signIn, api, expect, remember, RUN, pause, setMoment, clearPicker, pickerValue } from '../lib.mjs';
 import { addr, daysAhead, inMinutes, kst, squash, createInvitation, openInvite, addGuestUI, phone, claimInvite, rsvp,
-  status, guestApi, linkIn, mark, waitMail, noMail } from '../lib-c.mjs';
+  status, guestApi, linkIn, mark, waitMail, noMail, pickerRefuses, saveInvitationApi } from '../lib-c.mjs';
 import { CRUN } from '../lib-c.mjs';
 
 const T1 = `[E2E] F14 ${CRUN} 변경 전`, T2 = `[E2E] F14 ${CRUN} 변경 후`;
@@ -59,7 +59,7 @@ await flow('F14', '초대장 변경 알림과 응답 마감', async ({ step, set
   await step('INV-03-notify', '제목·장소·일시를 고치고 알림을 체크해 저장 → "받은 분 1명에게 변경 알림 메일을 보냈어요."', async () => {
     await page.fill('#invite-title', T2);
     await page.fill('#invite-place', P2);
-    await page.fill('#invite-starts', kst(daysAhead(6, 20)));
+    await setMoment(page, '#invite-starts', kst(daysAhead(6, 20)));
     await notifyBox().check();
     fromChange = mark();
     const notice = await save();
@@ -103,17 +103,21 @@ await flow('F14', '초대장 변경 알림과 응답 마감', async ({ step, set
   });
 
   // ---- INV-14 reply deadline ----
-  await step('INV-14-past', '(−) 지난 시각을 응답 마감으로 고르면 화면에서 막힌다', async () => {
+  // The reply-deadline calendar runs from now (min) to the event's start (max), so a past
+  // or a too-late deadline cannot be picked at all; the server's own check is INV-14-api-past.
+  await step('INV-14-past', '(−) 응답 마감 달력에서 지난 날짜와 오늘 지난 시간은 고를 수 없다', async () => {
     await edit();
-    await page.fill('#invite-reply-by', kst(new Date(Date.now() - 3600e3)));
-    await page.locator('#invite-reply-error', { hasText: '응답 마감은 지금 이후로 골라 주세요.' }).waitFor();
-    await page.click('form.form-card button[type=submit]');
-    await pause(800);
-    expect(new URL(page.url()).pathname.endsWith('/edit'), 'saved anyway');
+    const day = await pickerRefuses(page, '#invite-reply-by', new Date(Date.now() - 2 * 86400e3));
+    const time = await pickerRefuses(page, '#invite-reply-by', new Date(Date.now() - 3600e3));
+    expect(await page.locator('#invite-reply-error').isHidden(), 'error for an allowed value');
+    await clearPicker(page, '#invite-reply-by');
+    return { day, time };
   });
-  await step('INV-14-after-start', '(−) 행사 일시 뒤의 마감도 막힌다', async () => {
-    await page.fill('#invite-reply-by', kst(daysAhead(7, 12)));
-    await page.locator('#invite-reply-error', { hasText: '응답 마감은 행사 일시 전으로 골라 주세요.' }).waitFor();
+  await step('INV-14-after-start', '(−) 행사 일시(6일 뒤 20시) 뒤의 날짜도 응답 마감으로 고를 수 없다', async () => {
+    const day = await pickerRefuses(page, '#invite-reply-by', daysAhead(7, 12));
+    await clearPicker(page, '#invite-reply-by');
+    expect(!(await pickerValue(page, '#invite-reply-by')), 'reply-by not cleared');
+    return { day };
   });
   await step('INV-14-api-past', '(−) API로 지난 마감을 보내도 400 "응답 마감은 지금 이후로 정해 주세요."', async () => {
     const r = await api(page, 'POST', '/api/links/invitations', { eventTitle: `[E2E] F14 ${CRUN} x`, replyBy: new Date(Date.now() - 60e3).toISOString() });
@@ -121,11 +125,19 @@ await flow('F14', '초대장 변경 알림과 응답 마감', async ({ step, set
   }, { soft: true });
 
   let deadline;
-  await step('INV-14-set', '응답 마감을 2~3분 뒤로 정해 저장 → 상세에 "응답 마감", 게스트 화면에 마감 안내', async () => {
-    const at = inMinutes(3);
-    await page.fill('#invite-reply-by', kst(at));
-    const notice = await save();
-    expect(notice.startsWith('초대장을 저장했어요.'), notice);
+  // A deadline a few minutes ahead is off the calendar's 30-minute grid, so the form offers
+  // only :00/:30 slots; the exact time is saved through the form's own endpoint instead.
+  await step('INV-14-set', '응답 마감은 30분 단위만 고를 수 있다 → 3분 뒤 마감은 API(PUT)로 저장 → 상세에 "응답 마감", 게스트 화면에 마감 안내', async () => {
+    await edit();
+    await page.locator('#invite-reply-by').click();
+    const slots = await page.locator('.dp-popover [data-time]').evaluateAll(els => els.map(e => e.getAttribute('data-time')));
+    await page.keyboard.press('Escape');
+    expect(slots.length === 48 && slots.every(t => /:(00|30)$/.test(t)), `slots ${slots.length}: ${slots.slice(0, 4)}`);
+    // Whole minutes, as the form sends them: the edit form later re-sends this deadline to the
+    // minute, and a value with seconds would read as a changed (and by then past) deadline.
+    const at = new Date(Math.ceil(inMinutes(3).getTime() / 60e3) * 60e3);
+    await saveInvitationApi(page, inv.id, { replyBy: at.toISOString() });
+    await openInvite(page, inv.id);
     const d = (await api(page, 'GET', `/api/links/invitations/${inv.id}`)).body.invitation;
     deadline = Date.parse(d.replyBy);
     expect(d.open === true && deadline > Date.now(), JSON.stringify(d));
@@ -169,7 +181,7 @@ await flow('F14', '초대장 변경 알림과 응답 마감', async ({ step, set
   });
   await step('INV-14-reopen', '마감을 다시 미래로 늘리면 게스트가 다시 응답할 수 있다', async () => {
     await edit();
-    await page.fill('#invite-reply-by', kst(inMinutes(120)));
+    await setMoment(page, '#invite-reply-by', kst(inMinutes(120)));
     await save();
     setPage(g.page);
     await g.page.reload(); await g.page.locator('.invitation-card').waitFor();

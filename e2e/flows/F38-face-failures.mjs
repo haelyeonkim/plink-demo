@@ -25,7 +25,8 @@ await flow(F, '얼굴 입장(실패 경로만)', async ({ step, setPage }) => {
   try {
     await step('setup', '테스트 이벤트와 보유자 A(휴대폰 등록, 가짜 카메라)', async () => {
       sid = (await createTestEvent(con, F)).id;
-      a = await holder(con, F, sid, 'a', { camera: true });
+      // Stage has no face service: the enrol 503 is the answer this flow checks (enrol-503).
+      a = await holder(con, F, sid, 'a', { camera: true, allow: [/^503 POST \/api\/tickets\/[^ ]+\/face\/enroll$/] });
       return { sid };
     });
 
@@ -82,24 +83,30 @@ await flow(F, '얼굴 입장(실패 경로만)', async ({ step, setPage }) => {
 
     await step('gate-connect', '얼굴 레인을 끈 채로 게이트 태블릿 연결', async () => {
       gate = await createGate(con, F, sid, { label: '[E2E] 얼굴 게이트', zone: 'E2E 로비', direction: 'BIDIRECTIONAL' });
-      gt = await tablet('F38-gate', { face: 'off' });
+      // The gate's /face 503s are the F-6 behaviour face-lane checks (three, then the lane goes off).
+      gt = await tablet('F38-gate', { face: 'off', allow: [/^503 POST \/api\/gates\/[^/]+\/face$/] });
       await connect(gt.page, gate.setupUrl, gate.setupCode);
       await gt.page.getByRole('button', { name: '얼굴 인식 켜기' }).waitFor();
     });
 
     const faceCalls = [];
-    await step('face-lane', '얼굴 레인을 약 8초 켜 둠: 서비스 장애면 3번 실패 뒤 스스로 꺼지고 안내해야 함 (GATE-10, FACE-06)', async () => {
+    await step('face-lane', '얼굴 레인을 켬: 서비스 장애(503) 3번 뒤 스스로 꺼지고 안내 (GATE-10, FACE-06, F-6 수정 확인)', async () => {
       setPage(gt.page);
       gt.page.on('response', r => { if (/\/api\/gates\/[^/]+\/face$/.test(r.url())) faceCalls.push(r.status()); });
       const on = Date.now();
       await gt.page.getByRole('button', { name: '얼굴 인식 켜기' }).click();
-      const warned = await gt.page.locator('p.gate-error').filter({ hasText: '얼굴 인식 서비스에 연결하지 못해' })
-        .waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+      // One look every 2 s (and 1.2 s rest after each), so the third failure lands within ~10 s.
+      const warned = await gt.page.locator('p.gate-error').filter({ hasText: '얼굴 인식 서비스에 연결하지 못해 잠시 껐어요.' })
+        .waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+      const seconds = Math.round((Date.now() - on) / 100) / 10;
+      // Switched off by itself: the button reads 켜기 again without the test touching it.
+      const selfOff = await gt.page.getByRole('button', { name: '얼굴 인식 켜기' }).isVisible();
       const off = gt.page.getByRole('button', { name: '얼굴 인식 끄기' });
       if (await off.isVisible()) await off.click();
-      const seconds = Math.round((Date.now() - on) / 100) / 10;
-      expect(warned, `얼굴 레인 ${seconds}초: /face 응답 ${JSON.stringify(faceCalls)} — 화면에 아무 안내 없음, 레인도 켜진 채`);
-      return { seconds, statuses: faceCalls };
+      expect(warned, `얼굴 레인 ${seconds}초: /face 응답 ${JSON.stringify(faceCalls)} — 화면에 안내 없음`);
+      expect(selfOff, `얼굴 레인이 켜진 채 (/face 응답 ${JSON.stringify(faceCalls)})`);
+      expect(faceCalls.length === 3 && faceCalls.every(x => x === 503), `/face 응답 ${JSON.stringify(faceCalls)} (503 세 번이어야 함)`);
+      return { seconds, statuses: [...faceCalls] };
     }, { soft: true });
 
     await step('face-lane-off', '얼굴 레인을 껐고 더 이상 /face 요청이 없음 (시도 기록 중단)', async () => {

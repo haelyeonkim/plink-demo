@@ -1,5 +1,5 @@
 // F37. 알림판(운영 글, 조회수), 부스 글 승인·반려, 행사장 탭(섹션 추가·순서·공개·삭제, 지도·장소·타임테이블·안내문·링크)
-import { flow, launch, api, expect, pause } from '../lib.mjs';
+import { flow, launch, api, expect, pause, pickDay, pickerValue } from '../lib.mjs';
 import {
   consoleCtx, createTestEvent, createBooth, holder, boothManager, own, staffMove, text, seen, waitFrame, cleanup,
   pngFile, RUN,
@@ -154,7 +154,11 @@ await flow(F, '알림판·부스 글 승인·행사장 탭', async ({ step, setP
     await step('venue-timetable', '타임테이블: 오늘 날짜, 10:00–11:00·14:00–15:00 일정 (VENUE-05)', async () => {
       const ed = await addSection('타임테이블', S.time);
       await ed.getByRole('button', { name: '날짜 추가' }).click();
-      await ed.locator('input[aria-label="날짜"]').fill(today);
+      // The day is the site's calendar (ConsoleVenue: DateField ariaLabel "날짜", no id of its own).
+      const dayField = 'form.venue-editor .venue-day-row button.dp-trigger-main[aria-label^="날짜"]';
+      await pickDay(con, dayField, today);
+      const shown = await pickerValue(con, dayField);
+      expect(shown.includes(`${Number(today.slice(5, 7))}. ${Number(today.slice(8))} (`), `day shown as "${shown}"`);
       for (const [start, end, name] of [['10:00', '11:00', 'E2E 아침 공연'], ['14:00', '15:00', 'E2E 오후 공연']]) {
         await ed.getByRole('button', { name: '일정 추가' }).click();
         const row = ed.locator('table.venue-items-table tbody tr').last();

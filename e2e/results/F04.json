@@ -1,47 +1,147 @@
 {
   "id": "F04",
   "title": "콘텐츠 링크: 발급→메일→패스키→열람→기록",
-  "run": "1219061332e8",
+  "run": "1219062207hv",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T06:13:32.020Z",
+  "started": "2026-12-19T06:22:07.806Z",
   "steps": [
     {
       "id": "cont02-sources",
       "title": "새 콘텐츠: 시작 방법 3가지(직접 작성·웹페이지·PDF)",
       "status": "pass",
-      "ms": 110
+      "ms": 109
     },
     {
       "id": "cont05-upload",
       "title": "작품 이미지 업로드(PNG) → 비공개 이미지 주소",
       "status": "pass",
-      "ms": 121
+      "ms": 111
     },
     {
       "id": "cont03-save",
       "title": "직접 작성 콘텐츠 저장 → 편집 주소로 이동",
       "status": "pass",
-      "ms": 469,
+      "ms": 449,
       "note": {
-        "contentId": 13
+        "contentId": 14
       }
     },
     {
       "id": "cont01-list",
       "title": "콘텐츠 목록에 직접 작성·연결된 링크 0개로 보임",
       "status": "pass",
-      "ms": 87
+      "ms": 68
     },
     {
       "id": "link03-create",
       "title": "링크 추가: 여기서 만든 콘텐츠 대상 → 발급 탭으로 이동",
-      "status": "fail",
-      "ms": 189,
-      "error": "page.inputValue: Error: Node is not an <input>, <textarea> or <select> element | Call log: | \u001b[2m  - waiting for locator('#expiresAt')\u001b[22m | ",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F04-link03-create.png"
+      "status": "pass",
+      "ms": 137,
+      "note": {
+        "linkId": 38
+      }
+    },
+    {
+      "id": "link23-card",
+      "title": "발급 탭 \"이 링크\" 카드: 콘텐츠 편집 링크",
+      "status": "pass",
+      "ms": 33
+    },
+    {
+      "id": "link01-list",
+      "title": "링크 목록에 사용 중으로 보이고 검색된다",
+      "status": "pass",
+      "ms": 112
+    },
+    {
+      "id": "link07-issue",
+      "title": "한 명 발급: 메일 기본 ON → 발급하고 메일 보내기",
+      "status": "pass",
+      "ms": 295,
+      "note": {
+        "path": "/s/e2e-org/X5bLEQK4knYLNs7PEr8KzZap"
+      }
+    },
+    {
+      "id": "link21-mail",
+      "title": "발급 메일: 제목·주소·만료 안내",
+      "status": "pass",
+      "ms": 12
+    },
+    {
+      "id": "link14-consent",
+      "title": "수신자 첫 열람: 동의 화면, 동의 전 버튼 비활성",
+      "status": "pass",
+      "ms": 157
+    },
+    {
+      "id": "link14-claim",
+      "title": "새 패스키로 받기 → 콘텐츠가 같은 페이지에 열림",
+      "status": "pass",
+      "ms": 155
+    },
+    {
+      "id": "link20-image",
+      "title": "비공개 이미지가 수신자 화면에 실제로 보임",
+      "status": "pass",
+      "ms": 49
+    },
+    {
+      "id": "cont06-anon",
+      "title": "(−) 쿠키 없는 context에서 이미지 주소 → 404",
+      "status": "pass",
+      "ms": 63
+    },
+    {
+      "id": "link13-bare",
+      "title": "slug 없는 /s/<code> → slug 주소로 바뀌고 확정 상태",
+      "status": "pass",
+      "ms": 84
+    },
+    {
+      "id": "link16-reopen",
+      "title": "같은 휴대폰 패스키로 다시 열기 → 콘텐츠",
+      "status": "pass",
+      "ms": 115
+    },
+    {
+      "id": "link13-wrongslug",
+      "title": "(−) 다른 계정 slug(/s/e2e-org2/<code>) → 링크를 열 수 없어요",
+      "status": "pass",
+      "ms": 214
+    },
+    {
+      "id": "link10-views",
+      "title": "열람 기록 탭: 링크 열림 1·패스키 인증 2, 마스킹된 수신자",
+      "status": "pass",
+      "ms": 109
+    },
+    {
+      "id": "link06-overview",
+      "title": "개요 탭: 발급 1·등록 완료 1·열람 2, 모든 수신자가 등록했어요",
+      "status": "pass",
+      "ms": 90
+    },
+    {
+      "id": "link09-status",
+      "title": "발급 현황: 등록 완료·열람 2·사용 중",
+      "status": "pass",
+      "ms": 72
+    },
+    {
+      "id": "cont01-linked",
+      "title": "콘텐츠 목록: 연결된 링크 1개",
+      "status": "pass",
+      "ms": 66
+    },
+    {
+      "id": "title",
+      "title": "탭 제목: 링크 관리 | …",
+      "status": "pass",
+      "ms": 63
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T06:13:33.705Z",
-  "status": "fail"
+  "finished": "2026-12-19T06:22:11.081Z",
+  "status": "pass"
 }

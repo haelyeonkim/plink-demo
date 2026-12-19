@@ -1,33 +1,33 @@
 {
   "id": "F12",
   "title": "초대장 만들기 → 초대 메일 → 게스트 패스키 → RSVP",
-  "run": "1219061347i7",
+  "run": "12190623532u",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T06:13:47.031Z",
+  "started": "2026-12-19T06:23:53.380Z",
   "steps": [
     {
       "id": "login",
       "title": "org 로그인",
       "status": "pass",
-      "ms": 339
+      "ms": 295
     },
     {
       "id": "INV-01-list",
       "title": "초대 관리 목록 화면(제목, 개수, 만들기 버튼)",
       "status": "pass",
-      "ms": 85
+      "ms": 123
     },
     {
       "id": "INV-02-empty-title",
       "title": "(−) 행사 이름 없이 저장하면 막힌다",
       "status": "pass",
-      "ms": 112
+      "ms": 110
     },
     {
       "id": "INV-02-capacity-0",
       "title": "(−) 정원 0은 안내 문구가 오류로 바뀐다",
       "status": "pass",
-      "ms": 29
+      "ms": 21
     },
     {
       "id": "INV-02-contact-default",
@@ -37,38 +37,41 @@
     },
     {
       "id": "INV-02-past-start",
-      "title": "(−) 지난 일시는 화면에서 막힌다",
-      "status": "fail",
-      "ms": 140,
-      "error": "page.fill: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly] | Call log: | \u001b[2m  - waiting for locator('#invite-starts')\u001b[22m | \u001b[2m    - locator resolved to <button type=\"button\" id=\"invite-starts\" aria-expanded=\"false\" aria-haspopup=\"dialog\" class=\"dp-trigger-main\" aria-describedby=\"invite-starts-error\">…</button>\u001b[22m",
-      "shot": "/home/taijun/plink-demo/e2e/.shots/F12-INV-02-past-start.png"
+      "title": "(−) 지난 일시는 화면에서 막힌다: 어제 날짜와 오늘 지난 시간은 고를 수 없다",
+      "status": "pass",
+      "ms": 523,
+      "note": {
+        "day": "2026. 12. 17 (목) is not selectable",
+        "time": "2026-12-19T14:30 is not selectable",
+        "shown": "2026. 12. 19 (토) 오후 7:00"
+      }
     },
     {
       "id": "INV-02-create",
       "title": "초대장을 만들면 목록으로 돌아가 그 행이 열리고 안내가 뜬다",
       "status": "pass",
-      "ms": 1687,
+      "ms": 276,
       "note": {
-        "id": 20
+        "id": 30
       }
     },
     {
       "id": "INV-05-detail",
       "title": "상세 패널: 안내 문구, 진행 시간·요금·안내 사항 2개·문의, 자료 없음, 빈 표 안내",
       "status": "pass",
-      "ms": 43
+      "ms": 41
     },
     {
       "id": "INV-01-row",
       "title": "목록 행: 일시·장소·받는 분 0명, 참석 0 · 불참 0 · 미응답 0",
       "status": "pass",
-      "ms": 2
+      "ms": 1
     },
     {
       "id": "INV-06-add",
       "title": "받는 분 1명 추가(메일 보내기 기본 체크) → 안내와 개인 주소",
       "status": "pass",
-      "ms": 224
+      "ms": 207
     },
     {
       "id": "INV-06-mail",
@@ -80,115 +83,115 @@
       "id": "INV-08-table-new",
       "title": "게스트 표: 미응답 · 응답 시각 - · 열람 아직 · 입장권 -",
       "status": "pass",
-      "ms": 21
+      "ms": 13
     },
     {
       "id": "INV-11-locked",
       "title": "게스트 첫 화면: INVITATION, 행사 이름, 마스킹된 이메일, 동의 전 버튼 비활성",
       "status": "pass",
-      "ms": 201
+      "ms": 158
     },
     {
       "id": "INV-08-opened",
       "title": "관리자 표: 패스키 전에 열어 보기만 해도 열람 \"열어 봄\"",
       "status": "pass",
-      "ms": 110
+      "ms": 95
     },
     {
       "id": "INV-11-claim",
       "title": "동의 후 \"이 휴대폰으로 받기\" → 패스키 등록 → 초대장 내용",
       "status": "pass",
-      "ms": 243
+      "ms": 209
     },
     {
       "id": "INV-12-attend",
       "title": "참석할게요 → \"참석으로 알려 드렸어요. 마감 전까지는 바꿀 수 있어요.\"",
       "status": "pass",
-      "ms": 59
+      "ms": 46
     },
     {
       "id": "INV-08-attending",
       "title": "관리자 표: 참석 · 응답 시각 · 본인 확인, 목록 \"참석 1\"",
       "status": "pass",
-      "ms": 150
+      "ms": 89
     },
     {
       "id": "INV-12-decline",
       "title": "이번엔 어려워요로 바꾸면 \"불참으로 알려 드렸어요.\"",
       "status": "pass",
-      "ms": 66
+      "ms": 59
     },
     {
       "id": "INV-08-declined",
       "title": "관리자 표 \"불참\", 목록 \"참석 0 · 불참 1 · 미응답 0\"",
       "status": "pass",
-      "ms": 158
+      "ms": 93
     },
     {
       "id": "INV-11-same-session",
       "title": "같은 세션에서 다시 열면 패스키 없이 초대장(불참 상태 유지)",
       "status": "pass",
-      "ms": 57
+      "ms": 65
     },
     {
       "id": "INV-11-slugless",
       "title": "/i/<code>로 열면 /i/e2e-org/<code>로 바뀐다",
       "status": "pass",
-      "ms": 47
+      "ms": 46
     },
     {
       "id": "INV-12-bad-answer",
       "title": "(−) RSVP 값이 잘못되면 400 \"참석 또는 불참을 골라 주세요.\"",
       "status": "pass",
-      "ms": 16
+      "ms": 15
     },
     {
       "id": "INV-11-new-device",
       "title": "(−) 새 기기: \"본인 확인이 끝난 초대장이에요\", 다른 패스키로는 열리지 않는다",
       "status": "pass",
-      "ms": 252
+      "ms": 209
     },
     {
       "id": "INV-12-no-grant",
       "title": "(−) 패스키로 열지 않은 세션의 RSVP는 403",
       "status": "pass",
-      "ms": 14
+      "ms": 11
     },
     {
       "id": "INV-11-unknown",
       "title": "(−) 없는 코드는 \"초대장을 열 수 없어요\"",
       "status": "pass",
-      "ms": 82
+      "ms": 58
     },
     {
       "id": "INV-02-api-title",
       "title": "(−) API: 제목 없음 400",
       "status": "pass",
-      "ms": 14
+      "ms": 10
     },
     {
       "id": "INV-02-api-past",
       "title": "(−) API: 지난 일시 400",
       "status": "pass",
-      "ms": 13
+      "ms": 10
     },
     {
       "id": "INV-02-api-reply-after",
       "title": "(−) API: 마감이 일시 뒤면 400",
       "status": "pass",
-      "ms": 14
+      "ms": 10
     },
     {
       "id": "INV-02-api-capacity",
       "title": "(−) API: 정원 0 400",
       "status": "pass",
-      "ms": 13
+      "ms": 12
     },
     {
       "id": "INV-02-api-admission",
       "title": "(−) API: 참가 방식이 이상하면 400",
       "status": "pass",
-      "ms": 11
+      "ms": 10
     },
     {
       "id": "INV-02-api-title-long",
@@ -200,7 +203,7 @@
       "id": "INV-06-duplicate",
       "title": "같은 이메일을 한 번 더 추가하면? (현재 동작 기록)",
       "status": "pass",
-      "ms": 39,
+      "ms": 33,
       "note": {
         "status": 201,
         "guestsWithSameEmail": 2
@@ -208,6 +211,6 @@
     }
   ],
   "problems": [],
-  "finished": "2026-12-19T06:13:51.900Z",
-  "status": "fail"
+  "finished": "2026-12-19T06:23:56.760Z",
+  "status": "pass"
 }

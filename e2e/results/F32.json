@@ -1,41 +1,41 @@
 {
   "id": "F32",
   "title": "부스 단말과 입장 시 자동 지급",
-  "run": "121906153670",
+  "run": "12190627032x",
   "base": "https://passlink-stage.ddak.app",
-  "started": "2026-12-19T06:15:36.356Z",
+  "started": "2026-12-19T06:27:03.491Z",
   "steps": [
     {
       "id": "event",
       "title": "테스트 이벤트, 부스(+단말 1), 쿠폰 종류, 보유자 준비",
       "status": "pass",
-      "ms": 6214,
+      "ms": 6093,
       "note": {
-        "sid": 95,
-        "boothId": 35,
-        "terminal1": "g-aaql2wko"
+        "sid": 110,
+        "boothId": 40,
+        "terminal1": "g-4qfvtgkh"
       }
     },
     {
       "id": "add-terminal",
       "title": "부스 카드 `단말 추가` + 담당자 이메일 → 연결 QR 모달, 담당자 초대 메일 (BOOTH-02)",
       "status": "pass",
-      "ms": 561,
+      "ms": 422,
       "note": {
-        "terminal2": "g-lvviklnr"
+        "terminal2": "g-kxxap24a"
       }
     },
     {
       "id": "gate",
       "title": "입장 게이트(장소 메인홀) 만들고 `쿠폰 부여 설정`에서 입장 시 자동 지급 켜기 (GATE-13)",
       "status": "pass",
-      "ms": 288
+      "ms": 281
     },
     {
       "id": "connect",
       "title": "게이트 태블릿과 부스 태블릿(단말 1)을 설정 링크+인증번호로 연결 (BOOTH-03)",
       "status": "pass",
-      "ms": 897,
+      "ms": 831,
       "note": {
         "shelf": "[E2E] 입장 기념 스티커아직 지급 전"
       }
@@ -44,46 +44,46 @@
       "id": "shelf-empty",
       "title": "아직 한 장도 주지 않은 쿠폰은 부스 선반에 `모두 사용`으로 보이지 않음",
       "status": "pass",
-      "ms": 6
+      "ms": 4
     },
     {
       "id": "admit-grant",
       "title": "보유자 입장 QR을 게이트에 → `입장` + `쿠폰 지급 · …` (GATE-05, GATE-13)",
       "status": "pass",
-      "ms": 772,
+      "ms": 723,
       "note": {
-        "verdict": "입장쿠폰 지급 · [E2E] 입장 기념 스티커XX6ABZVLO2CZ기록"
+        "verdict": "입장쿠폰 지급 · [E2E] 입장 기념 스티커TYCP62KIOR3W기록됨"
       }
     },
     {
       "id": "wallet",
       "title": "보유자 지갑에 자동 지급 쿠폰 1장 (COUPON-07)",
       "status": "pass",
-      "ms": 121
+      "ms": 128
     },
     {
       "id": "booth-entry-qr",
       "title": "(−) 부스 단말에 입장권(퇴장) QR → `입장 QR이에요…` 거부",
       "status": "pass",
-      "ms": 15812,
+      "ms": 15696,
       "note": {
-        "verdict": "거부입장 QR이에요. 관람객 화면의 쿠폰에서 쓸 쿠폰의 QR을 열어 달라고 해 주세요.거부됨"
+        "verdict": "거부입장 QR이에요. 관람객 화면의 쿠폰에서 쓸 쿠폰의 QR을 열어 달라고 해 주세요.거"
       }
     },
     {
       "id": "booth-redeem",
       "title": "부스 단말이 쿠폰 QR을 읽어 사용 처리 → 헤드라인 쿠폰 이름, 보유자 `쿠폰을 사용했어요`",
       "status": "pass",
-      "ms": 5194,
+      "ms": 5039,
       "note": {
-        "verdict": "[E2E] 입장 기념 스티커이 부스 쿠폰은 이게 마지막XX6ABZVLO2CZ사용됨"
+        "verdict": "[E2E] 입장 기념 스티커이 부스 쿠폰은 이게 마지막TYCP62KIOR3W사용"
       }
     },
     {
       "id": "booth-offline",
       "title": "(−) 부스 단말이 오프라인이면 큐에 넣지 않고 `연결 안 됨` (GATE-09)",
       "status": "pass",
-      "ms": 20141,
+      "ms": 20101,
       "note": {
         "verdict": "연결 안 됨서버에 연결되지 않아 쿠폰을 처리하지 못했어요. 연결을 확인하고 다시 비춰 주세요.보류"
       }
@@ -92,7 +92,7 @@
       "id": "booth-tabs",
       "title": "부스 단말 하단 탭: 스캔·현황·쿠폰 종류·발급·쿠폰 목록·알림판 (BOOTH-04)",
       "status": "pass",
-      "ms": 159,
+      "ms": 136,
       "note": {
         "kpi": "입장권1지금 장내1지급한 쿠폰1사용된 쿠폰1"
       }
@@ -101,31 +101,29 @@
       "id": "staff-signin",
       "title": "담당자(단말 2) 휴대폰 OTP + 패스키 등록",
       "status": "pass",
-      "ms": 1496
+      "ms": 1432
     },
     {
       "id": "use-as-terminal",
       "title": "관리자 폰을 담당 단말로 전환 → /tickets/gate 부스 스캐너 (BOOTH-09)",
       "status": "pass",
-      "ms": 189
+      "ms": 107
     },
     {
       "id": "take-back",
       "title": "담당자 해지 → 폰에 넘긴 단말 토큰 회수 (다시 열면 미연결 화면)",
       "status": "pass",
-      "ms": 368
+      "ms": 331
     },
     {
       "id": "cleanup",
       "title": "정리: 게이트 삭제, 단말 토큰 폐기, 부스 삭제",
       "status": "pass",
-      "ms": 129,
+      "ms": 97,
       "note": "terminal token 200, terminal token 200, gate token 200, gate delete 200, booth delete 200"
     }
   ],
-  "problems": [
-    "[F32-booth] HTTP 502 POST /api/gates/g-aaql2wko/scan"
-  ],
-  "finished": "2026-12-19T06:16:29.578Z",
-  "status": "warn"
+  "problems": [],
+  "finished": "2026-12-19T06:27:55.715Z",
+  "status": "pass"
 }

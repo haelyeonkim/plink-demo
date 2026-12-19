@@ -209,3 +209,17 @@ export async function issue(page, linkId, email, { notify = false, label = '' } 
   return call(page, 'POST', `/api/links/${linkId}/recipients`, { email, label, notify });
 }
 export { expect, pause, RUN };
+
+/**
+ * A date picker's shown moment ('2026. 12. 22 (화) 오후 6:47', what pickerValue returns for a
+ * field with no form name) or a 'YYYY-MM-DDTHH:mm' value, as epoch ms in Korean time; NaN if neither.
+ */
+export function pickedMs(text) {
+  const iso = String(text).match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/);
+  if (iso) return Date.parse(iso[1] + ':00+09:00');
+  const m = String(text).match(/(\d{4})\. (\d{1,2})\. (\d{1,2}) \([^)]\) (오전|오후) (\d{1,2}):(\d{2})/);
+  if (!m) return NaN;
+  const hour = Number(m[5]) % 12 + (m[4] === '오후' ? 12 : 0);
+  const p = n => String(n).padStart(2, '0');
+  return Date.parse(`${m[1]}-${p(m[2])}-${p(m[3])}T${p(hour)}:${m[6]}:00+09:00`);
+}

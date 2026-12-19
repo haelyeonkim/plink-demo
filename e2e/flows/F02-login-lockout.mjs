@@ -174,45 +174,30 @@ await flow('F02', '로그인 실패, 잠금, 로그아웃', async ({ step, setPa
   });
 
   // What the log kept.
-  await step('log-auth-locked', '로그 AUTH·실패 필터에 없는 이메일의 unknown_account 5건과 locked 1건 (DATA-03)', async () => {
+  // Since 2311b94 the raw log is for developers only (owners the server configuration names).
+  // The test owner is not one, so the log's contents (failure rows, [가림], client ip) can no
+  // longer be read here; what is checked is that the log stays closed to this owner.
+  await step('log-dev-only', '개발자가 아닌 owner에게 로그 API(로그·분류·저장한 보기)는 403이다 (DATA-03)', async () => {
     setPage(owner);
-    const r = await api(owner, 'GET', `/api/admin/data/logs?categories=AUTH&result=FAIL&q=${encodeURIComponent(NOBODY)}&size=50`);
-    expect(r.status === 200, `status ${r.status}`);
-    const results = r.body.rows.map(x => x.result);
-    expect(results.filter(x => x === 'unknown_account').length === 5 && results.filter(x => x === 'locked').length === 1, `results ${results}`);
-    return { ip: r.body.rows[0]?.ip };
+    const me = await sessionUser(owner);
+    expect(me?.canAccounts === true && !me?.canDevelop, `session canAccounts=${me?.canAccounts} canDevelop=${me?.canDevelop}`);
+    const q = `categories=AUTH&result=FAIL&q=${encodeURIComponent(NOBODY)}&size=50`;
+    const got = {};
+    for (const path of [`/api/admin/data/logs?${q}`, '/api/admin/data/categories', '/api/admin/data/views'])
+      got[path.split('?')[0]] = (await api(owner, 'GET', path)).status;
+    expect(Object.values(got).every(x => x === 403), JSON.stringify(got));
+    return got;
   });
 
-  await step('log-auth-ui', '로그 화면: 필터 칩, 건수, 실패 행 표시 (DATA-03, DATA-04)', async () => {
+  await step('log-dev-only-ui', '로그 화면 주소를 직접 열면 개발자 전용 안내만 나오고 표는 없다', async () => {
     await owner.goto(`/admin/data/logs?categories=AUTH&result=FAIL&q=${encodeURIComponent(NOBODY)}`);
-    await owner.locator('table.log-table tr.log-row').first().waitFor();
-    const chips = await owner.locator('div.filter-chips').textContent();
-    expect(/로그인/.test(chips) && /거절 · 실패만/.test(chips) && chips.includes(NOBODY) && /6건/.test(chips), chips);
-    expect(await owner.locator('tr.log-row.failed').count() === 6, 'failed rows');
-    expect(/locked/.test(await owner.locator('tr.log-row').first().textContent()), 'newest row is not locked');
+    await owner.getByText('로그 원본은 개발자 권한이 있는 계정만 볼 수 있어요.', { exact: false }).waitFor({ timeout: 10000 });
+    expect(await owner.locator('table.log-table').count() === 0, 'log table is shown');
   });
 
-  await step('log-redacted', '로그인 요청 로그의 원본에 비밀번호가 없고 [가림]으로 남는다 (ACC-01, DATA-04)', async () => {
-    const bad = [];
-    for (const [k, rid] of Object.entries(requestIds)) {
-      expect(rid, `no X-Request-Id for ${k}`);
-      const r = await api(owner, 'GET', `/api/admin/data/logs?categories=REQUEST&q=${rid}`);
-      const row = r.body.rows[0];
-      if (!row) { bad.push(`${k}: no REQUEST row`); continue; }
-      const raw = JSON.stringify(row);
-      if (raw.includes(WRONG) || raw.includes(T.password)) bad.push(`${k}: password in log`);
-      if (row.detail?.body?.password !== '[가림]') bad.push(`${k}: body ${JSON.stringify(row.detail?.body)}`);
-    }
-    expect(!bad.length, bad.join('; '));
-  });
-
-  await step('log-redacted-ui', '로그 행을 눌러 원본을 펼쳐도 비밀번호가 보이지 않는다 (DATA-04)', async () => {
-    await owner.goto(`/admin/data/logs?categories=REQUEST&q=${requestIds.right}`);
-    const row = owner.locator('tr.log-row').first();
-    await row.waitFor();
-    await row.click();
-    const pre = await owner.locator('tr.log-raw pre').textContent();
-    expect(pre.includes('[가림]') && !pre.includes(T.password) && pre.includes('/api/auth/login'), 'raw row');
+  await step('request-ids', '로그인 응답마다 X-Request-Id가 붙는다 (로그와 맞춰 볼 수 있게)', async () => {
+    const missing = Object.entries(requestIds).filter(([, rid]) => !rid).map(([k]) => k);
+    expect(Object.keys(requestIds).length >= 2 && !missing.length, `missing ${missing}`);
   });
 
   await step('locked-chip', '잠긴 1회용 계정 행에 "잠김" 표시가 보인다 (ACC-21)', async () => {
@@ -222,12 +207,6 @@ await flow('F02', '로그인 실패, 잠금, 로그아웃', async ({ step, setPa
     const listed = (await api(owner, 'GET', '/api/accounts')).body.find(a => a.email === T.email);
     expect(listed.locked === true && await row.locator('span.expired', { hasText: '잠김' }).count() === 1,
       `locked=${listed.locked}, chip=${await row.locator('span.expired').count()}`);
-  }, { soft: true });
-
-  await step('client-ip', '로그의 클라이언트 주소가 실제 주소다 (127.0.0.1이 아니어야 잠금이 사람마다 걸림)', async () => {
-    const r = await api(owner, 'GET', `/api/admin/data/logs?categories=REQUEST&q=${requestIds.right}`);
-    const row = r.body.rows[0];
-    expect(row.ip && row.ip !== '127.0.0.1' && row.ip !== '0:0:0:0:0:0:0:1', `ip=${row.ip}, forwardedFor=${row.detail?.forwardedFor}`);
   }, { soft: true });
 
   await step('cleanup', '1회용 계정 삭제', async () => {

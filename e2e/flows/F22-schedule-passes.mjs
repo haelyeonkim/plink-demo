@@ -2,7 +2,7 @@
 // today and one for tomorrow only, edited in the console's 일정 section. The holder's
 // day strip and the gate both follow the schedule; closing today or moving today's
 // opening later refuses entry, while leaving is always allowed.
-import { flow, launch, api, expect } from '../lib.mjs';
+import { flow, launch, api, expect, pickDay, pickerValue } from '../lib.mjs';
 import {
   organiser, call, createEvent, issueTicket, phone, claim, openQr, closeQr, mint, addGate, tablet,
   connectGate, scan, scanHolder, removeGates, kst, kstDate, holderView,
@@ -44,9 +44,11 @@ await flow(F, '여러 날 일정과 입장권 종류', async ({ step, setPage })
     await step('days-ui', '콘솔 일정: 여러 날 진행하기 → 오늘부터 3일, 오늘은 이미 열림(마감 23:59) → 일정 저장', async () => {
       await admin.goto(`/tickets/admin/${sid()}?tab=settings`);
       await sched().getByRole('button', { name: '여러 날 진행하기' }).click();
-      const dates = sched().locator('.schedule-range input[type=date]');
-      await dates.nth(0).fill(today);
-      await dates.nth(1).fill(after);
+      // Start and end are the site's calendar (ScheduleSettings: DateField #schedule-first /
+      // #schedule-last, first ≤ last). The end goes first so the start's max already allows today.
+      await pickDay(admin, '#schedule-last', after);
+      await pickDay(admin, '#schedule-first', today);
+      expect((await pickerValue(admin, '#schedule-first')).includes(`${Number(today.slice(5, 7))}. ${Number(today.slice(8))} (`), 'first day not shown');
       await sched().locator('.schedule-span', { hasText: '3일 · 운영 3일' }).waitFor({ timeout: 5000 });
       await row(0).locator('input[type=time]').nth(0).fill(hhmm(Math.max(0, nowMin - 60)));
       await row(0).locator('input[type=time]').nth(1).fill('23:59');
@@ -56,7 +58,7 @@ await flow(F, '여러 날 일정과 입장권 종류', async ({ step, setPage })
       return s.days.map(d => `${d.date} ${d.opensAt ?? ''}-${d.closesAt ?? ''}`);
     });
 
-    await step('pass-add-empty', '종류 추가로 만든 종류는 입장일이 없다(입장일 없음) — 기본값 확인', async () => {
+    await step('pass-add-empty', '종류 추가로 만든 종류는 전 일정(days=null)으로 시작한다 (E-1 수정 확인)', async () => {
       await sched().getByRole('button', { name: '종류 추가' }).click();
       await sched().locator('.pass-row').first().waitFor({ timeout: 10000 });
       const s = await getSchedule();
