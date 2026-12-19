@@ -15,8 +15,19 @@ function encode(value: ArrayBuffer): string {
 
 async function read(response: Response) {
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || '요청을 처리하지 못했어요. 다시 시도해 주세요.');
+  if (!response.ok) {
+    // The status rides along so a caller can tell a refusal from a fault without
+    // reading the message.
+    throw Object.assign(new Error(data.error || '요청을 처리하지 못했어요. 다시 시도해 주세요.'),
+      { status: response.status });
+  }
   return data;
+}
+
+/** The HTTP status a failed request ended in, where there was one. */
+function statusOf(error: unknown): number | undefined {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status === 'number' ? status : undefined;
 }
 
 export function supportsPasskeys(): boolean {
@@ -33,12 +44,30 @@ export function supportsPasskeys(): boolean {
 export type CeremonyStage = 'preparing' | 'signing' | 'verifying';
 
 /**
+ * Set when a code was refused with a position on it. The phone hands back a reading up to
+ * a minute old, so a holder told they were too far who walks up and tries again within
+ * that minute sent the same old place and was refused again until the page was reloaded.
+ */
+let freshFixNext = false;
+
+/**
+ * The server turned a code away where the phone said it was (a 403 with a position
+ * sent): the next reading is taken afresh rather than from the phone's cache. Only the
+ * retry pays for that; the first try keeps the quick cached reading.
+ */
+export function positionRefused(): void {
+  freshFixNext = true;
+}
+
+/**
  * Best-effort coarse position, used only to bind a presentation to the venue. It never
  * blocks: a refusal or a slow fix simply leaves the reading out, and the server treats
  * an absent reading as unknown rather than as a failure.
  */
 export async function coarsePosition(): Promise<Record<string, string>> {
   if (!navigator.geolocation) return {};
+  const maximumAge = freshFixNext ? 0 : 60_000;
+  freshFixNext = false;
   return new Promise(resolve => {
     const done = (value: Record<string, string>) => resolve(value);
     const timer = window.setTimeout(() => done({}), 4000);
@@ -52,7 +81,7 @@ export async function coarsePosition(): Promise<Record<string, string>> {
         });
       },
       () => { window.clearTimeout(timer); done({}); },
-      { enableHighAccuracy: false, timeout: 3500, maximumAge: 60_000 },
+      { enableHighAccuracy: false, timeout: 3500, maximumAge },
     );
   });
 }
@@ -94,7 +123,14 @@ export async function runCeremony(
   const opensCode = options_.intent === 'PRESENT' || options_.direction !== undefined;
   const position = options_.geoCheck && opensCode ? await coarsePosition() : {};
   const { geoCheck: _asked, ...sent } = options_;
-  const { mode, intent, result } = await passkeyCeremony(base, { ...sent, ...position }, stage);
+  let ceremony: CeremonyResult;
+  try {
+    ceremony = await passkeyCeremony(base, { ...sent, ...position }, stage);
+  } catch (err) {
+    if ('lat' in position && statusOf(err) === 403) positionRefused();
+    throw err;
+  }
+  const { mode, intent, result } = ceremony;
   if (mode === 'register') {
     return { mode: 'register', claimed: true };
   }
