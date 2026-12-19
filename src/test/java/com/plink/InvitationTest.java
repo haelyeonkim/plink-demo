@@ -608,4 +608,48 @@ class InvitationTest {
         assertEquals(1, mailbox.sent.size());
         assertEquals("off@example.com", mailbox.sent.get(0)[0]);
     }
+
+    @Test void anAddressWithAnotherAccountsSlugIsRefusedForAnswersAndPasskeysToo() throws Exception {
+        String email = "slugged-" + System.nanoTime() + "@example.com";
+        accounts.create(email, PASSWORD, null);
+        String slug = "inviter-" + System.nanoTime();
+        jdbc.update("UPDATE admin_account SET slug = ? WHERE email = ?", slug, email);
+        String other = "other-slugged-" + System.nanoTime() + "@example.com", otherSlug = "other-" + System.nanoTime();
+        accounts.create(other, PASSWORD, null);
+        jdbc.update("UPDATE admin_account SET slug = ? WHERE email = ?", otherSlug, other);
+        session = signedIn(email);
+        long id = invitation("");
+        JsonNode guest = addGuest(id, "slug-guest@example.com");
+        assertTrue(guest.get("url").asText().endsWith("/i/" + slug + "/" + codeOf(guest)), guest.get("url").asText());
+        String code = codeOf(guest);
+        MockHttpSession browser = openedBy(code);
+
+        for (String wrong : new String[] { otherSlug, "nobody-has-this" }) {
+            String base = "/api/links/i/" + wrong + "/" + code;
+            mvc.perform(get(base).session(browser)).andExpect(status().isNotFound());
+            mvc.perform(post(base + "/rsvp").session(browser).with(csrf())
+                    .contentType("application/json").content("{\"answer\":\"ATTENDING\"}"))
+                .andExpect(status().isNotFound());
+            mvc.perform(post(base + "/passkey/options").session(browser).with(csrf())
+                    .contentType("application/json").content("{}"))
+                .andExpect(status().isNotFound());
+            mvc.perform(post(base + "/passkey/finish").session(browser).with(csrf())
+                    .contentType("application/json").content("{}"))
+                .andExpect(status().isNotFound());
+        }
+        assertNull(guests.findByCode(code).orElseThrow().rsvp, "잘못된 주소로는 응답이 기록되지 않습니다");
+
+        // The right slug, and no slug at all, answer as before.
+        String right = "/api/links/i/" + slug + "/" + code;
+        assertEquals("ATTENDING", json(mvc.perform(post(right + "/rsvp").session(browser).with(csrf())
+                .contentType("application/json").content("{\"answer\":\"ATTENDING\"}"))
+            .andExpect(status().isOk())).get("rsvp").asText());
+        assertEquals("DECLINED", json(answer(browser, code, "DECLINED").andExpect(status().isOk())).get("rsvp").asText());
+        mvc.perform(post(right + "/passkey/options").session(new MockHttpSession()).with(csrf())
+                .contentType("application/json").content("{}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/links/i/" + code + "/passkey/options").session(new MockHttpSession()).with(csrf())
+                .contentType("application/json").content("{}"))
+            .andExpect(status().isOk());
+    }
 }
