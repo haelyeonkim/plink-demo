@@ -374,4 +374,43 @@ class LinkRecipientTest {
             .andExpect(jsonPath("$.body.artworks[0].priceAmount").value("1000"))
             .andExpect(jsonPath("$.body.artworks[0].priceCurrency").value("USD"));
     }
+
+    @Test void anArtworkSelectionLinkKeepsItsSnapshotWhileItsSettingsChange() throws Exception {
+        mvc.perform(post("/api/contents").session(session).with(csrf())
+                .contentType("application/json")
+                .content("{\"title\":\"설정 원본\",\"body\":{\"artworks\":[{\"title\":\"설정 작품\",\"artist\":\"작가\"}]}}"))
+            .andExpect(status().isCreated());
+        long artworkId = 0;
+        for (JsonNode row : json(mvc.perform(get("/api/contents/artworks").session(session))
+                .andReturn().getResponse().getContentAsString())) {
+            if ("설정 작품".equals(row.get("title").asString())) artworkId = row.get("id").asLong();
+        }
+        assertTrue(artworkId > 0);
+        JsonNode link = json(mvc.perform(post("/api/links/artworks").session(session).with(csrf())
+                .contentType("application/json").content("{\"artworkIds\":[" + artworkId + "]}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        long linkId = link.get("id").asLong();
+        long snapshot = link.get("contentId").asLong();
+
+        mvc.perform(get("/api/links/" + linkId).session(session))
+            .andExpect(jsonPath("$.contentKind").value("SELECTION"));
+        // What the console sends for such a link: everything but the destination.
+        mvc.perform(put("/api/links/" + linkId).session(session).with(csrf())
+                .contentType("application/json").content("{\"title\":\"바뀐 제목\",\"maxViews\":3}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.maxViews").value(3))
+            .andExpect(jsonPath("$.contentId").value(snapshot));
+        // Moving it off its own snapshot is refused.
+        long other = json(mvc.perform(post("/api/contents").session(session).with(csrf())
+                .contentType("application/json").content("{\"title\":\"다른 콘텐츠\",\"body\":{}}"))
+            .andReturn().getResponse().getContentAsString()).get("id").asLong();
+        mvc.perform(put("/api/links/" + linkId).session(session).with(csrf())
+                .contentType("application/json").content("{\"contentId\":" + other + "}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/links/" + linkId).session(session).with(csrf())
+                .contentType("application/json").content("{\"originalUrl\":\"https://example.com\"}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/links/" + linkId).session(session))
+            .andExpect(jsonPath("$.contentId").value(snapshot));
+    }
 }

@@ -186,9 +186,12 @@ export default function LinkAdmin() {
     if (clear) body.password = '';
     else if (password) body.password = password;
     // The destination moves with the same save: a URL, or a document written here.
-    const target = String(data.get('target') || 'url');
-    if (target === 'content') body.contentId = Number(data.get('contentId') || 0) || null;
-    else body.originalUrl = String(data.get('originalUrl') || '').trim();
+    // An artwork selection is the link's own and stays where it is, so it is not sent.
+    if (detail?.contentKind !== 'SELECTION') {
+      const target = String(data.get('target') || 'url');
+      if (target === 'content') body.contentId = Number(data.get('contentId') || 0) || null;
+      else body.originalUrl = String(data.get('originalUrl') || '').trim();
+    }
     const response = await mutate(`/api/links/${selected}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
@@ -438,8 +441,15 @@ export default function LinkAdmin() {
                 <form key={detail.id} className="settings-form" onSubmit={e => { e.preventDefault(); saveSettings(e.currentTarget); }}>
                   <div className="field">
                     <label htmlFor="settings-title">제목</label>
-                    <input id="settings-title" name="title" defaultValue={detail.title ?? ''} />
+                    <input id="settings-title" name="title" maxLength={50} defaultValue={detail.title ?? ''} />
                   </div>
+                  {detail.contentKind === 'SELECTION' ? (
+                    <div className="field">
+                      <label htmlFor="settings-selection">무엇을 열까요</label>
+                      <input id="settings-selection" readOnly value={`작품 선택 · ${detail.contentTitle ?? ''}`} />
+                      <p className="hint-text">작품 선택 링크는 열 대상을 바꿀 수 없어요. 다른 작품을 보내려면 새 링크를 만들어 주세요.</p>
+                    </div>
+                  ) : (<>
                   <div className="field">
                     <label htmlFor="settings-target">무엇을 열까요</label>
                     <select id="settings-target" name="target" value={target}
@@ -469,6 +479,7 @@ export default function LinkAdmin() {
                       </p>
                     </div>
                   )}
+                  </>)}
                   <div className="form-row">
                     <div className="field">
                       <label htmlFor="settings-expires">만료 일시
