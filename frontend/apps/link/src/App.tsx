@@ -28,6 +28,8 @@ import DataExplore from './components/data/DataExplore';
 import DataExports from './components/data/DataExports';
 import DataExportNew from './components/data/DataExportNew';
 import ExportRecipient from './components/ExportRecipient';
+import Privacy from './components/Privacy';
+import NotFound from '@shared/components/NotFound';
 
 /** Old per-link bookmarks still open the link, now inside the console's list tab. */
 function LegacyLinkDetail() {
@@ -77,7 +79,8 @@ export default function App() {
           {/* Service logs, statistics and the files sent to organisers. */}
           <Route path="/admin/data" element={<RequireAdmin scope="canAccounts"><DataLayout /></RequireAdmin>}>
             <Route index element={<DataOverview />} />
-            <Route path="logs" element={<DataExplore />} />
+            {/* The raw log - addresses, devices, requests - is for developers alone. */}
+            <Route path="logs" element={<RequireAdmin scope="canDevelop"><DataExplore /></RequireAdmin>} />
             <Route path="exports" element={<DataExports />} />
           </Route>
           <Route path="/admin/data/exports/new" element={<RequireAdmin scope="canAccounts"><DataExportNew /></RequireAdmin>} />
@@ -87,6 +90,7 @@ export default function App() {
           {/* The one guide both tools used to share. */}
           <Route path="/guide" element={<Moved to={() => '/ticketguide'} />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/privacy" element={<Privacy />} />
           {/* The link tool opens on its console, like the ticket tool under /tickets. */}
           <Route path="/links" element={<RequireAdmin scope="canLinks"><LinkAdmin /></RequireAdmin>} />
           <Route path="/links/requests" element={<RequireAdmin><AdminArtworkRequests /></RequireAdmin>} />
@@ -119,6 +123,7 @@ export default function App() {
           <Route path="/manage" element={<Navigate to="/links" replace />} />
           <Route path="/manage/:id" element={<LegacyLinkDetail />} />
           <Route path="/stats" element={<Navigate to="/links" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       <Footer />

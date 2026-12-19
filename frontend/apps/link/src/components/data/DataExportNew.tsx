@@ -2,6 +2,7 @@ import FormHead from '@shared/components/FormHead';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { mutate } from '@shared/auth';
+import { DateTimeField } from '@shared/components/DatePicker';
 import { useEvents } from './useEvents';
 import {
   day, eventDay, fromLocalInput, getJson, num, PII_LABEL, read, toLocalInput, type Dataset, type Pii,
@@ -221,13 +222,13 @@ export default function DataExportNew() {
               <div className="data-grid">
                 <div className="data-field">
                   <label htmlFor="export-from">시작</label>
-                  <input id="export-from" type="datetime-local" value={toLocalInput(from)}
-                    onChange={e => setFrom(fromLocalInput(e.target.value) ?? '')} />
+                  <DateTimeField id="export-from" label="시작 고르기" placeholder="처음부터" defaultTime="00:00"
+                    value={toLocalInput(from)} onChange={value => setFrom(fromLocalInput(value) ?? '')} />
                 </div>
                 <div className="data-field">
                   <label htmlFor="export-to">끝</label>
-                  <input id="export-to" type="datetime-local" value={toLocalInput(to)}
-                    onChange={e => setTo(fromLocalInput(e.target.value) ?? '')} />
+                  <DateTimeField id="export-to" label="끝 고르기" placeholder="지금까지" defaultTime="00:00"
+                    value={toLocalInput(to)} onChange={value => setTo(fromLocalInput(value) ?? '')} />
                 </div>
               </div>
             )}

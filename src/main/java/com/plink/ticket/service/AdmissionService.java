@@ -140,8 +140,10 @@ public class AdmissionService {
     @Transactional
     public Map<String, Object> move(Gate gate, Ticket ticket, String requestedDirection, String method,
             String grantId, Runnable onAccepted, Instant capturedAt) {
-        if (!ticket.bound()) throw deny("등록이 완료되지 않은 입장권이에요.");
+        // Revoked first: a switched-off ticket is no longer BOUND either, and calling it
+        // unregistered sent the operator - and the offline conflict queue - the wrong way.
         if (ticket.revoked()) throw deny("사용할 수 없는 입장권이에요.");
+        if (!ticket.bound()) throw deny("등록이 완료되지 않은 입장권이에요.");
         if (ticket.sessionId != gate.sessionId) throw deny("다른 이벤트의 입장권이에요.");
 
         EventSession session = sessions.findById(ticket.sessionId)

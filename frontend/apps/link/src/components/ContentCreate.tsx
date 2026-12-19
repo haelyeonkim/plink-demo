@@ -239,13 +239,16 @@ export default function ContentCreate() {
 
       <div className="tab-panel tab-split content-split">
         <div ref={artworkListRef}>
+          <h3>전시 정보</h3>
+          {/* An imported document is named after its file or page; the name is still the
+              operator's to change, since it is what the list, the link picker and the
+              recipient's page show. */}
+          <div className="field">
+            <label htmlFor="content-title">전시 제목</label>
+            <input id="content-title" value={exhibition} maxLength={100} placeholder="예: KIAF 2026"
+              onChange={event => setExhibition(event.target.value)} />
+          </div>
           {!importedContent && <>
-            <h3>전시 정보</h3>
-            <div className="field">
-              <label htmlFor="content-title">전시 제목</label>
-              <input id="content-title" value={exhibition} maxLength={100} placeholder="예: KIAF 2026"
-                onChange={event => setExhibition(event.target.value)} />
-            </div>
             <div className="field">
               <label htmlFor="content-intro">소개글</label>
               <textarea id="content-intro" rows={5} value={intro} maxLength={2000}

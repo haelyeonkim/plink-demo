@@ -37,7 +37,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
     "spring.datasource.url=jdbc:h2:mem:activitydatatest;DB_CLOSE_DELAY=-1",
     "spring.datasource.username=sa", "spring.datasource.password=", "spring.config.import=",
-    "plink.admin.email=", "plink.admin.password=", "plink.auth.base-url=http://localhost:3000"})
+    "plink.admin.email=", "plink.admin.password=", "plink.auth.base-url=http://localhost:3000",
+    // The owner below reads the raw log too; DeveloperLogsTest covers an owner who may not.
+    "plink.admin.developers=admin999@example.com"})
 @AutoConfigureMockMvc
 @Import(RecordingEmail.class)
 class ActivityDataTest {
@@ -70,7 +72,7 @@ class ActivityDataTest {
 
     private long newSession() {
         return sessions.insert("데이터 테스트 " + Secrets.randomAlnum(6), null,
-            Timestamp.from(Instant.now().plus(5, ChronoUnit.HOURS)), null);
+            Timestamp.from(Instant.now().plus(5, ChronoUnit.HOURS)), null, "local:998");
     }
 
     private List<Map<String, Object>> rows(String where, Object... args) {

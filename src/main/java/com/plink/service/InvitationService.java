@@ -57,12 +57,15 @@ public class InvitationService {
     private final com.plink.ticket.service.TicketService tickets;
     private final com.plink.ticket.repository.TicketRepository ticketRows;
     private final com.plink.ticket.repository.EventSessionRepository sessions;
+    private final com.plink.ticket.service.EventAccess eventAccess;
 
     public InvitationService(InvitationRepository invitations, InvitationGuestRepository guests, LinkRepository links,
             LinkRecipientRepository recipients, LinkService linkService, LinkAddresses addresses, EmailSender mail,
             TicketProperties properties, com.plink.ticket.service.TicketService tickets,
             com.plink.ticket.repository.TicketRepository ticketRows,
-            com.plink.ticket.repository.EventSessionRepository sessions) {
+            com.plink.ticket.repository.EventSessionRepository sessions,
+            com.plink.ticket.service.EventAccess eventAccess) {
+        this.eventAccess = eventAccess;
         this.tickets = tickets;
         this.ticketRows = ticketRows;
         this.sessions = sessions;
@@ -349,11 +352,17 @@ public class InvitationService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "받는 분을 찾을 수 없어요."));
     }
 
-    /** Switches one guest's address off, or back on - and their address on the material with it. */
+    /**
+     * Switches one guest's address off, or back on - and their address on the material with it.
+     * A guest switched back on who had said yes joins the end of a first-come line as of now,
+     * not their old place in it: whoever moved up while they were off, and was told so, keeps
+     * the place and any ticket that came with it.
+     */
     public InvitationGuest setGuestRevoked(Invitation invitation, long guestId, boolean revoked) {
         InvitationGuest guest = guest(invitation, guestId);
         Set<Long> waiting = waiting(invitation);
         guests.updateStatus(guest.id, revoked ? "REVOKED" : guest.claimed() ? "BOUND" : "ISSUED");
+        if (!revoked && guest.revoked()) guests.requeue(guest.id);
         if (guest.linkRecipientId != null) {
             recipients.findById(guest.linkRecipientId).ifPresent(recipient ->
                 recipients.updateStatus(recipient.id, revoked ? "REVOKED" : recipient.claimed() ? "BOUND" : "ISSUED"));
@@ -373,9 +382,13 @@ public class InvitationService {
         syncTickets(invitation);
     }
 
-    /** Mails the invitation to this guest again. */
+    /** Mails the invitation to this guest again - never to one whose address is switched off. */
     public boolean resend(Invitation invitation, long guestId) {
-        return sendInvitation(invitation, guest(invitation, guestId));
+        InvitationGuest guest = guest(invitation, guestId);
+        if (guest.revoked()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "비활성화된 받는 분에게는 보낼 수 없어요. 다시 사용으로 바꾼 뒤 보내 주세요.");
+        }
+        return sendInvitation(invitation, guest);
     }
 
     /** The invitation as its owner edits it, with the material it carries. */
@@ -561,17 +574,18 @@ public class InvitationService {
             if (anyTicket) throw bad("이미 입장권을 발급한 뒤에는 이벤트를 바꿀 수 없어요.");
             if (createEvent) {
                 if (invitation.startsAt == null) throw bad("새 입장 이벤트를 만들려면 초대장의 행사 일시를 먼저 정해 주세요.");
-                target = sessions.insert(invitation.eventTitle, invitation.place, invitation.startsAt, null);
+                // The invitation's owner made it, so it is theirs.
+                target = sessions.insert(invitation.eventTitle, invitation.place, invitation.startsAt, null,
+                    invitation.ownerSub);
             } else {
-                target = sessions.findById(sessionId).map(session -> session.id)
-                    .orElseThrow(() -> bad("입장권을 발급할 이벤트를 다시 골라 주세요."));
+                target = ownEvent(invitation, sessionId).id;
             }
             invitations.setTicketSession(invitation.id, target);
         }
         if (target == null) throw bad("입장권을 발급할 이벤트를 골라 주세요.");
         long event = target;
-        com.plink.ticket.model.EventSession session = sessions.findById(event)
-            .orElseThrow(() -> bad("입장권을 발급할 이벤트를 다시 골라 주세요."));
+        // Also the event attached before: only one its owner may manage takes tickets from here.
+        com.plink.ticket.model.EventSession session = ownEvent(invitation, event);
 
         Map<Long, Standing> places = standings(invitation);
         int issued = 0, restored = 0, linked = 0, mailFailed = 0;
@@ -805,6 +819,15 @@ public class InvitationService {
         String text = trimmed(value);
         if (text != null && text.length() > max) throw bad(label + "은(는) " + max + "자 이내로 입력해 주세요.");
         return text;
+    }
+
+    /**
+     * The ticket event, if the invitation's owner may manage it - their own, or any for an
+     * owner account. Another account's is not there, as in the ticket console.
+     */
+    private com.plink.ticket.model.EventSession ownEvent(Invitation invitation, long sessionId) {
+        return sessions.findById(sessionId).filter(session -> eventAccess.manages(invitation.ownerSub, session))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "입장권을 발급할 이벤트를 다시 골라 주세요."));
     }
 
     private static ResponseStatusException bad(String reason) {

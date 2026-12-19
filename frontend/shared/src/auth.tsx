@@ -11,6 +11,8 @@ export interface Session {
     canLinks: boolean;
     canTickets: boolean;
     canAccounts: boolean;
+    /** The raw service log: owners the server's configuration names. */
+    canDevelop?: boolean;
   } | null;
 }
 

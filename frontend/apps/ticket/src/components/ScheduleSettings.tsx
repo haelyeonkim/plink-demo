@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { mutate } from '@shared/auth';
 import InfoTip from '@shared/components/InfoTip';
+import { DateField } from '@shared/components/DatePicker';
 import { dayShort, hourLabel, read, type PassRow, type ScheduleDay, type ScheduleView } from '../console/model';
 import { passDays } from './IssuePanel';
 
@@ -81,11 +82,13 @@ export default function ScheduleSettings({ sessionId, startsAt, gateOpensAt, sch
         </div>
       </>) : (<>
         <div className="schedule-range">
-          <label>시작일<input type="date" value={first} max={last}
-            onChange={e => { if (e.target.value) setDays(between(e.target.value, last < e.target.value ? e.target.value : last, days)); }} /></label>
+          <div className="dp-labelled"><label htmlFor="schedule-first">시작일</label>
+            <DateField id="schedule-first" value={first} max={last} clearable={false} label="시작일 고르기"
+              onChange={day => { if (day) setDays(between(day, last < day ? day : last, days)); }} /></div>
           <span aria-hidden="true">–</span>
-          <label>종료일<input type="date" value={last} min={first}
-            onChange={e => { if (e.target.value) setDays(between(first, e.target.value, days)); }} /></label>
+          <div className="dp-labelled"><label htmlFor="schedule-last">종료일</label>
+            <DateField id="schedule-last" value={last} min={first} clearable={false} label="종료일 고르기"
+              onChange={day => { if (day) setDays(between(first, day, days)); }} /></div>
           <span className="schedule-span">{days.length}일 · 운영 {openCount}일</span>
           <span className="schedule-turn">하루가 바뀌는 시각 {hourLabel(schedule?.dayCloseHour ?? 0)}
             <InfoTip label="하루가 바뀌는 시각">재입장 · 퇴장 섹션의 날짜 기준 시각이에요. 자정을 넘겨 진행하면 새벽으로 늦추세요.
@@ -144,7 +147,7 @@ export default function ScheduleSettings({ sessionId, startsAt, gateOpensAt, sch
               onDelete={() => void send(`${base}/passes/${pass.id}`, 'DELETE', undefined, `'${pass.name}'을(를) 지웠어요.`)} />
           ))}
           <button className="btn-secondary" type="button" disabled={busy}
-            onClick={() => void send(`${base}/passes`, 'POST', { name: `종류 ${(schedule?.passes.length ?? 0) + 1}`, days: [] })}>종류 추가</button>
+            onClick={() => void send(`${base}/passes`, 'POST', { name: `종류 ${(schedule?.passes.length ?? 0) + 1}`, days: null })}>종류 추가</button>
         </section>
       )}
     </div>
@@ -159,6 +162,8 @@ function PassEditor({ pass, days, busy, onSave, onDelete }: {
   const [chosen, setChosen] = useState<string[] | null>(pass.days);
   useEffect(() => { setName(pass.name); setChosen(pass.days); }, [pass]);
   const dirty = name !== pass.name || JSON.stringify(chosen) !== JSON.stringify(pass.days);
+  // No day at all would admit nobody; the server refuses it, so the screen says so first.
+  const empty = chosen !== null && chosen.length === 0;
   const open = days.filter(d => !d.closed);
   const toggle = (date: string) => {
     const current = chosen ?? open.map(d => d.date);
@@ -180,13 +185,15 @@ function PassEditor({ pass, days, busy, onSave, onDelete }: {
       </div>
       <span className="muted pass-issued">{pass.issued ? `${pass.issued.toLocaleString()}장 발급` : '발급 없음'}</span>
       <span className="row-actions">
-        <button className="btn-tiny btn-tiny-primary" type="button" disabled={busy || !dirty}
+        <button className="btn-tiny btn-tiny-primary" type="button" disabled={busy || !dirty || empty}
+          title={empty ? '입장 가능한 날을 하루 이상 고르거나 전 일정으로 두세요.' : undefined}
           onClick={() => void onSave(name, chosen)}>저장</button>
         <button className="btn-tiny btn-tiny-danger" type="button" disabled={busy || pass.issued > 0}
           title={pass.issued > 0 ? '발급된 입장권이 있는 종류는 지울 수 없어요.' : undefined}
           onClick={onDelete}>삭제</button>
       </span>
-      <small className="pass-summary">입장 가능: {passDays({ ...pass, days: chosen }, days)}</small>
+      <small className="pass-summary">입장 가능: {passDays({ ...pass, days: chosen }, days)}
+        {empty && ' · 하루 이상 고르거나 전 일정으로 두어야 저장할 수 있어요.'}</small>
     </div>
   );
 }

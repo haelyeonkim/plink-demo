@@ -1,5 +1,6 @@
 import Icon from '@shared/components/Icon';
 import { scrollToElement } from '@shared/scrollTo';
+import { DateTimeField } from '@shared/components/DatePicker';
 import InfoTip from '@shared/components/InfoTip';
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -45,7 +46,7 @@ function overviewTitle(session: SessionRow): string {
 }
 
 const TAB_TITLES: Record<Tab, string> = {
-  overview: '개요', stats: '통계', tickets: '발급 현황', issue: '입장권 발급', revenue: '매출', movements: '실시간 입·퇴장',
+  overview: '개요', stats: '관람 통계', tickets: '발급 현황', issue: '입장권 발급', revenue: '매출', movements: '실시간 입·퇴장',
   gates: '게이트', booths: '부스', coupons: '쿠폰', chat: '장내 채팅', ads: '알림판', venue: '행사장 정보', settings: '이벤트 설정',
 };
 /** What a screen's actions mean, behind an "i" beside its title. */
@@ -1727,6 +1728,9 @@ export default function TicketAdmin() {
               </p>
             )}
             <div className="gate-grid">{byNeed(doors).map(card)}</div>
+            {/* Outside the add card: adding the first gate folds that card away, and the
+                link and code just made must stay in view. */}
+            {setupPanel && doors.some(gate => gate.gateId === gateSetup?.gateId) && setupPanel}
             <details className="console-card add-card" open={doors.length === 0}>
               <summary>{doors.length === 0 ? '첫 게이트 추가' : '게이트 추가'}
                 <InfoTip label="게이트 추가">
@@ -1766,7 +1770,6 @@ export default function TicketAdmin() {
                   </div>
                 </details>
                 <button className="btn-secondary" type="submit" disabled={busy}>게이트 추가</button>
-                {setupPanel && doors.some(gate => gate.gateId === gateSetup?.gateId) && setupPanel}
               </form>
             </details>
           </div>
@@ -1892,8 +1895,8 @@ export default function TicketAdmin() {
                   <div className="form-row">
                     <div className="field">
                       <label htmlFor="event-starts">시작 시각</label>
-                      <input id="event-starts" name="startsAt" type="datetime-local" required form="settings-details"
-                        defaultValue={localInput(session.startsAt)} onChange={() => markSettingsDirty('details')} />
+                      <DateTimeField id="event-starts" name="startsAt" required form="settings-details" label="시작 시각 고르기"
+                        defaultValue={localInput(session.startsAt)} defaultTime="19:00" onChange={() => markSettingsDirty('details')} />
                     </div>
                     <div className="field">
                       <label htmlFor="event-gate">입장 시작 (선택)
@@ -1901,8 +1904,9 @@ export default function TicketAdmin() {
                           정하면 그 전에는 게이트가 입장을 거부해요. 비워 두면 언제든 입장할 수 있어요.
                           시각을 바꿔도 이미 발급한 입장권은 그대로 쓰여요.
                         </InfoTip></label>
-                      <input id="event-gate" name="gateOpensAt" type="datetime-local" form="settings-details"
-                        defaultValue={localInput(session.gateOpensAt)} onChange={() => markSettingsDirty('details')} />
+                      <DateTimeField id="event-gate" name="gateOpensAt" form="settings-details" label="입장 시작 고르기"
+                        placeholder="언제든 입장" defaultValue={localInput(session.gateOpensAt)} defaultTime="18:00"
+                        onChange={() => markSettingsDirty('details')} />
                     </div>
                   </div>
                 </ScheduleSettings>

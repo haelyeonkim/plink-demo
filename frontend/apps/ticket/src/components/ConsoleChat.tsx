@@ -238,7 +238,7 @@ export default function ConsoleChat({ sessionId, onNotice, onError }: {
         <form className="console-card" key={JSON.stringify(view.settings)}
           onSubmit={e => { e.preventDefault(); saveSettings(e.currentTarget); }}>
           <h3>채팅 규칙
-            <InfoTip label="채팅 규칙">입장한 관람객만 읽을 수 있고, 장내에 있을 때만 쓸 수 있어요.</InfoTip></h3>
+            <InfoTip label="채팅 규칙">한 번 입장한 관람객만 읽고 쓸 수 있어요. 퇴장한 뒤에도 계속 쓸 수 있어요.</InfoTip></h3>
           <label className="console-switch"><input type="checkbox" name="enabled" defaultChecked={view.settings.enabled} /> 채팅 열기</label>
           <div className="console-fields">
             <label>입력 간격(초)<input name="cooldownSeconds" type="number" min={0} max={3600} defaultValue={view.settings.cooldownSeconds} /></label>

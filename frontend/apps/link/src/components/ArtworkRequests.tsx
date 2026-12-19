@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { mutate, useAuth } from '@shared/auth';
+import { DateRangeField, DateTimeField } from '@shared/components/DatePicker';
 
 export interface ArtworkRequest {
   id: number; artworkId: number; recipientId: number; linkId: number; recipientEmail: string; artworkTitle: string;
@@ -39,6 +40,13 @@ const reasonVisible = ['EXTEND', 'REJECT', 'RELEASE', 'KEEP_SALE', 'CANCEL_SALE'
 const date = (value: string) => new Date(value).toLocaleString('ko-KR');
 /** A time as a datetime-local input reads it: the device's own zone, to the minute. */
 const localInput = (value: string) => { const d = new Date(value); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+/** One, three or seven days on from a moment, to the minute. */
+function UntilChips({ value, onPick, from }: { value: string; onPick: (value: string) => void; from: string }) {
+  return <div className="dp-chips" role="group" aria-label="빠른 선택">{[1, 3, 7].map(days => {
+    const next = localInput(new Date(new Date(from).getTime() + days * 86400000).toISOString());
+    return <button key={days} type="button" className={value === next ? 'dp-chip on' : 'dp-chip'} aria-pressed={value === next} onClick={() => onPick(next)}>+{days}일</button>;
+  })}</div>;
+}
 /** What the recipient may not ask for again by themselves: after a sale, a refused cancellation; before it, a refused hold. */
 const retryBlocked = (row: ArtworkRequest) => row.purchased ? row.cancelRejected : row.holdState === 'REJECTED';
 function summary(row: ArtworkRequest) {
@@ -52,7 +60,7 @@ async function send(url: string, row: ArtworkRequest | undefined, action: string
   if (!response.ok) {
     if (response.status === 403) throw new Error('인증이 만료되었거나 권한이 없습니다. 다시 로그인하거나 패스키로 링크를 열어 주세요.');
     const body = await response.json().catch(() => ({}));
-    throw new Error(body.detail || body.message || (response.status === 409 ? '상태가 변경되었거나 지금 처리할 수 없는 요청입니다. 최신 상태를 확인해 주세요.' : '요청을 처리하지 못했습니다. 입력 내용을 확인해 주세요.'));
+    throw new Error(body.error || body.detail || body.message || (response.status === 409 ? '상태가 변경되었거나 지금 처리할 수 없는 요청입니다. 최신 상태를 확인해 주세요.' : '요청을 처리하지 못했습니다. 입력 내용을 확인해 주세요.'));
   }
   return response.json() as Promise<RecipientRequest>;
 }
@@ -186,8 +194,14 @@ export default function AdminArtworkRequests() {
   const [params, setParams] = useSearchParams();
   const filter = params.get('filter') || 'all';
   const setFilter = (value: string) => changeFilter('filter', value);
-  function changeFilter(key: string, value: string) {
-    setParams(previous => { const next = new URLSearchParams(previous); if (value) next.set(key, value); else next.delete(key); return next; });
+  function changeFilter(key: string, value: string) { changeFilters({ [key]: value }); }
+  /** Several filters at once, in one history entry: two separate updates would each start from the old address. */
+  function changeFilters(values: Record<string, string>) {
+    setParams(previous => {
+      const next = new URLSearchParams(previous);
+      for (const [key, value] of Object.entries(values)) { if (value) next.set(key, value); else next.delete(key); }
+      return next;
+    });
     setPage(0); setError('');
   }
   const [options, setOptions] = useState<Record<string, { value: string; label: string }[]>>({ links: [], artworks: [], owners: [] });
@@ -253,6 +267,7 @@ export default function AdminArtworkRequests() {
   }, [selected, revision, workPage]);
   async function submit(event: React.FormEvent) {
     event.preventDefault(); if (!operation || busy) return;
+    if (['APPROVE', 'EXTEND'].includes(operation.action) && !until) { setError('홀딩 종료 시각을 골라 주세요.'); document.getElementById('request-until')?.focus(); return; }
     setBusy(true); setError('');
     try {
       if (operation.action === 'WORK') {
@@ -303,8 +318,9 @@ export default function AdminArtworkRequests() {
           <option value="">전체</option>{params.get(key) && !options[group].some(item => item.value === params.get(key)) && <option value={params.get(key)!}>선택한 항목</option>}
           {options[group].map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>;
       })}
-      <label className="filter-field"><span>접수 시작일 (한국 시간)</span><input type="date" value={params.get('from') || ''} onChange={event => changeFilter('from', event.target.value)} /></label>
-      <label className="filter-field"><span>접수 종료일 (한국 시간)</span><input type="date" value={params.get('to') || ''} onChange={event => changeFilter('to', event.target.value)} /></label>
+      <div className="filter-field filter-period"><span id="filter-period-label">접수 기간 (한국 시간)</span>
+        <DateRangeField id="filter-period" labelledBy="filter-period-label" from={params.get('from') || ''} to={params.get('to') || ''}
+          onChange={(from, to) => changeFilters({ from, to })} /></div>
       <label className="filter-field"><span>정렬</span><select value={params.get('sort') || 'oldest'} onChange={event => changeFilter('sort', event.target.value)}>
         <option value="oldest">접수 빠른 순</option><option value="withdrawals">구매의사 철회 많은 순</option></select></label>
       <div className="filter-foot">
@@ -350,13 +366,16 @@ export default function AdminArtworkRequests() {
       <form onSubmit={event => void submit(event)}>
         {operation.action === 'EXTEND' && operation.row.holdUntil && <>
           <p>현재 홀딩 종료: {date(operation.row.holdUntil)}</p>
-          <label>새 홀딩 종료 시각 (현재 기기 시간대)<input type="datetime-local" required value={until}
-            min={localInput(operation.row.holdUntil)} onChange={event => setUntil(event.target.value)} /></label>
-          <div className="request-buttons">{[1, 3, 7].map(days => <button key={days} type="button" className="btn-secondary"
-            onClick={() => setUntil(localInput(new Date(new Date(operation.row.holdUntil!).getTime() + days * 86400000).toISOString()))}>+{days}일</button>)}</div>
+          <div className="request-until"><label htmlFor="request-until">새 홀딩 종료 시각 (현재 기기 시간대)</label>
+            <DateTimeField id="request-until" label="새 홀딩 종료 시각" value={until} onChange={setUntil} clearable={false}
+              min={localInput(operation.row.holdUntil)} defaultTime={localInput(operation.row.holdUntil).slice(11, 16)} placeholder="종료 시각을 골라 주세요" />
+            <UntilChips value={until} onPick={setUntil} from={operation.row.holdUntil} /></div>
           <p className="hint-text">홀딩을 해제하지 않고 같은 수신자에게 기한만 늘립니다. 현재 종료 시각보다 늦어야 합니다.</p>
         </>}
-        {operation.action === 'APPROVE' && <label>홀딩 종료 시각 (현재 기기 시간대)<input type="datetime-local" required value={until} onChange={event => setUntil(event.target.value)} /></label>}
+        {operation.action === 'APPROVE' && <div className="request-until"><label htmlFor="request-until">홀딩 종료 시각 (현재 기기 시간대)</label>
+          <DateTimeField id="request-until" label="홀딩 종료 시각" value={until} onChange={setUntil} clearable={false}
+            min={localInput(new Date().toISOString())} defaultTime="18:00" placeholder="종료 시각을 골라 주세요" />
+          <UntilChips value={until} onPick={setUntil} from={new Date().toISOString()} /></div>}
         {operation.action === 'SELL' && <p>이 수신자의 판매를 확정하며 다른 수신자의 대기 요청은 종료됩니다.</p>}
         {operation.action === 'CANCEL_SALE' && <p>판매 상태를 미판매로 변경합니다. 결제 환불은 담당자가 별도로 처리해야 합니다.</p>}
         {operation.action === 'WORK' ? <>

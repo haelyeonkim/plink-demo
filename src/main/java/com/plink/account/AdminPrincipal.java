@@ -8,10 +8,12 @@ public class AdminPrincipal implements Principal {
     public static final String LINKS = "SCOPE_LINKS";
     public static final String TICKETS = "SCOPE_TICKETS";
     public static final String ACCOUNTS = "SCOPE_ACCOUNTS";
+    /** The raw service log: owners the server configuration names (see {@link Developers}). */
+    public static final String DEVELOPER = "SCOPE_DEVELOPER";
 
     public final long id;
     public final String email, displayName;
-    public final boolean canLinks, canTickets, owner;
+    public final boolean canLinks, canTickets, owner, developer;
     /**
      * Fingerprint of the password hash at sign-in. A reset or change produces a new
      * hash, and a session holding the old fingerprint is then no longer honoured.
@@ -19,12 +21,17 @@ public class AdminPrincipal implements Principal {
     public final String credentialStamp;
 
     public AdminPrincipal(AdminAccount account) {
+        this(account, false);
+    }
+
+    public AdminPrincipal(AdminAccount account, boolean developer) {
         this.id = account.id;
         this.email = account.email;
         this.displayName = account.displayName;
         this.canLinks = account.canLinks;
         this.canTickets = account.canTickets;
         this.owner = account.owner;
+        this.developer = developer;
         this.credentialStamp = stamp(account.passwordHash);
     }
 
@@ -40,8 +47,8 @@ public class AdminPrincipal implements Principal {
     }
 
     /** Whether this principal still says what the row says. */
-    public boolean matches(AdminAccount account) {
-        return account.id == id && account.canLinks == canLinks && account.canTickets == canTickets
+    public boolean matches(AdminAccount account, boolean developer) {
+        return account.id == id && this.developer == developer && account.canLinks == canLinks && account.canTickets == canTickets
             && account.owner == owner && java.util.Objects.equals(account.email, email)
             && java.util.Objects.equals(account.displayName, displayName);
     }
@@ -53,6 +60,7 @@ public class AdminPrincipal implements Principal {
         if (canLinks) authorities.add(LINKS);
         if (canTickets) authorities.add(TICKETS);
         if (owner) authorities.add(ACCOUNTS);
+        if (developer) authorities.add(DEVELOPER);
         return authorities;
     }
 

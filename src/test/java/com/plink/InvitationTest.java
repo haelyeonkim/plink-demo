@@ -434,6 +434,56 @@ class InvitationTest {
         assertEquals("REVOKED", jdbc.queryForObject("SELECT status FROM ticket WHERE id = ?", String.class, ticketId));
     }
 
+    /**
+     * An invitation issues tickets only into an event its owner may manage: one they made,
+     * or the one it makes for them - never another account's.
+     */
+    @Test void ticketsGoOnlyIntoTheOwnersOwnEvents() throws Exception {
+        String mine = "own-events-" + System.nanoTime() + "@example.com";
+        String theirs = "other-events-" + System.nanoTime() + "@example.com";
+        accounts.create(mine, PASSWORD, null, true, true, false);
+        accounts.create(theirs, PASSWORD, null, true, true, false);
+        MockHttpSession organiser = signedIn(mine), other = signedIn(theirs);
+        String event = "{\"name\":\"남의 행사\",\"startsAt\":\"" + future(5) + "\"}";
+        long othersEvent = json(mvc.perform(post("/api/admin/sessions").session(other).with(csrf())
+                .contentType("application/json").content(event)).andExpect(status().isCreated())).get("id").asLong();
+        long ownEvent = json(mvc.perform(post("/api/admin/sessions").session(organiser).with(csrf())
+                .contentType("application/json").content(event)).andExpect(status().isCreated())).get("id").asLong();
+
+        long id = json(mvc.perform(post("/api/links/invitations").session(organiser).with(csrf())
+                .contentType("application/json").content("{\"eventTitle\":\"내 행사\",\"startsAt\":\"" + future(5) + "\"}"))
+            .andExpect(status().isCreated())).get("id").asLong();
+        mvc.perform(post("/api/links/invitations/" + id + "/tickets").session(organiser).with(csrf())
+                .contentType("application/json").content("{\"sessionId\":" + othersEvent + "}"))
+            .andExpect(status().isNotFound());
+        assertEquals(null, invitations.owned(id, "local:" + repository.findByEmail(mine).orElseThrow().id).ticketSessionId);
+
+        // Their own is fine.
+        JsonNode run = json(mvc.perform(post("/api/links/invitations/" + id + "/tickets").session(organiser).with(csrf())
+                .contentType("application/json").content("{\"sessionId\":" + ownEvent + "}"))
+            .andExpect(status().isOk()));
+        assertEquals(ownEvent, run.get("sessionId").asLong());
+
+        // One made from the invitation is the invitation owner's.
+        long made = json(mvc.perform(post("/api/links/invitations").session(organiser).with(csrf())
+                .contentType("application/json").content("{\"eventTitle\":\"새 행사\",\"startsAt\":\"" + future(6) + "\"}"))
+            .andExpect(status().isCreated())).get("id").asLong();
+        long createdEvent = json(mvc.perform(post("/api/links/invitations/" + made + "/tickets").session(organiser).with(csrf())
+                .contentType("application/json").content("{\"createEvent\":true}"))
+            .andExpect(status().isOk())).get("sessionId").asLong();
+        assertEquals("local:" + repository.findByEmail(mine).orElseThrow().id,
+            jdbc.queryForObject("SELECT owner_sub FROM event_session WHERE id = ?", String.class, createdEvent));
+        mvc.perform(get("/api/admin/sessions/" + createdEvent + "/tickets").session(other))
+            .andExpect(status().isNotFound());
+
+        // An invitation already pointing at another account's event (attached before events
+        // had owners) issues nothing there.
+        jdbc.update("UPDATE invitation SET ticket_session_id = ? WHERE id = ?", othersEvent, made);
+        mvc.perform(post("/api/links/invitations/" + made + "/tickets").session(organiser).with(csrf())
+                .contentType("application/json").content("{}"))
+            .andExpect(status().isNotFound());
+    }
+
     @Test void issuingTicketsTakesTheTicketScope() throws Exception {
         String email = "links-only-" + System.nanoTime() + "@example.com";
         accounts.create(email, PASSWORD, null, true, false, false);
@@ -515,5 +565,141 @@ class InvitationTest {
         assertTrue(guests.findByCode(code).isEmpty());
         assertTrue(recipients.findByLink(linkId).isEmpty());
         mvc.perform(get("/api/links/i/" + code)).andExpect(status().isNotFound());
+    }
+
+    private String standingOf(long id, String email) throws Exception {
+        for (JsonNode row : json(mvc.perform(get("/api/links/invitations/" + id).session(session))).get("guests")) {
+            if (row.get("email").asText().equals(email)) {
+                return row.get("standing").isNull() ? null : row.get("standing").asText() + " " + row.get("standingPosition").asInt();
+            }
+        }
+        throw new AssertionError("no guest " + email);
+    }
+
+    private ResultActions setRevoked(long id, String code, boolean revoked) throws Exception {
+        long guestId = guests.findByCode(code).orElseThrow().id;
+        return mvc.perform(post("/api/links/invitations/" + id + "/guests/" + guestId + "/status").session(session).with(csrf())
+            .contentType("application/json").content("{\"revoked\":" + revoked + "}"));
+    }
+
+    @Test void aGuestSwitchedBackOnJoinsTheEndOfTheLineAndDisplacesNobody() throws Exception {
+        long id = invitation(",\"admission\":\"FIRST_COME\",\"capacity\":1");
+        String a = "a-" + System.nanoTime() + "@example.com", b = "b-" + System.nanoTime() + "@example.com",
+            c = "c-" + System.nanoTime() + "@example.com";
+        String aCode = codeOf(addGuest(id, a)), bCode = codeOf(addGuest(id, b)), cCode = codeOf(addGuest(id, c));
+        MockHttpSession aBrowser = openedBy(aCode), bBrowser = openedBy(bCode), cBrowser = openedBy(cCode);
+        answer(aBrowser, aCode, "ATTENDING").andExpect(status().isOk());
+        Thread.sleep(20);
+        answer(bBrowser, bCode, "ATTENDING").andExpect(status().isOk());
+        Thread.sleep(20);
+        answer(cBrowser, cCode, "ATTENDING").andExpect(status().isOk());
+        answer(aBrowser, aCode, "DECLINED").andExpect(status().isOk());
+        assertEquals("CONFIRMED 1", standingOf(id, b));
+        assertEquals(1, json(issueTickets(id, "{\"createEvent\":true,\"notify\":false}").andExpect(status().isOk())).get("issued").asInt());
+        assertEquals("ISSUED", ticketOf(id, b));
+
+        // B is switched off: C moves up, is told, and is issued a ticket.
+        mailbox.clear();
+        Thread.sleep(20);
+        setRevoked(id, bCode, true).andExpect(status().isOk());
+        assertEquals("CONFIRMED 1", standingOf(id, c));
+        assertEquals(1, mailbox.sent.size());
+        assertEquals(c, mailbox.sent.get(0)[0]);
+        assertTrue(mailbox.sent.get(0)[1].contains("참석이 확정됐어요"));
+        assertEquals("REVOKED", ticketOf(id, b));
+        assertEquals(1, json(issueTickets(id, "{\"notify\":false}").andExpect(status().isOk())).get("issued").asInt());
+        assertEquals("ISSUED", ticketOf(id, c));
+
+        // B back on: C, who was told the place is theirs, keeps it and the ticket; B waits behind.
+        mailbox.clear();
+        Thread.sleep(20);
+        setRevoked(id, bCode, false).andExpect(status().isOk());
+        assertEquals("CONFIRMED 1", standingOf(id, c));
+        assertEquals("WAITLIST 1", standingOf(id, b));
+        assertEquals("ISSUED", ticketOf(id, c));
+        assertEquals("REVOKED", ticketOf(id, b));
+        assertTrue(mailbox.sent.isEmpty(), "아무도 자리가 바뀌지 않았으니 메일도 없습니다: " + mailbox.sent.size());
+        assertEquals(0, json(issueTickets(id, "{\"notify\":false}").andExpect(status().isOk())).get("restored").asInt());
+        JsonNode seen = json(answer(bBrowser, bCode, "ATTENDING").andExpect(status().isOk()));
+        assertEquals("WAITLIST", seen.get("standing").asText());
+        assertTrue(seen.get("ticket").isNull(), seen.toString());
+
+        // When C drops out, B is next: moved up, told, and the old ticket comes back.
+        answer(cBrowser, cCode, "DECLINED").andExpect(status().isOk());
+        assertEquals("CONFIRMED 1", standingOf(id, b));
+        assertEquals(1, mailbox.sent.size());
+        assertEquals(b, mailbox.sent.get(0)[0]);
+        assertEquals("REVOKED", ticketOf(id, c));
+        assertEquals(1, json(issueTickets(id, "{\"notify\":false}").andExpect(status().isOk())).get("restored").asInt());
+        assertEquals("ISSUED", ticketOf(id, b));
+
+        // Switching on a guest who is already on does not move them.
+        Timestamp before = guests.findByCode(bCode).orElseThrow().rsvpAt;
+        Thread.sleep(20);
+        setRevoked(id, bCode, false).andExpect(status().isOk());
+        assertEquals(before, guests.findByCode(bCode).orElseThrow().rsvpAt);
+    }
+
+    @Test void aSwitchedOffGuestIsNotMailedAgain() throws Exception {
+        long id = invitation("");
+        String code = codeOf(addGuest(id, "off@example.com"));
+        long guestId = guests.findByCode(code).orElseThrow().id;
+        String resend = "/api/links/invitations/" + id + "/guests/" + guestId + "/resend";
+        setRevoked(id, code, true).andExpect(status().isOk());
+        mailbox.clear();
+        JsonNode refused = json(mvc.perform(post(resend).session(session).with(csrf())).andExpect(status().isConflict()));
+        assertTrue(refused.toString().contains("비활성화된 받는 분에게는 보낼 수 없어요"), refused.toString());
+        assertTrue(mailbox.sent.isEmpty());
+
+        // Back on, the mail goes again.
+        setRevoked(id, code, false).andExpect(status().isOk());
+        assertTrue(json(mvc.perform(post(resend).session(session).with(csrf())).andExpect(status().isOk()))
+            .get("delivered").asBoolean());
+        assertEquals(1, mailbox.sent.size());
+        assertEquals("off@example.com", mailbox.sent.get(0)[0]);
+    }
+
+    @Test void anAddressWithAnotherAccountsSlugIsRefusedForAnswersAndPasskeysToo() throws Exception {
+        String email = "slugged-" + System.nanoTime() + "@example.com";
+        accounts.create(email, PASSWORD, null);
+        String slug = "inviter-" + System.nanoTime();
+        jdbc.update("UPDATE admin_account SET slug = ? WHERE email = ?", slug, email);
+        String other = "other-slugged-" + System.nanoTime() + "@example.com", otherSlug = "other-" + System.nanoTime();
+        accounts.create(other, PASSWORD, null);
+        jdbc.update("UPDATE admin_account SET slug = ? WHERE email = ?", otherSlug, other);
+        session = signedIn(email);
+        long id = invitation("");
+        JsonNode guest = addGuest(id, "slug-guest@example.com");
+        assertTrue(guest.get("url").asText().endsWith("/i/" + slug + "/" + codeOf(guest)), guest.get("url").asText());
+        String code = codeOf(guest);
+        MockHttpSession browser = openedBy(code);
+
+        for (String wrong : new String[] { otherSlug, "nobody-has-this" }) {
+            String base = "/api/links/i/" + wrong + "/" + code;
+            mvc.perform(get(base).session(browser)).andExpect(status().isNotFound());
+            mvc.perform(post(base + "/rsvp").session(browser).with(csrf())
+                    .contentType("application/json").content("{\"answer\":\"ATTENDING\"}"))
+                .andExpect(status().isNotFound());
+            mvc.perform(post(base + "/passkey/options").session(browser).with(csrf())
+                    .contentType("application/json").content("{}"))
+                .andExpect(status().isNotFound());
+            mvc.perform(post(base + "/passkey/finish").session(browser).with(csrf())
+                    .contentType("application/json").content("{}"))
+                .andExpect(status().isNotFound());
+        }
+        assertNull(guests.findByCode(code).orElseThrow().rsvp, "잘못된 주소로는 응답이 기록되지 않습니다");
+
+        // The right slug, and no slug at all, answer as before.
+        String right = "/api/links/i/" + slug + "/" + code;
+        assertEquals("ATTENDING", json(mvc.perform(post(right + "/rsvp").session(browser).with(csrf())
+                .contentType("application/json").content("{\"answer\":\"ATTENDING\"}"))
+            .andExpect(status().isOk())).get("rsvp").asText());
+        assertEquals("DECLINED", json(answer(browser, code, "DECLINED").andExpect(status().isOk())).get("rsvp").asText());
+        mvc.perform(post(right + "/passkey/options").session(new MockHttpSession()).with(csrf())
+                .contentType("application/json").content("{}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/links/i/" + code + "/passkey/options").session(new MockHttpSession()).with(csrf())
+                .contentType("application/json").content("{}"))
+            .andExpect(status().isOk());
     }
 }

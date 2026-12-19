@@ -40,12 +40,18 @@ public class AdminAccountService {
     static final int MAX_CLIENT_FAILURES = 20;
     static final Duration LOCKOUT = Duration.ofMinutes(15);
     static final int MIN_PASSWORD_LENGTH = 10;
+    /** What the admin_account columns hold (V8): longer is refused, not truncated. */
+    static final int MAX_EMAIL_LENGTH = 255;
+    static final int MAX_DISPLAY_NAME_LENGTH = 100;
+    /** The sign-in limit's keys: {@code admin:<email>|<client>}. */
+    private static final String LOGIN_KEY = "admin:";
 
     private static final Logger log = LoggerFactory.getLogger(AdminAccountService.class);
 
     private final AdminAccountRepository accounts;
     private final PasswordEncoder encoder;
     private final AttemptLimiter limiter;
+    private final Developers developers;
     /**
      * The cap per client across accounts; 0 turns it off. Behind a proxy that does not pass
      * the visitor's address on, every visitor is one client, and the cap would let anyone
@@ -58,11 +64,12 @@ public class AdminAccountService {
     private final HttpSessionCsrfTokenRepository csrfTokens = new HttpSessionCsrfTokenRepository();
 
     public AdminAccountService(AdminAccountRepository accounts, PasswordEncoder encoder,
-            AttemptLimiter limiter,
+            AttemptLimiter limiter, Developers developers,
             @org.springframework.beans.factory.annotation.Value("${plink.admin.max-failures-per-client:" + MAX_CLIENT_FAILURES + "}") int maxClientFailures) {
         this.accounts = accounts;
         this.encoder = encoder;
         this.limiter = limiter;
+        this.developers = developers;
         this.maxClientFailures = maxClientFailures;
         this.unknownAccountHash = encoder.encode(java.util.UUID.randomUUID().toString());
     }
@@ -82,7 +89,7 @@ public class AdminAccountService {
             jakarta.servlet.http.HttpServletResponse response) {
         String email = normalize(rawEmail);
         String client = request.getRemoteAddr();
-        String pair = "admin:" + email + "|" + client;
+        String pair = LOGIN_KEY + email + "|" + client;
         String anyAccount = "admin-client:" + client;
         // Each try spends its attempt before the password is compared, as the email code
         // and the gate setup code do. Checked first and counted after, forty guesses sent
@@ -140,7 +147,7 @@ public class AdminAccountService {
      */
     public AdminPrincipal establish(AdminAccount account, HttpServletRequest request,
             jakarta.servlet.http.HttpServletResponse response) {
-        AdminPrincipal principal = new AdminPrincipal(account);
+        AdminPrincipal principal = new AdminPrincipal(account, developers.of(account));
         Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
             principal, null, AuthorityUtils.createAuthorityList(
                 principal.authorities().toArray(new String[0])));
@@ -165,15 +172,43 @@ public class AdminAccountService {
     public long create(String rawEmail, String password, String displayName,
             boolean canLinks, boolean canTickets, boolean owner) {
         String email = normalize(rawEmail);
+        if (email.length() > MAX_EMAIL_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "이메일은 " + MAX_EMAIL_LENGTH + "자 이하로 적어 주세요.");
+        }
+        String name = displayName == null || displayName.isBlank() ? null : displayName.trim();
+        if (name != null && name.length() > MAX_DISPLAY_NAME_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "이름은 " + MAX_DISPLAY_NAME_LENGTH + "자 이하로 적어 주세요.");
+        }
         requireStrong(password);
         if (accounts.findByEmail(email).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록된 이메일이에요.");
         }
-        return accounts.insert(email, encoder.encode(password), displayName, canLinks, canTickets, owner);
+        return accounts.insert(email, encoder.encode(password), name, canLinks, canTickets, owner);
     }
 
     public java.util.List<AdminAccount> list() {
         return accounts.findAll();
+    }
+
+    /**
+     * The addresses whose sign-in is locked right now, from at least one client. The lock
+     * lives in the limiter, per address and client, not on the account row.
+     */
+    public java.util.Set<String> lockedEmails() {
+        java.util.Set<String> locked = new java.util.HashSet<>();
+        for (String key : limiter.blockedKeys(LOGIN_KEY, MAX_FAILURES)) {
+            String email = loginKeyEmail(key);
+            if (email != null) locked.add(email);
+        }
+        return locked;
+    }
+
+    /** The address in a sign-in limit key; the client after the last '|' never holds one. */
+    private static String loginKeyEmail(String key) {
+        int bar = key.lastIndexOf('|');
+        return key.startsWith(LOGIN_KEY) && bar > LOGIN_KEY.length() ? key.substring(LOGIN_KEY.length(), bar) : null;
     }
 
     /**
@@ -247,13 +282,25 @@ public class AdminAccountService {
         "api", "s", "login", "links", "tickets", "accounts", "manage", "create", "stats",
         "guide", "admin", "assets", "static", "gate");
 
-    /** Lets an owner set a password for somebody who cannot sign in to change it. */
+    /**
+     * Lets an owner set a password for somebody who cannot sign in to change it, and lifts
+     * that account's sign-in lock, so the new password works at once.
+     *
+     * <p>Not for the owner's own account: that goes through {@link #changePassword}, which
+     * asks for the current password and limits the guesses. Without this refusal a stolen
+     * owner session could set a password only the thief knows, past both.
+     */
     @Transactional
-    public void resetPassword(long id, String newPassword) {
-        accounts.findById(id)
+    public void resetPassword(long actorId, long id, String newPassword) {
+        AdminAccount account = accounts.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "계정을 찾을 수 없어요."));
+        if (actorId == id) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "본인 비밀번호는 현재 비밀번호를 확인한 뒤 바꿔 주세요.");
+        }
         requireStrong(newPassword);
         accounts.updatePassword(id, encoder.encode(newPassword));
+        limiter.clearIf(key -> account.email.equals(loginKeyEmail(key)));
     }
 
     /**

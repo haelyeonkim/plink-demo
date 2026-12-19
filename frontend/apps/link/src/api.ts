@@ -27,13 +27,19 @@ export async function createLink(req: CreateLinkRequest): Promise<ProtectedLink>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(req),
   });
-  if (!res.ok) throw new Error('Failed to create link');
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || '링크를 만들지 못했어요.');
+  }
   return res.json();
 }
 
 export async function deleteLink(id: number): Promise<void> {
   const res = await mutate(`${BASE}/${id}`, { method: 'DELETE' });
-  if (!res.ok) throw new Error('Failed to delete link');
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || '링크를 지우지 못했어요.');
+  }
 }
 
 /** Issues one more address under a link, to one more person. */

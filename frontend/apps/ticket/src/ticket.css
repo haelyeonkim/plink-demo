@@ -2689,3 +2689,25 @@ body { background: var(--bg); }
   .revenue-report .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .revenue-warn a, .revenue-report a { color: inherit; text-decoration: none; }
 }
+
+/* Overview: a look at the Insights screens. Each figure is a link to the screen it comes from. */
+.insight-links { display: inline-flex; gap: 12px; font-size: 13px; }
+.insight-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.insight {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: 10px; color: inherit; text-decoration: none;
+}
+.insight:hover, .insight:focus-visible { border-color: var(--blue); }
+.insight .kpi-num { font-size: 26px; overflow-wrap: anywhere; }
+.insight .kpi-num.kpi-idle { font-size: 16px; }
+.insight.insight-warn { background: var(--amber-soft); }
+@media (max-width: 620px) {
+  .insight-grid { grid-template-columns: 1fr; }
+}
+.insight.insight-warn .kpi-note { color: #8a5300; font-weight: 600; }
+
+/* Date pickers in the console's compact forms: the height of the inputs beside them. */
+.console-fields .dp-trigger, .schedule-range .dp-trigger, .venue-day-row .dp-trigger { height: 40px; border-radius: 9px; }
+.console-fields .dp-labelled label { gap: 0; }
+.schedule-range .dp-labelled { min-width: 200px; }
+.venue-day-row .dp-field { flex: 0 1 220px; }

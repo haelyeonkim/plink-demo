@@ -31,7 +31,7 @@ const dayStart = (ms: number) => Math.floor((ms + KST) / DAY) * DAY - KST;
 const share = (part: number, whole: number) => whole > 0 ? `${Math.round((part / whole) * 100)}%` : '–';
 const width = (part: number, whole: number) => `${whole > 0 ? Math.min(100, (part / whole) * 100) : 0}%`;
 
-function duration(minutes: number | null): string {
+export function duration(minutes: number | null): string {
   if (minutes == null) return '–';
   const hours = Math.floor(minutes / 60), rest = Math.round(minutes % 60);
   if (hours === 0) return `${rest}분`;

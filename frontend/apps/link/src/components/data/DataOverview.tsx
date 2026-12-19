@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { DataBar } from './DataLayout';
+import { DateTimeField } from '@shared/components/DatePicker';
+import { DataBar, useCanDevelop } from './DataLayout';
 import { useEvents } from './useEvents';
 import {
   clock, day, duration, eventDay, filterQuery, fromLocalInput, getJson, num, percent, toLocalInput, toOffsetIso,
@@ -110,6 +111,8 @@ export default function DataOverview() {
     setParams(next, { replace: true });
   }
 
+  // Only a developer may open the log; everyone else sees the counts without the way in.
+  const canDevelop = useCanDevelop();
   const logsLink = (extra: Filters = {}) => `/admin/data/logs?${filterQuery({ ...filters, ...extra })}`;
   const k = data?.kpis;
   const topBooth = data && [...data.booths].sort((a, b) => b.redeemed - a.redeemed)[0];
@@ -155,11 +158,11 @@ export default function DataOverview() {
         {range === 'custom' && (
           <>
             <label className="visually-hidden" htmlFor="overview-from">시작</label>
-            <input id="overview-from" className="data-select" type="datetime-local" value={toLocalInput(params.get('from') || undefined)}
-              onChange={e => change({ from: fromLocalInput(e.target.value) })} />
+            <DateTimeField id="overview-from" label="시작 고르기" placeholder="처음부터" defaultTime="00:00"
+              value={toLocalInput(params.get('from') || undefined)} onChange={value => change({ from: fromLocalInput(value) })} />
             <label className="visually-hidden" htmlFor="overview-to">끝</label>
-            <input id="overview-to" className="data-select" type="datetime-local" value={toLocalInput(params.get('to') || undefined)}
-              onChange={e => change({ to: fromLocalInput(e.target.value) })} />
+            <DateTimeField id="overview-to" label="끝 고르기" placeholder="지금까지" defaultTime="00:00"
+              value={toLocalInput(params.get('to') || undefined)} onChange={value => change({ to: fromLocalInput(value) })} />
           </>
         )}
       </DataBar>
@@ -210,8 +213,8 @@ export default function DataOverview() {
                   {(k.mailFailed > 0 || unbound > 0) && (
                     <p className="data-note">
                       {[k.mailFailed > 0 && `메일을 못 받은 ${num(k.mailFailed)}명`, unbound > 0 && `등록 안 한 ${num(unbound)}명`]
-                        .filter(Boolean).join(' · ')}은{' '}
-                      <Link to={logsLink({ categories: ['DELIVERY', 'TICKET'] })}>로그에서 보기</Link>
+                        .filter(Boolean).join(' · ')}{canDevelop ? <>은{' '}
+                      <Link to={logsLink({ categories: ['DELIVERY', 'TICKET'] })}>로그에서 보기</Link></> : '이 있어요.'}
                     </p>
                   )}
                 </>
@@ -258,12 +261,12 @@ export default function DataOverview() {
                 <li><span>오늘</span><b>{num(data.logs.today)}건</b></li>
                 <li><span>전체</span><b>{num(data.logs.total)}건</b></li>
                 <li><span>오류</span>
-                  {data.logs.errors > 0
+                  {data.logs.errors > 0 && canDevelop
                     ? <Link className="data-bad" to={logsLink({ categories: ['ERROR'] })}><b>{num(data.logs.errors)}건</b></Link>
-                    : <b>0건</b>}</li>
+                    : <b className={data.logs.errors > 0 ? 'data-bad' : undefined}>{num(data.logs.errors)}건</b>}</li>
                 <li><span>보관</span><b>기한 없음 · 전체 원본</b></li>
               </ul>
-              <Link className="data-more" to={logsLink()}>로그 살펴보기 ›</Link>
+              {canDevelop && <Link className="data-more" to={logsLink()}>로그 살펴보기 ›</Link>}
             </section>
           </div>
         </div>

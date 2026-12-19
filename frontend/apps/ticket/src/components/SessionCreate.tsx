@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import FormHead from '@shared/components/FormHead';
 import InfoTip from '@shared/components/InfoTip';
+import { DateTimeField } from '@shared/components/DatePicker';
 import { mutate } from '@shared/auth';
 
 /** Creating a session is its own task, so it gets its own page rather than a corner of the console. */
@@ -57,14 +58,14 @@ export default function SessionCreate() {
           </div>
           <div className="field">
             <label htmlFor="startsAt">시작 시각</label>
-            <input id="startsAt" name="startsAt" type="datetime-local" required />
+            <DateTimeField id="startsAt" name="startsAt" required label="시작 시각 고르기" defaultTime="19:00" />
           </div>
           <div className="field">
             <label htmlFor="gateOpensAt">개찰 시각 <span className="form-optional">선택</span>
               <InfoTip label="개찰 시각">
                 개찰 시각을 지정하면 그 전에는 입장이 거부됩니다.
               </InfoTip></label>
-            <input id="gateOpensAt" name="gateOpensAt" type="datetime-local" />
+            <DateTimeField id="gateOpensAt" name="gateOpensAt" label="개찰 시각 고르기" placeholder="언제든 입장" defaultTime="18:00" />
           </div>
         </div>
         {error && <p className="error-text" role="alert">{error}</p>}

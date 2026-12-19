@@ -182,7 +182,7 @@ export default function TicketChat({ sessionId, token, tick, counts, onSeen }: {
       ? `${view.cooldownSeconds >= 60 ? `${Math.round(view.cooldownSeconds / 60)}분` : `${view.cooldownSeconds}초`}에 한 번 보낼 수 있어요`
       : null,
     `좋아요 ${view.hotLikes}개면 잠시 위에 고정돼요`,
-    '입장한 관람객만 볼 수 있고, 장내에 있을 때만 쓸 수 있어요',
+    '한 번 입장한 관람객만 읽고 쓸 수 있어요. 퇴장한 뒤에도 계속 쓸 수 있어요',
   ].filter(Boolean) as string[];
   const current = menuFor ? view.messages.find(m => m.id === menuFor.id) ?? menuFor : null;
 
